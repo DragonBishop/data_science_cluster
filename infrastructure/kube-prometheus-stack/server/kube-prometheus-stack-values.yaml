@@ -90,6 +90,10 @@ grafana:
       cert_file: /etc/grafana/tls/tls.crt
       cert_key: /etc/grafana/tls/tls.key
       root_url: https://grafana.${INTERNAL_DOMAIN}/
+    security:
+      cookie_secure: true
+      strict_transport_security: true
+      content_security_policy: true
     database:
       type: postgres
       host: postgres-cluster-rw.databases.svc.cluster.local:5432
