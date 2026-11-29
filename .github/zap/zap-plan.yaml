@@ -53,17 +53,19 @@ jobs:
   - type: spiderAjax
     parameters: {context: hubble-ui, maxDuration: 3}
   - type: passiveScan-wait
+    parameters: {maxDuration: 12}
+  - type: activeScan
+    parameters: {context: grafana, user: grafana-admin, maxScanDurationInMins: 3}
+  - type: activeScan
+    parameters: {context: zot, maxScanDurationInMins: 3}
+  - type: activeScan
+    parameters: {context: openbao, maxScanDurationInMins: 3}
+  - type: activeScan
+    parameters: {context: tekton-dashboard, maxScanDurationInMins: 3}
+  - type: activeScan
+    parameters: {context: hubble-ui, maxScanDurationInMins: 3}
+  - type: passiveScan-wait
     parameters: {maxDuration: 5}
-  - type: activeScan
-    parameters: {context: grafana, user: grafana-admin, maxScanDurationInMins: 5}
-  - type: activeScan
-    parameters: {context: zot, maxScanDurationInMins: 5}
-  - type: activeScan
-    parameters: {context: openbao, maxScanDurationInMins: 5}
-  - type: activeScan
-    parameters: {context: tekton-dashboard, maxScanDurationInMins: 5}
-  - type: activeScan
-    parameters: {context: hubble-ui, maxScanDurationInMins: 5}
   - type: report
     parameters: {template: traditional-md, reportDir: /zap/wrk, reportFile: zap-report}
   - type: exitStatus
