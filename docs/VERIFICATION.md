@@ -9,6 +9,7 @@
   * [CNPG Database Resource](#cnpg-database-resource)
   * [PostGIS Extensions](#postgis-extensions)
   * [Database Ownership](#database-ownership)
+  * [PgBouncer Pooler](#pgbouncer-pooler)
   * [Gateway TCPRoute Binding](#gateway-tcproute-binding)
   * [Restored Schemas (if migrating data)](#restored-schemas-if-migrating-data)
 * [Verify Gateway Routing](#verify-gateway-routing)
@@ -78,6 +79,19 @@ kubectl cnpg psql postgres-cluster -n databases -- -c \
 ```
 
 Verify database owner is `app_readwrite`.
+
+### PgBouncer Pooler
+
+```bash
+kubectl -n databases get pooler postgres-pooler-rw postgres-pooler-session-rw
+kubectl -n databases rollout status deployment/postgres-pooler-rw
+kubectl -n databases rollout status deployment/postgres-pooler-session-rw
+kubectl -n observability rollout status deployment/kube-prometheus-stack-grafana
+```
+
+The deployments should report successful rollouts. Grafana's health check verifies its database through the session pool. The `pooler-login` step in the `core-test` pipeline's `client-login` task queries the transaction pool using the short Service DNS name that Cluster Connect plans to use, a temporary OpenBao login, and full TLS hostname verification. The query should return `app_readwrite`. To run it from an application pod, follow [Connecting through PgBouncer](ACCESSPOLICY.md#connecting-through-pgbouncer).
+
+Confirm that the PostgreSQL replicas are streaming after the first reconciliation, when CloudNativePG switches replication to its managed client CA.
 
 ### Gateway TCPRoute Binding
 

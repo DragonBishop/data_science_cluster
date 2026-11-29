@@ -41,6 +41,18 @@ spec:
         - ports:
             - port: "5432"
               protocol: TCP
+    # PgBouncer connects to the primary for application traffic and password lookups
+    - fromEndpoints:
+        - matchExpressions:
+            - key: cnpg.io/poolerName
+              operator: In
+              values:
+                - postgres-pooler-rw
+                - postgres-pooler-session-rw
+      toPorts:
+        - ports:
+            - port: "5432"
+              protocol: TCP
     # Metrics over TLS: Prometheus
     - fromEndpoints:
         - matchLabels:
@@ -50,11 +62,22 @@ spec:
         - ports:
             - port: "9187"
               protocol: TCP
-    # Grafana's database
+    # Grafana can keep using the primary while its deployment rolls over to PgBouncer
     - fromEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: observability
             app.kubernetes.io/name: grafana
+      toPorts:
+        - ports:
+            - port: "5432"
+              protocol: TCP
+    # Application pods can select the direct endpoint for session-dependent work
+    - fromEndpoints:
+        - matchLabels:
+            data-cluster/postgres-client: "true"
+          matchExpressions:
+            - key: k8s:io.kubernetes.pod.namespace
+              operator: Exists
       toPorts:
         - ports:
             - port: "5432"
@@ -64,6 +87,49 @@ spec:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: tekton-pipelines
             tekton.dev/pipeline: core-test
+      toPorts:
+        - ports:
+            - port: "5432"
+              protocol: TCP
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: postgres-pooler-rw
+  namespace: databases
+spec:
+  endpointSelector:
+    matchLabels:
+      cnpg.io/poolerName: postgres-pooler-rw
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            data-cluster/postgres-client: "true"
+          matchExpressions:
+            - key: k8s:io.kubernetes.pod.namespace
+              operator: Exists
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: tekton-pipelines
+            tekton.dev/pipeline: core-test
+      toPorts:
+        - ports:
+            - port: "5432"
+              protocol: TCP
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: postgres-pooler-session-rw
+  namespace: databases
+spec:
+  endpointSelector:
+    matchLabels:
+      cnpg.io/poolerName: postgres-pooler-session-rw
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: observability
+            app.kubernetes.io/name: grafana
       toPorts:
         - ports:
             - port: "5432"
