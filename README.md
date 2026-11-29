@@ -176,6 +176,7 @@ The **Tekton Operator** installs **Tekton Pipelines** and **Tekton Triggers**, w
 | Tekton Operator | `v0.82.0` <!-- renovate: datasource=github-releases depName=tektoncd/operator --> | Installs Pipelines, Triggers and the pruner from one `TektonConfig`. |
 | Tekton Pipelines | `v1.15.5` (via Tekton Operator `v0.82.0` <!-- renovate: datasource=github-releases depName=tektoncd/operator -->) | Cluster-native CI engine with Pipelines/Tasks/PipelineRuns from CRDs. |
 | Tekton Triggers | `v0.37.2` (via Tekton Operator `v0.82.0` <!-- renovate: datasource=github-releases depName=tektoncd/operator -->) | The `flux-events` EventListener (planned for 3.0) turns events from Flux's notification-controller into PipelineRuns. While Flux follows a pull request's branch, each commit it applies starts `core-test`. |
+| ZAP | `2.17.1` (pinned in `.github/workflows/e2e.yml`) | GitHub's Ubuntu e2e job runs `.github/zap/zap-plan.yaml` last, against the cluster it built: a spider, an AJAX spider and an active scan of Grafana (logged in as admin), Zot, OpenBao, the Tekton Dashboard and Hubble UI. The step stops after 55 minutes, a High alert marks the step as failed without failing the job, and the report goes to the job summary. |
 
 ### Observability
 
@@ -298,6 +299,7 @@ Hubble UI and the Tekton Dashboard serve plain HTTP without authentication, so e
 | Tekton Operator | [https://tekton.dev/docs/operator/](https://tekton.dev/docs/operator/) |
 | Tekton Pipelines | [https://tekton.dev/docs/pipelines/](https://tekton.dev/docs/pipelines/) |
 | Tekton Triggers | [https://tekton.dev/docs/triggers/](https://tekton.dev/docs/triggers/) |
+| ZAP | [https://www.zaproxy.org/docs/automate/automation-framework/](https://www.zaproxy.org/docs/automate/automation-framework/) |
 
 ### Observability
 
