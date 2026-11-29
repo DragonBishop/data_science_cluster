@@ -24,7 +24,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
           RELEASE_FILES: '\.release-please-manifest\.json|docs/CHANGELOG\.md|src/data_science_cluster/__init__\.py|ansible/ansible_collections/dragonbishop/cluster/(galaxy\.yml|CHANGELOG\.md)'
-          E2E_PATHS: '^(ansible|clusters|infrastructure|apps|terraform|src/bash|\.devcontainer)/|^(ansible\.cfg|pyproject\.toml|uv\.lock|\.trivyignore\.yaml|\.github/workflows/e2e\.yml)$'
+          E2E_PATHS: '^(ansible|clusters|infrastructure|apps|terraform|src/bash|\.devcontainer|\.github/zap)/|^(ansible\.cfg|pyproject\.toml|uv\.lock|\.trivyignore\.yaml|\.github/workflows/e2e\.yml)$'
         run: |
           cluster_files="$(
             gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --jq '.[].filename' |
@@ -40,7 +40,7 @@ jobs:
     needs: e2e-scope
     if: ${{ !cancelled() && needs.e2e-scope.outputs.skip != 'true' }}
     runs-on: ubuntu-26.04
-    timeout-minutes: 60
+    timeout-minutes: 90
     env:
       REPO_DIR: .
     steps:
@@ -146,6 +146,38 @@ jobs:
             --param "revision=$revision" --workspace "name=source,volumeClaimTemplateFile=$workspace_template" \
             --showlog --exit-with-pipelinerun-error
           EOF
+
+      # Last: the active scan attacks what it finds
+      - name: Scan the cluster's web UIs with ZAP
+        timeout-minutes: 55
+        continue-on-error: true
+        env:
+          # renovate: datasource=docker depName=ghcr.io/zaproxy/zaproxy
+          ZAP_VERSION: 2.17.1
+        run: |
+          internal_domain="$(yq '.data.INTERNAL_DOMAIN' infrastructure/cluster-config/networking.yaml)"
+          gateway_ip="$(yq '.data.GATEWAY_IP' infrastructure/cluster-config/networking.yaml)"
+          GRAFANA_ADMIN_USER="$(kubectl -n observability get secret grafana-admin -o jsonpath='{.data.admin-user}' | base64 --decode)"
+          GRAFANA_ADMIN_PASSWORD="$(kubectl -n observability get secret grafana-admin -o jsonpath='{.data.admin-password}' | base64 --decode)"
+          echo "::add-mask::$GRAFANA_ADMIN_PASSWORD"
+          export GRAFANA_ADMIN_USER GRAFANA_ADMIN_PASSWORD
+          report_dir="$(mktemp -d)"
+          chmod 777 "$report_dir"
+          zap_status=0
+          docker run --rm --network host \
+            --add-host "grafana.$internal_domain:$gateway_ip" \
+            --add-host "zot.$internal_domain:$gateway_ip" \
+            --volume "$PWD/.github/zap:/zap/plan:ro" \
+            --volume "$report_dir:/zap/wrk:rw" \
+            --env GRAFANA_URL="https://grafana.$internal_domain" \
+            --env ZOT_URL="https://zot.$internal_domain" \
+            --env OPENBAO_URL=https://127.0.0.1:8210 \
+            --env TEKTON_DASHBOARD_URL=https://127.0.0.1:12001 \
+            --env HUBBLE_UI_URL=https://127.0.0.1:12000 \
+            --env GRAFANA_ADMIN_USER --env GRAFANA_ADMIN_PASSWORD \
+            "ghcr.io/zaproxy/zaproxy:$ZAP_VERSION" zap.sh -cmd -autorun /zap/plan/zap-plan.yaml || zap_status=$?
+          cat "$report_dir/zap-report.md" >> "$GITHUB_STEP_SUMMARY"
+          exit "$zap_status"
 
       - &show_flux_objects
         name: Show the Flux objects

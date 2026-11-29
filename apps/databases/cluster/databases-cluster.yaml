@@ -39,12 +39,13 @@ spec:
     size: ${POSTGRES_STORAGE_SIZE}
     storageClass: ${POSTGRES_STORAGE_CLASS}
 
-  # TLS server certificate and CA issued via cert-manager and OpenBao PKI
+  # cert-manager supplies server TLS. CNPG issues replication and pooler client certificates.
   certificates:
     serverTLSSecret: postgres-server-cert
     serverCASecret: postgres-server-cert
-    clientCASecret: postgres-client-ca
-    replicationTLSSecret: postgres-replication-cert
+    # Clear overrides on clusters originally created by postgres-bootstrap's field manager.
+    clientCASecret: ""
+    replicationTLSSecret: ""
 
   plugins:
     - name: barman-cloud.cloudnative-pg.io
