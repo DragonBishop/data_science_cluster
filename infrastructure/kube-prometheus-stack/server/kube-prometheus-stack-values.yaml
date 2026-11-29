@@ -96,7 +96,9 @@ grafana:
       content_security_policy: true
     database:
       type: postgres
-      host: postgres-cluster-rw.databases.svc.cluster.local:5432
+      # Session pooling preserves Grafana's advisory lock during migrations.
+      host: postgres-pooler-session-rw.databases.svc.cluster.local:5432
+      max_open_conn: 10
       name: ${GRAFANA_DB_NAME}
       user: $__file{/mnt/grafana-credentials/username}
       password: $__file{/mnt/grafana-credentials/password}

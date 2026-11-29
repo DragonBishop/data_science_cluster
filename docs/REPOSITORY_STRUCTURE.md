@@ -112,6 +112,7 @@
 │   │   │   ├── databases-cluster.yaml
 │   │   │   ├── databases-localhost.yaml
 │   │   │   ├── databases-monitors.yaml
+│   │   │   ├── databases-pooler.yaml
 │   │   │   ├── databases-route.yaml
 │   │   │   ├── databases.yaml
 │   │   │   └── kustomization.yaml
@@ -470,9 +471,9 @@
     * **`cnpg-system-networkpolicy.yaml`**: `cnpg-system`'s policy file, which lets the CNPG operator reach the plugin.
   * **`security/`**: The Flux `Kustomization` `databases-security` (`clusters/local/databases-security.yaml`). It holds Postgres's certificates, its network policy and the namespace's RBAC.
     * **`databases-issuers.yaml`**: Postgres's own CA, Certificate `postgres-ca` in `cert-manager`, self-signed through `openbao-selfsigned-bootstrap`, and ClusterIssuer `postgres-ca-issuer`, which signs with it.
-    * **`databases-networkpolicy.yaml`**: Accepts replication between instances, the CNPG operator's status checks, OpenBao's role management, and `core-test`.
+    * **`databases-networkpolicy.yaml`**: Allows PostgreSQL's direct clients and PgBouncer to reach the database. Allows opted-in pods and `core-test` to reach the pooler.
     * **`databases-rbac.yaml`**: Three ServiceAccounts. pgiscluster's `HostDBConnector` requests a token for `databases-openbao-auth` and logs in to OpenBao as `databases-role`. The credentials Deployment runs as `barman-s3-credentials`. The Job runs as `postgres-bootstrap`, whose Role and RoleBinding let it get and create CNPG Clusters.
-    * **`databases-tls.yaml`**: cert-manager `Certificate` `postgres-server-cert` from `postgres-ca-issuer`, labelled `cnpg.io/reload` so CNPG reloads renewals, and Bundle `postgres-ca`, which publishes the CA as ConfigMap `postgres-ca` in every labelled namespace. SANs cover the Cluster's Services, `localhost`/`127.0.0.1`, `databases.${INTERNAL_DOMAIN}`, and the shared Gateway's static LAN IP.
+    * **`databases-tls.yaml`**: cert-manager `Certificate` `postgres-server-cert` from `postgres-ca-issuer`, labelled `cnpg.io/reload` so CNPG reloads renewals, and Bundle `postgres-ca`, which publishes the CA as ConfigMap `postgres-ca` in every labelled namespace. SANs cover the Cluster and Pooler Services, `localhost`/`127.0.0.1`, `databases.${INTERNAL_DOMAIN}`, and the shared Gateway's static LAN IP.
   * **`objectstore/`**: The Flux `Kustomization` `databases-objectstore` (`clusters/local/databases-objectstore.yaml`). It holds the `ObjectStore` the plugin archives to, its backup schedule and credentials, and the Job that creates the Cluster from the archive.
     * **`kustomization.yaml`**: Generates ConfigMap `postgres-bootstrap-cluster` from `../cluster/databases-cluster.yaml`, the file the Job builds the Cluster from.
     * **`databases-backups.yaml`**: The `ObjectStore` for WAL archiving and base backups at `https://seaweedfs-s3.seaweedfs.svc:9000`, verified against ConfigMap `openbao-root-ca`, and the `ScheduledBackup` of `postgres-cluster`. Job `postgres-bootstrap` creates `postgres-cluster` once, with `bootstrap.recovery` when Barman finds a completed base backup in the archive and `bootstrap.initdb` when the archive is empty. ConfigMap `postgres-bootstrap-patches` holds those two bootstrap sections.
@@ -482,6 +483,7 @@
     * **`databases.yaml`**: The CNPG `Database` resource for `data_science`, with its schemas and PostGIS extensions.
     * **`databases-localhost.yaml`**: A `CiliumLocalRedirectPolicy` that redirects `127.0.0.1:5432` on the node to the CNPG primary pod through eBPF, selected by CNPG's `instanceRole` label.
     * **`databases-monitors.yaml`**: PodMonitor `postgres-cluster`, as CNPG recommends now that `enablePodMonitor` is deprecated. It scrapes the instances' metrics over TLS, verified against `postgres-server-cert` with server name `postgres-cluster-rw`. PrometheusRule `postgres-cluster` alerts when the newest base backup is older than `POSTGRES_BACKUP_MAX_AGE_SECONDS` or a backup failed after the last good one, from the Barman Cloud plugin's metrics.
+    * **`databases-pooler.yaml`**: The CNPG `Pooler` resources `postgres-pooler-rw` for transaction pooling and `postgres-pooler-session-rw` for Grafana's session pooling. Both connect to the primary.
     * **`databases-route.yaml`**: A `TCPRoute` that attaches the CNPG primary to the shared Gateway's raw-TCP listener (`infrastructure/gateway/server/`).
 * **`apps/seaweedfs/`**: The SeaweedFS S3 backup store, in its own Flux `Kustomization` (`clusters/local/seaweedfs.yaml`). `databases-objectstore` starts after it creates the `cnpg-backups` bucket.
   * **`seaweedfs-release.yaml`**: `HelmRepository`/`HelmRelease` for SeaweedFS. Data on `SEAWEEDFS_HOST_PATH`, S3 on port 9000 with TLS. Post-install hook creates the `cnpg-backups` bucket. Gateway identity from Secret `seaweedfs-credentials`. ServiceMonitors pointed at Ghostunnel sidecars.
