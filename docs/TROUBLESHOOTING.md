@@ -258,7 +258,7 @@ Diagnostic procedures and remediation steps for issues across Ansible bootstrap,
 
 * **Database connections fail with a hostname mismatch when using `sslmode=verify-full`**
   * **What's happening:** The name used to connect is not in the certificate.
-  * **How to fix it:** Check `dnsNames` and `ipAddresses` in `apps/databases/security/databases-tls.yaml`. The certificate covers `postgres-cluster-rw`, `-ro` and `-r` in short and fully qualified forms, `localhost`, `127.0.0.1`, `databases.cluster.internal` and the shared Gateway's LAN IP. When you add a name there, cert-manager reissues the certificate through `postgres-ca-issuer`.
+  * **How to fix it:** Check `dnsNames` and `ipAddresses` in `apps/databases/security/databases-tls.yaml`. The certificate covers the PostgreSQL Services, the transaction pool's short and fully qualified names, Grafana's fully qualified session pool name, `localhost`, `127.0.0.1`, `databases.cluster.internal` and the shared Gateway's LAN IP. When you add a name there, cert-manager reissues the certificate through `postgres-ca-issuer`.
 
 * **Barman Cloud Plugin backups start failing**
   * **What's happening:** The database cannot reach or authenticate to the object store, or S3 TLS handshake fails.

@@ -1,0 +1,40 @@
+apiVersion: postgresql.cnpg.io/v1
+kind: Pooler
+metadata:
+  name: postgres-pooler-rw
+  namespace: databases
+spec:
+  cluster:
+    name: postgres-cluster
+  instances: 1
+  type: rw
+  pgbouncer:
+    poolMode: transaction
+    parameters:
+      client_tls_sslmode: require
+      server_tls_sslmode: verify-full
+      max_client_conn: "200"
+      default_pool_size: "10"
+      max_db_connections: "30"
+      server_idle_timeout: "30"
+      max_prepared_statements: "100"
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Pooler
+metadata:
+  name: postgres-pooler-session-rw
+  namespace: databases
+spec:
+  cluster:
+    name: postgres-cluster
+  instances: 1
+  type: rw
+  pgbouncer:
+    poolMode: session
+    parameters:
+      client_tls_sslmode: require
+      server_tls_sslmode: verify-full
+      max_client_conn: "50"
+      default_pool_size: "10"
+      max_db_connections: "20"
+      server_idle_timeout: "30"
