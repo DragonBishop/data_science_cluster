@@ -90,11 +90,11 @@ The first four tables list host-side tools. The remaining tables describe the co
 
 ### Host Database Access
 
-**pgiscluster** reaches the database from the host:
+**pgiscluster** reaches the database from the host or an in-cluster pod:
 
 | Tool | Version / Package | Purpose |
 | --- | --- | --- |
-| pgiscluster | `0.2.0`, from `uv.lock` | Python package providing `HostDBConnector`/`HostAdminDBConnector` classes for connecting ETL/ML job code on the host to the database. |
+| pgiscluster | `0.4.0`, from `uv.lock` | Python package providing host and in-cluster connectors for ETL and ML jobs. See [database connection settings](docs/ACCESSPOLICY.md#connecting-through-pgbouncer). |
 
 ### Platform
 
@@ -150,7 +150,7 @@ The Gateway API's kinds:
 | OpenBao snapshot agent | `0.4.5` <!-- renovate: datasource=docker depName=ghcr.io/openbao/openbao-snapshot-agent --> | The OpenBao chart's CronJob: every `OPENBAO_SNAPSHOT_SCHEDULE` it saves a Raft snapshot and uploads it to the SeaweedFS bucket `openbao-snapshots`, deleting copies older than `OPENBAO_SNAPSHOT_RETENTION_DAYS`. It's for rolling back a bad upgrade. |
 | Secrets Store CSI Driver | `1.6.2` <!-- renovate: datasource=helm depName=secrets-store-csi-driver registryUrl=https://kubernetes-sigs.github.io/secrets-store-csi-driver/charts --> | DaemonSet in `kube-system` that mounts provider-fetched logins into pods, mirrors them into Kubernetes `Secret`s and reads them again every `CREDENTIAL_ROTATION_INTERVAL`. |
 | SPIRE | `1.16.0` <!-- renovate: datasource=docker depName=ghcr.io/spiffe/spire-agent --> (chart `0.31.0` <!-- renovate: datasource=helm depName=spire registryUrl=https://spiffe.github.io/helm-charts-hardened -->) | SPIFFE workload identity in `spire`, with its CA signed by OpenBao's PKI. Issues SVIDs that the Flux controllers use to authenticate each other and that Prometheus and every metrics target present to each other. The SPIFFE CSI driver (`0.2.7`) mounts the agent's Workload API socket into pods, and spire-controller-manager registers `ClusterSPIFFEID`s. |
-| trust-manager | `v0.26.0` <!-- renovate: datasource=helm depName=trust-manager registryUrl=https://charts.jetstack.io --> | Distributes CA certificates: copies `openbao-ca-bundle`, `openbao-root-ca` and `postgres-client-ca` as ConfigMaps or Secrets into each namespace labelled `data-cluster/ca-bundles`, and `openbao-issuer-ca` into the namespaces holding a desktop Issuer. |
+| trust-manager | `v0.26.0` <!-- renovate: datasource=helm depName=trust-manager registryUrl=https://charts.jetstack.io --> | Distributes `openbao-ca-bundle`, `openbao-root-ca` and `postgres-ca` into namespaces labelled `data-cluster/ca-bundles`, and `openbao-issuer-ca` into the namespaces holding a desktop Issuer. |
 
 ### Databases and Storage
 
@@ -160,6 +160,7 @@ The Gateway API's kinds:
 | --- | --- | --- |
 | Barman Cloud Plugin | `0.9.0` <!-- renovate: datasource=helm depName=plugin-barman-cloud registryUrl=https://cloudnative-pg.github.io/charts --> | WAL archiving and base backups for CNPG through the `ObjectStore` resource. |
 | CloudNativePG (CNPG) | `0.29.2` <!-- renovate: datasource=helm depName=cloudnative-pg registryUrl=https://cloudnative-pg.github.io/charts --> | Operator managing the PostgreSQL/PostGIS lifecycle: provisioning, reconciliation, hibernation, backup orchestration. |
+| PgBouncer | Managed by CNPG | Read/write transaction pool for in-cluster applications and a session pool for Grafana. See [connecting through PgBouncer](docs/ACCESSPOLICY.md#connecting-through-pgbouncer). |
 | PostgreSQL / PostGIS image | `19.0-3.7.0-system-trixie` <!-- renovate: datasource=docker depName=ghcr.io/cloudnative-pg/postgis --> | PostgreSQL/PostGIS operand image. |
 | SeaweedFS | `4.54.0` <!-- renovate: datasource=helm depName=seaweedfs registryUrl=https://seaweedfs.github.io/seaweedfs/helm --> | In-cluster S3-compatible object store with TLS issued by `openbao-pki-issuer`. CNPG streams WAL and writes scheduled base backups to it over HTTPS (`https://seaweedfs-s3.seaweedfs.svc:9000`). Its IAM API lets OpenBao create and delete Barman's key pairs. |
 | Zot | `0.1.135` <!-- renovate: datasource=helm depName=zot registryUrl=https://zotregistry.dev/helm-charts --> | OCI registry in `zot`. Stores images in the SeaweedFS bucket `zot` and serves them at `zot.${INTERNAL_DOMAIN}` through the shared Gateway. Acts as a pull-through cache for ghcr.io, docker.io, quay.io and registry.k8s.io. k3s's containerd resolves image pulls for those four registries through it. The `tekton-builder` user may push to `dev/**`. Its web UI browses repositories and tags at the same address (`just ui zot`). S3 credentials and the push htpasswd come from the CSI driver; a `credential-watch` sidecar restarts the pod when the S3 key pair rotates. |
@@ -176,6 +177,7 @@ The **Tekton Operator** installs **Tekton Pipelines** and **Tekton Triggers**, w
 | Tekton Operator | `v0.82.0` <!-- renovate: datasource=github-releases depName=tektoncd/operator --> | Installs Pipelines, Triggers and the pruner from one `TektonConfig`. |
 | Tekton Pipelines | `v1.15.5` (via Tekton Operator `v0.82.0` <!-- renovate: datasource=github-releases depName=tektoncd/operator -->) | Cluster-native CI engine with Pipelines/Tasks/PipelineRuns from CRDs. |
 | Tekton Triggers | `v0.37.2` (via Tekton Operator `v0.82.0` <!-- renovate: datasource=github-releases depName=tektoncd/operator -->) | The `flux-events` EventListener (planned for 3.0) turns events from Flux's notification-controller into PipelineRuns. While Flux follows a pull request's branch, each commit it applies starts `core-test`. |
+| ZAP | `2.17.1` (pinned in `.github/workflows/e2e.yml`) | GitHub's Ubuntu e2e job runs `.github/zap/zap-plan.yaml` last, against the cluster it built: a spider, an AJAX spider and an active scan of Grafana (logged in as admin), Zot, OpenBao, the Tekton Dashboard and Hubble UI. The step stops after 55 minutes, a High alert marks the step as failed without failing the job, and the report goes to the job summary. |
 
 ### Observability
 
@@ -298,6 +300,7 @@ Hubble UI and the Tekton Dashboard serve plain HTTP without authentication, so e
 | Tekton Operator | [https://tekton.dev/docs/operator/](https://tekton.dev/docs/operator/) |
 | Tekton Pipelines | [https://tekton.dev/docs/pipelines/](https://tekton.dev/docs/pipelines/) |
 | Tekton Triggers | [https://tekton.dev/docs/triggers/](https://tekton.dev/docs/triggers/) |
+| ZAP | [https://www.zaproxy.org/docs/automate/automation-framework/](https://www.zaproxy.org/docs/automate/automation-framework/) |
 
 ### Observability
 

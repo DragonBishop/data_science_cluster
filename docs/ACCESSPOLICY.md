@@ -29,9 +29,25 @@ The `postgres` superuser password is supplied during bootstrap and managed in Se
 
 Workload logins use the stable `NOLOGIN` owner role `app_readwrite`. CNPG initializes the data-science database with default table and sequence privileges for it before installing PostGIS. OpenBao's temporary logins switch to this owner role by default, so objects they create keep a stable owner after the login expires.
 
-Grafana's database `grafana` follows the same pattern with its own `NOLOGIN` owner role, `grafana_readwrite`, declared in [`apps/databases/cluster/databases-cluster.yaml`](../apps/databases/cluster/databases-cluster.yaml). Its logins come from OpenBao role `grafana-app-role` and switch to `grafana_readwrite`.
+Grafana's database `grafana` follows the same pattern with its own `NOLOGIN` owner role, `grafana_readwrite`, declared in [`apps/databases/cluster/databases-cluster.yaml`](../apps/databases/cluster/databases-cluster.yaml). Its logins come from OpenBao role `grafana-app-role` and switch to `grafana_readwrite`. Grafana connects through `postgres-pooler-session-rw.databases.svc.cluster.local:5432`. Session pooling preserves the PostgreSQL advisory lock used during migrations.
 
 PostgreSQL requires TLS on every connection. The `hostnossl all all all reject` rule in `pg_hba` rejects any connection before a password check. Desktop clients need `sslmode=verify-full` and the `postgres-ca` certificate.
+
+#### Connecting through PgBouncer
+
+Use `postgres-pooler-rw.databases.svc.cluster.local:5432` for short in-cluster transactions. Add `data-cluster/postgres-client: "true"` to an application pod template to allow both this pool and the direct primary endpoint. In a namespace labelled `data-cluster/ca-bundles: "true"`, mount `ca.crt` from ConfigMap `postgres-ca`. Use the application's existing database credentials with `sslmode=verify-full`. With the database username in `PGUSER` and the CA mounted at `/ca/postgres/ca.crt`, this command prompts for the password and runs a query against the default data-science database.
+
+```bash
+psql "host=postgres-pooler-rw.databases.svc.cluster.local port=5432 dbname=data_science sslmode=verify-full sslrootcert=/ca/postgres/ca.crt" \
+  --password --command 'SELECT current_user'
+```
+
+PgBouncer verifies the primary's certificate and returns each backend connection to the pool when the transaction ends. It accepts up to 200 client connections and opens up to 10 backend connections per database and login, with a cap of 30 backend connections per database. Idle backends close after 30 seconds so a login that finishes can free slots for other logins.
+
+* **pgiscluster.** Host connectors discover the existing loopback redirect at `127.0.0.1:5432`. In-cluster connectors default to `postgres-cluster-rw.databases.svc.cluster.local:5432` and accept `use_pooler=True` in versions that support the flag. With the version locked in this repository, pass `target_resolver=lambda: ("postgres-pooler-rw.databases.svc.cluster.local", 5432)`. Keep the same OpenBao settings and set `PGSSLMODE=verify-full` and `PGSSLROOTCERT` to the mounted CA path.
+* **Cluster Connect (planned).** Use `svc/postgres-pooler-rw` with namespace `databases` for an in-cluster Job or for the connector configured in the FastAPI deployment. Both use the same Service, credential source, and PostgreSQL options. Pass `sslmode=verify-full` and the CA path as `sslrootcert`. The Service DNS name `postgres-pooler-rw.databases.svc` is covered by the certificate. HTTP clients continue to call the API with their API credentials.
+
+Pooling helps most when the same login runs several transactions. A fresh OpenBao username per transaction gets its own pool, so use the direct primary when that lease lifetime is required. Use the direct primary for session state that must survive a transaction boundary, such as `LISTEN` or session-level advisory locks. PgBouncer supports protocol-level named prepared statements. The locked psycopg binary driver supports them through the pooler.
 
 ### Issuer Authentication
 
@@ -80,8 +96,8 @@ Trust a certificate that identifies the service or workload you expected, is val
 | SeaweedFS S3 and Hubble clients | OpenBao's service-PKI root, distributed as `openbao-root-ca` or carried in their TLS Secret |
 | Browsers and VS Code on the workstation (Gateway hostnames, Hubble UI, Tekton Dashboard), and `core-test`'s `gateway-tls` | The desktop CA, an intermediate: the workstation's trust anchor once `just workstation-trust` installs it. In the cluster, `openbao-root-ca`, which it chains to |
 | Browsers and VS Code on the workstation reaching OpenBao's UI | `openbao-local-ca`, installed beside the desktop CA by the same prompt |
-| OpenBao and application clients verifying PostgreSQL, Prometheus scraping PostgreSQL's metrics, and PostgreSQL replication | Dedicated `postgres-ca` |
-| PostgreSQL replication client certificates | `postgres-client-ca`, containing the PostgreSQL CA |
+| OpenBao and application clients verifying PostgreSQL or PgBouncer, Prometheus scraping PostgreSQL's metrics, and PostgreSQL replication | Dedicated `postgres-ca` |
+| PostgreSQL verifying replication and PgBouncer authentication client certificates | CloudNativePG-managed client CA in `postgres-cluster-ca` |
 | Flux controller mTLS and workload identity consumers | SPIRE's workload API trust bundle |
 | Prometheus scraping a Ghostunnel metrics sidecar or kube-state-metrics | SPIRE's trust bundle, written to file by Prometheus's spiffe-helper sidecar. Prometheus checks the DNS name `<namespace>.metrics.spiffe` that ClusterSPIFFEID `metrics-targets` puts in the target's SVID, and the sidecar (or kube-state-metrics' own web config) admits only Prometheus's SPIFFE ID |
 | Prometheus scraping the SPIRE server and agent | Prometheus presents its SVID and uses `insecureSkipVerify`; SPIRE validates Prometheus's SPIFFE ID. TLS certificate verification by SPIFFE ID awaits [prometheus/common#840](https://github.com/prometheus/common/pull/840) |
