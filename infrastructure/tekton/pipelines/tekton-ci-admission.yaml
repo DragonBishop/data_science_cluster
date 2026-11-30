@@ -25,14 +25,15 @@ spec:
       expression: >-
         ['system:admin',
          'system:serviceaccount:tekton-triggers:el-flux-events',
-         'system:serviceaccount:tekton:tekton-pipelines-controller']
+         'system:serviceaccount:tekton-pipelines:tekton-pipelines-controller',
+         'system:serviceaccount:tekton-pipelines:tekton-dashboard']
   validations:
     - expression: >-
         !variables.namedServiceAccounts.exists(name, name in variables.guardedServiceAccounts)
         || request.userInfo.username in variables.allowedCreators
       message: >-
         Runs as core-test, code-quality or image-build may be started only by system:admin,
-        EventListener flux-events or the Tekton Pipelines controller
+        EventListener flux-events, the Tekton Pipelines controller or the Tekton Dashboard
 ---
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicyBinding
@@ -44,4 +45,4 @@ spec:
   matchResources:
     namespaceSelector:
       matchLabels:
-        kubernetes.io/metadata.name: tekton-pipelines
+        kubernetes.io/metadata.name: tekton-ci

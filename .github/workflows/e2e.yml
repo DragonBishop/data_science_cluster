@@ -122,12 +122,12 @@ jobs:
           $ON_NODE bash -se -o pipefail <<'EOF'
           flux reconcile source git flux-system
           kubectl -n flux-system wait --for=create --for=condition=Ready --timeout=20m \
-            kustomization/tekton-tasks kustomization/tekton-pipelines
+            kustomization/tekton-ci
           revision="$(kubectl -n flux-system get gitrepository flux-system \
             -o jsonpath='{.status.artifact.revision}')"
           [[ -n "$revision" ]]
 
-          tkn pipeline start core-test -n tekton-pipelines --serviceaccount core-test \
+          tkn pipeline start core-test -n tekton-ci --serviceaccount core-test \
             --param "revision=$revision" --showlog --exit-with-pipelinerun-error
 
           workspace_size="$(kubectl -n flux-system get configmap cluster-config \
@@ -142,7 +142,7 @@ jobs:
               requests:
                 storage: "$workspace_size"
           PVC
-          tkn pipeline start code-quality -n tekton-pipelines --serviceaccount code-quality \
+          tkn pipeline start code-quality -n tekton-ci --serviceaccount code-quality \
             --param "revision=$revision" --workspace "name=source,volumeClaimTemplateFile=$workspace_template" \
             --showlog --exit-with-pipelinerun-error
           EOF
@@ -200,7 +200,7 @@ jobs:
           $ON_NODE kubectl get clusters.postgresql.cnpg.io -A -o wide || true
 
           echo "--- Tekton runs"
-          $ON_NODE kubectl -n tekton-pipelines get pipelinerun,taskrun || true
+          $ON_NODE kubectl -n tekton-ci get pipelinerun,taskrun || true
 
           echo "--- Recent events"
           $ON_NODE kubectl get events -A --sort-by=.lastTimestamp | tail -n 100

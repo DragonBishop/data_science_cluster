@@ -188,7 +188,7 @@ run "image_build_cert_role_is_scoped" {
 
   assert {
     condition = (
-      vault_cert_auth_backend_role.image_build.allowed_uri_sans == toset(["spiffe://cluster.internal/ns/tekton-pipelines/sa/image-build"]) &&
+      vault_cert_auth_backend_role.image_build.allowed_uri_sans == toset(["spiffe://cluster.internal/ns/tekton-ci/sa/image-build"]) &&
       vault_cert_auth_backend_role.image_build.token_policies == toset([vault_policy.image_build.name]) &&
       strcontains(vault_policy.image_build.policy, "path \"secret/data/zot-push\"") &&
       length(regexall("path", vault_policy.image_build.policy)) == 1

@@ -2,7 +2,7 @@ apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
   name: remote-resolvers
-  namespace: tekton
+  namespace: tekton-pipelines
 spec:
   # Remote resolvers pod, which fetches taskRef and pipelineRef sources
   endpointSelector:
@@ -25,7 +25,7 @@ apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
   name: core-interceptors
-  namespace: tekton
+  namespace: tekton-pipelines
 spec:
   # Triggers core interceptors pod, which serves ClusterInterceptor cel
   endpointSelector:
