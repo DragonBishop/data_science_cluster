@@ -1,10 +1,8 @@
 #!/usr/bin/env bash
-#
-# start-cluster.sh: Starts k3s, checks the in-cluster OpenBao, and resumes CNPG cluster.
-#
+# Start k3s and restore OpenBao, CNPG, and backups.
 set -eu
 
-# The k3s role writes the admin kubeconfig here
+# K3s writes the admin kubeconfig here.
 configure_kubeconfig() {
     export KUBECONFIG="$HOME/.kube/config"
 }
@@ -12,14 +10,17 @@ configure_kubeconfig() {
 start_k3s_service() {
     if systemctl is-active --quiet k3s 2>/dev/null; then
         echo "ℹ️  k3s is running via systemd."
-    elif systemctl cat k3s.service &>/dev/null; then
-        echo "🚀 Starting k3s via systemd..."
-        sudo systemctl start k3s
-    else
+        return 0
+    fi
+
+    if ! systemctl cat k3s.service &>/dev/null; then
         echo "❌ ERROR: no k3s.service systemd unit found."
         echo "   Run Ansible playbook: just bootstrap --tags k3s"
-        exit 1
+        return 1
     fi
+
+    echo "🚀 Starting k3s via systemd..."
+    sudo systemctl start k3s
 }
 
 k3s_alive() {
@@ -29,17 +30,17 @@ k3s_alive() {
 wait_for_api() {
     echo "⏳ Waiting for Kubernetes API to become available..."
     local retries=0
-    until kubectl get nodes &> /dev/null; do
+    while ! kubectl get nodes &> /dev/null; do
         if ! k3s_alive; then
             echo "❌ ERROR: k3s died during startup."
             echo "Check logs: sudo tail -n 50 /var/log/k3s.log   (or: journalctl -u k3s -n 50)"
-            exit 1
+            return 1
         fi
         sleep 5
         retries=$((retries+1))
         if [ $retries -ge 12 ]; then
             echo "❌ ERROR: API server failed to respond after 60 seconds."
-            exit 1
+            return 1
         fi
         echo "   ...still waiting for API... ($((retries * 5))s elapsed)"
     done
@@ -48,10 +49,10 @@ wait_for_api() {
 
 wait_for_node_ready() {
     local retries=0
-    until kubectl get nodes | grep -q " Ready"; do
+    while ! kubectl get nodes | grep -q " Ready"; do
         if ! k3s_alive; then
             echo "❌ ERROR: k3s died while waiting for node Ready."
-            exit 1
+            return 1
         fi
         sleep 5
         retries=$((retries+1))
@@ -60,7 +61,7 @@ wait_for_node_ready() {
             echo "💡 TROUBLESHOOTING: the node reports Ready once Cilium, its CNI, runs."
             echo "   Check the agent:  kubectl get pods -n kube-system -l k8s-app=cilium"
             echo "   If Cilium was never installed, install it the way the bootstrap does:  just bootstrap --tags cilium"
-            exit 1
+            return 1
         fi
         echo "   ...still waiting for node... ($((retries * 5))s elapsed)"
     done
@@ -68,21 +69,33 @@ wait_for_node_ready() {
     echo ""
 }
 
-# Undoes stop-cluster.sh's drain; pods stay Pending until then
+# Undrain nodes so pods can schedule.
 uncordon_nodes() {
     local node_names node
     node_names=$(kubectl get nodes -o jsonpath='{.items[*].metadata.name}')
     for node in $node_names; do
-        if ! kubectl uncordon "$node"; then
-            echo "❌ ERROR: Could not uncordon $node. Its pods stay Pending."
-            echo "   Run manually: kubectl uncordon $node"
-            exit 1
-        fi
+        kubectl uncordon "$node" && continue
+        echo "❌ ERROR: Could not uncordon $node. Its pods stay Pending."
+        echo "   Run manually: kubectl uncordon $node"
+        return 1
     done
     echo ""
 }
 
-# Waits until bao answers inside openbao-0; the pod phase is stale right after boot
+# Print unsealed, sealed, or unreachable.
+incluster_seal_state() {
+    local exit_code=0
+    kubectl exec -n openbao openbao-0 -- bao status -format=json > /dev/null 2>&1 || exit_code=$?
+    if [ "$exit_code" -eq 0 ]; then
+        echo unsealed
+    elif [ "$exit_code" -eq 2 ]; then
+        echo sealed
+    else
+        echo unreachable
+    fi
+}
+
+# Wait for OpenBao to respond; its pod phase may be stale after boot.
 wait_for_openbao_process() {
     echo "⏳ Waiting for OpenBao to respond in openbao-0..."
     local retries=0
@@ -98,20 +111,7 @@ wait_for_openbao_process() {
     return 0
 }
 
-# Returns seal status: unsealed, sealed, or unreachable
-incluster_seal_state() {
-    local exit_code=0
-    kubectl exec -n openbao openbao-0 -- bao status -format=json > /dev/null 2>&1 || exit_code=$?
-    if [ "$exit_code" -eq 0 ]; then
-        echo unsealed
-    elif [ "$exit_code" -eq 2 ]; then
-        echo sealed
-    else
-        echo unreachable
-    fi
-}
-
-# OpenBao unseals itself from its static seal key; this only reports whether it did
+# Check whether OpenBao auto-unsealed.
 check_openbao() {
     wait_for_openbao_process || true
 
@@ -137,7 +137,7 @@ check_openbao() {
     esac
 }
 
-# The drained operator pod restarts after uncordon, and its readiness probe is the webhook's /readyz
+# Wait for the restarted operator webhook.
 wait_for_cnpg_webhook() {
     echo "⏳ Waiting for the CNPG operator webhook..."
     if ! kubectl wait deployment/cnpg-cloudnative-pg -n cnpg-system --for=condition=Available --timeout=300s > /dev/null; then
@@ -150,29 +150,29 @@ wait_for_cnpg_webhook() {
 }
 
 resume_databases() {
-    kubectl get cluster postgres-cluster -n databases &> /dev/null || return 0
-
     local hibernation_annotation
     hibernation_annotation=$(kubectl get cluster postgres-cluster -n databases \
-        -o jsonpath='{.metadata.annotations.cnpg\.io/hibernation}' 2>/dev/null) || hibernation_annotation=""
+        -o jsonpath='{.metadata.annotations.cnpg\.io/hibernation}' 2>/dev/null) || return 0
     [ "$hibernation_annotation" = on ] || return 0
 
     wait_for_cnpg_webhook || return 1
 
     echo "⏳ Reactivating postgres-cluster from hibernation..."
-    local retries=0
-    until kubectl annotate cluster postgres-cluster -n databases --overwrite cnpg.io/hibernation=off 2>/dev/null; do
-        retries=$((retries+1))
-        if [ $retries -ge 6 ]; then
+    local attempt
+    for ((attempt = 1; attempt <= 6; attempt++)); do
+        kubectl annotate cluster postgres-cluster -n databases --overwrite cnpg.io/hibernation=off 2>/dev/null && {
+            echo "✅ postgres-cluster reactivated successfully."
+            return 0
+        }
+        if [ "$attempt" -eq 6 ]; then
             echo "⚠️  Webhook timed out. CNPG cluster inactive."
             echo "💡 TROUBLESHOOTING: Run manually:"
             echo "   kubectl annotate cluster postgres-cluster -n databases --overwrite cnpg.io/hibernation=off"
             return 1
         fi
         sleep 5
-        echo "   ...still reactivating database... ($((retries * 5))s elapsed)"
+        echo "   ...still reactivating database... ($((attempt * 5))s elapsed)"
     done
-    echo "✅ postgres-cluster reactivated successfully."
 }
 
 resume_scheduled_backups() {
@@ -180,16 +180,27 @@ resume_scheduled_backups() {
     scheduled_backups=$(kubectl get scheduledbackup -n databases -o name 2>/dev/null) || scheduled_backups=""
     [ -n "$scheduled_backups" ] || return 0
 
+    echo "⏳ Waiting for postgres-cluster to be Ready before resuming backups..."
+    if ! kubectl wait cluster.postgresql.cnpg.io/postgres-cluster -n databases \
+        --for=condition=Ready --timeout=20m > /dev/null; then
+        echo "⚠️  postgres-cluster did not become Ready; scheduled backups remain suspended."
+        echo "💡 TROUBLESHOOTING: kubectl cnpg status postgres-cluster -n databases"
+        return 1
+    fi
+    echo "✅ postgres-cluster is Ready."
+
     echo "▶️  Resuming scheduled backups..."
-    local backup
+    local backup failed=false
     for backup in $scheduled_backups; do
-        kubectl patch "$backup" -n databases --type merge -p '{"spec":{"suspend":false}}' 2>/dev/null || true
+        kubectl patch "$backup" -n databases --type merge -p '{"spec":{"suspend":false}}' 2>/dev/null && continue
+        echo "⚠️  Failed to resume $backup."
+        failed=true
     done
     echo ""
-
+    [ "$failed" = false ]
 }
 
-# Runs preflight's version checks in a subshell, keeping preflight's shell options out of this script
+# Isolate preflight's shell options.
 check_host_tools() {
     echo "== Host tools =="
     (
@@ -201,14 +212,15 @@ check_host_tools() {
 
 report_summary() {
     local had_warnings="$1"
-    if [ "$had_warnings" = true ]; then
-        echo "⚠️  Cluster startup sequence complete, review warnings."
-        echo "   Check Headlamp, 'flux get kustomizations', 'kubectl cnpg status postgres-cluster -n databases'."
-        exit 1
-    else
+    if [ "$had_warnings" = false ]; then
         echo "✅ Cluster startup sequence complete."
         echo "   Check Headlamp, use 'flux get kustomizations' to monitor reconciliation."
+        return 0
     fi
+
+    echo "⚠️  Cluster startup sequence complete, review warnings."
+    echo "   Check Headlamp, 'flux get kustomizations', 'kubectl cnpg status postgres-cluster -n databases'."
+    return 1
 }
 
 main() {
@@ -224,7 +236,7 @@ main() {
     echo ""
 
     resume_databases || had_warnings=true
-    resume_scheduled_backups
+    resume_scheduled_backups || had_warnings=true
 
     check_host_tools || had_warnings=true
     echo ""

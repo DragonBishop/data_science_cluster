@@ -10,13 +10,14 @@ firewall_mode=setup
 detect_distro() {
     local distro_id=unknown firewall_family=unknown
 
-    if [ ! -f /etc/os-release ]; then
+    local os_release_file="${OS_RELEASE_FILE:-/etc/os-release}"
+    if [ ! -f "$os_release_file" ]; then
         echo "$firewall_family $distro_id"
         return 0
     fi
 
-    # shellcheck disable=SC1091
-    . /etc/os-release
+    # shellcheck disable=SC1090
+    . "$os_release_file"
     distro_id="${ID:-unknown}"
     case " ${ID:-} ${ID_LIKE:-} " in
         *" ubuntu "*|*" debian "*|*" arch "*) firewall_family=ufw ;;

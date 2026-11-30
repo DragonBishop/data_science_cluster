@@ -122,6 +122,10 @@ install:
 update:
   uv sync -U --all-groups --all-extras --inexact
 
+# Run the bash scripts' bats tests
+test-bash:
+  bats tests/bash
+
 # set up pre-commit hooks
 git-setup:
   @[ -d .git ] || git init -b main
