@@ -539,7 +539,7 @@ flowchart TD
 ### Dependency Details
 
 * `seaweedfs` turns Ready after its install hook creates the `cnpg-backups` and `openbao-snapshots` buckets.
-* `openbao-snapshot` lives outside `openbao-server` because `seaweedfs` depends on `openbao-server`. Its holder pod mounts the S3 key once SeaweedFS runs.
+* `openbao-snapshot` lives outside `openbao` because `seaweedfs` depends on `openbao`. Its holder pod mounts the S3 key once SeaweedFS runs.
 * `databases-cluster` depends on `databases-objectstore`, which turns Ready when its `postgres-bootstrap` Job has created the Cluster.
 * `kube-prometheus-stack-server` depends on `spire` for Prometheus's SPIFFE identity, in addition to the upstream chain shown in the graph.
 * `zot`: the Ansible `registries` task (tagged `flux`) runs after Flux deploys `zot` and configures k3s's containerd to mirror docker.io, ghcr.io, quay.io and registry.k8s.io through `zot.${INTERNAL_DOMAIN}`.
