@@ -4,6 +4,7 @@ resources:
   - ca-bundles.yaml
   - client-login.yaml
   - delete-probes.yaml
+  - fetch-artifact.yaml
   - fetch-source.yaml
   - flux-ready.yaml
   - gateway-tls.yaml
