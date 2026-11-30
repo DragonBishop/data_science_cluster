@@ -1,0 +1,210 @@
+apiVersion: tekton.dev/v1
+kind: Task
+metadata:
+  name: image-build
+  namespace: tekton-pipelines
+spec:
+  params:
+    - name: image
+      description: One planned image, <name>|<tag>|<context>
+      type: string
+  workspaces:
+    - name: source
+  results:
+    - name: image
+      description: The pushed image, as workloads pull it
+      type: string
+    - name: digest
+      type: string
+  volumes:
+    - name: containers-storage
+      emptyDir:
+        sizeLimit: ${IMAGE_BUILD_STORAGE_SIZE}
+    - name: var-tmp
+      emptyDir: {}
+    - name: login
+      emptyDir:
+        medium: Memory
+    - name: spiffe-workload-api
+      csi:
+        driver: csi.spiffe.io
+        readOnly: true
+    - name: openbao-ca-bundle
+      configMap:
+        name: openbao-ca-bundle
+    - name: openbao-root-ca
+      configMap:
+        name: openbao-root-ca
+    - name: containers-config
+      configMap:
+        name: image-build-config
+  # Rootless, so Buildah 1.44+ can mount its build-context overlay
+  stepTemplate:
+    workingDir: $(workspaces.source.path)
+    securityContext:
+      runAsUser: 1000
+    env:
+      - name: HOME
+        value: /tmp
+      - name: ZOT
+        value: zot.zot.svc.cluster.local:5000
+      - name: BUILDAH_ISOLATION
+        value: chroot
+      - name: CONTAINERS_STORAGE_CONF
+        value: /etc/image-build/storage.conf
+      - name: CONTAINERS_REGISTRIES_CONF
+        value: /etc/image-build/registries.conf
+      - name: REGISTRY_AUTH_FILE
+        value: /login/auth.json
+      - name: OPENBAO_URL
+        value: https://openbao.openbao.svc.cluster.local:8200/v1
+      - name: CURL_CA_BUNDLE
+        value: /ca/openbao/ca.crt
+    volumeMounts:
+      - name: openbao-ca-bundle
+        mountPath: /ca/openbao
+      - name: login
+        mountPath: /login
+      - name: containers-storage
+        mountPath: /var/lib/containers
+      - name: var-tmp
+        mountPath: /var/tmp
+      - name: containers-config
+        mountPath: /etc/image-build
+      - name: openbao-root-ca
+        mountPath: /etc/containers/certs.d/zot.zot.svc.cluster.local:5000
+      - name: openbao-root-ca
+        mountPath: /ca/root
+  steps:
+    - name: read-plan
+      image: alpine/k8s:${ALPINE_K8S_VERSION}
+      env:
+        - name: IMAGE_SPEC
+          value: $(params.image)
+      script: |
+        #!/usr/bin/env bash
+        set -eu
+        IFS='|' read -r name tag context <<< "$IMAGE_SPEC"
+        printf '%s' "$name" > "$(step.results.name.path)"
+        printf '%s' "$tag" > "$(step.results.tag.path)"
+        printf '%s' "$context" > "$(step.results.context.path)"
+      results:
+        - name: name
+          type: string
+        - name: tag
+          type: string
+        - name: context
+          type: string
+
+    - name: fetch-svid
+      image: ghcr.io/spiffe/spiffe-helper:${SPIFFE_HELPER_VERSION}
+      args: ["-config", "/etc/image-build/spiffe-helper.conf"]
+      volumeMounts:
+        - name: spiffe-workload-api
+          mountPath: /spiffe-workload-api
+          readOnly: true
+        - name: login
+          mountPath: /svid
+
+    - name: openbao-login
+      image: alpine/k8s:${ALPINE_K8S_VERSION}
+      script: |
+        #!/usr/bin/env bash
+        set -euo pipefail
+        curl --silent --show-error --fail --cert /login/svid.pem --key /login/svid_key.pem \
+          --json '{"name": "image-build"}' "$OPENBAO_URL/auth/cert/login" \
+          | jq --raw-output .auth.client_token > /login/openbao-token
+
+    - name: read-zot-password
+      image: alpine/k8s:${ALPINE_K8S_VERSION}
+      script: |
+        #!/usr/bin/env bash
+        set -euo pipefail
+        curl --silent --show-error --fail --header "X-Vault-Token: $(< /login/openbao-token)" \
+          "$OPENBAO_URL/secret/data/zot-push" | jq --raw-output .data.data.password > /login/password
+
+    - name: zot-login
+      image: quay.io/buildah/stable:${BUILDAH_VERSION}
+      script: |
+        #!/usr/bin/env bash
+        set -eu
+        buildah login --username tekton-builder --password-stdin "$ZOT" < /login/password
+
+    # Fails on a root USER or an unpinned base image
+    - name: containerfile-checks
+      image: aquasec/trivy:${TRIVY_VERSION}
+      env:
+        - name: CONTEXT
+          value: $(steps.read-plan.results.context)
+      script: |
+        #!/bin/sh
+        set -eu
+        trivy config --quiet --skip-check-update --exit-code 1 --severity HIGH,CRITICAL --misconfig-scanners dockerfile "$CONTEXT"
+
+    - name: build
+      image: quay.io/buildah/stable:${BUILDAH_VERSION}
+      computeResources:
+        requests:
+          cpu: ${IMAGE_BUILD_CPU_REQUEST}
+          memory: ${IMAGE_BUILD_MEM_REQUEST}
+        limits:
+          memory: ${IMAGE_BUILD_MEM_LIMIT}
+      env:
+        - name: IMAGE_NAME
+          value: $(steps.read-plan.results.name)
+        - name: CONTEXT
+          value: $(steps.read-plan.results.context)
+      script: |
+        #!/usr/bin/env bash
+        set -eu
+        buildah build --format oci --file "$CONTEXT/Containerfile" --tag "localhost/$IMAGE_NAME" "$CONTEXT"
+
+    - name: export
+      image: quay.io/buildah/stable:${BUILDAH_VERSION}
+      env:
+        - name: IMAGE_NAME
+          value: $(steps.read-plan.results.name)
+      script: |
+        #!/usr/bin/env bash
+        set -eu
+        buildah push "localhost/$IMAGE_NAME" oci:/var/tmp/image
+
+    # Trivy DBs through Zot
+    - name: scan
+      image: aquasec/trivy:${TRIVY_VERSION}
+      env:
+        - name: SSL_CERT_FILE
+          value: /ca/root/ca.crt
+        - name: TRIVY_DB_REPOSITORY
+          value: zot.zot.svc.cluster.local:5000/ghcr.io/aquasecurity/trivy-db:2
+        - name: TRIVY_JAVA_DB_REPOSITORY
+          value: zot.zot.svc.cluster.local:5000/ghcr.io/aquasecurity/trivy-java-db:1
+      script: |
+        #!/bin/sh
+        set -eu
+        trivy image --exit-code 1 --severity CRITICAL --ignore-unfixed --scanners vuln,secret \
+          --input /var/tmp/image
+
+    - name: push
+      image: quay.io/buildah/stable:${BUILDAH_VERSION}
+      env:
+        - name: IMAGE_NAME
+          value: $(steps.read-plan.results.name)
+        - name: TAG
+          value: $(steps.read-plan.results.tag)
+      script: |
+        #!/usr/bin/env bash
+        set -eu
+        buildah push --digestfile "$(results.digest.path)" "localhost/$IMAGE_NAME" "docker://$ZOT/images/$IMAGE_NAME:$TAG"
+
+    - name: record-image
+      image: alpine/k8s:${ALPINE_K8S_VERSION}
+      env:
+        - name: IMAGE_NAME
+          value: $(steps.read-plan.results.name)
+        - name: TAG
+          value: $(steps.read-plan.results.tag)
+      script: |
+        #!/usr/bin/env bash
+        set -eu
+        printf '%s' "zot.${INTERNAL_DOMAIN}/images/$IMAGE_NAME:$TAG" > "$(results.image.path)"

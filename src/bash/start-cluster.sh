@@ -137,6 +137,18 @@ check_openbao() {
     esac
 }
 
+# The drained operator pod restarts after uncordon, and its readiness probe is the webhook's /readyz
+wait_for_cnpg_webhook() {
+    echo "⏳ Waiting for the CNPG operator webhook..."
+    if ! kubectl wait deployment/cnpg-cloudnative-pg -n cnpg-system --for=condition=Available --timeout=300s > /dev/null; then
+        echo "⚠️  CNPG operator not Available within 5 minutes. CNPG cluster inactive."
+        echo "💡 TROUBLESHOOTING: kubectl get pods -n cnpg-system"
+        echo "                    kubectl logs -n cnpg-system deployment/cnpg-cloudnative-pg"
+        return 1
+    fi
+    echo "✅ CNPG operator webhook is ready."
+}
+
 resume_databases() {
     kubectl get cluster postgres-cluster -n databases &> /dev/null || return 0
 
@@ -144,6 +156,8 @@ resume_databases() {
     hibernation_annotation=$(kubectl get cluster postgres-cluster -n databases \
         -o jsonpath='{.metadata.annotations.cnpg\.io/hibernation}' 2>/dev/null) || hibernation_annotation=""
     [ "$hibernation_annotation" = on ] || return 0
+
+    wait_for_cnpg_webhook || return 1
 
     echo "⏳ Reactivating postgres-cluster from hibernation..."
     local retries=0

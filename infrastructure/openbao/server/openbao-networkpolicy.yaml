@@ -21,6 +21,10 @@ spec:
             k8s:io.kubernetes.pod.namespace: tekton-pipelines
             tekton.dev/pipeline: core-test
         - matchLabels:
+            k8s:io.kubernetes.pod.namespace: tekton-pipelines
+            tekton.dev/pipeline: image-build
+            tekton.dev/pipelineTask: build
+        - matchLabels:
             k8s:io.kubernetes.pod.namespace: spire
             app.kubernetes.io/name: server
       toPorts:
