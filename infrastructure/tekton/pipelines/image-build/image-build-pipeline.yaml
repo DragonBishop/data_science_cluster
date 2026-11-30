@@ -1,0 +1,124 @@
+apiVersion: tekton.dev/v1
+kind: Pipeline
+metadata:
+  name: image-build
+  namespace: tekton-pipelines
+spec:
+  params:
+    - name: repository
+      description: A GitRepository in flux-system
+      type: string
+  workspaces:
+    - name: source
+  tasks:
+    - name: fetch-artifact
+      taskRef:
+        name: fetch-artifact
+      params:
+        - name: repository
+          value: $(params.repository)
+      workspaces:
+        - name: source
+          workspace: source
+
+    # Builds each images/<name>/ of flux-system at <NAME>_IMAGE_TAG, or another GitRepository's root at its ref.tag
+    - name: plan
+      runAfter: [fetch-artifact]
+      workspaces:
+        - name: source
+          workspace: source
+      taskSpec:
+        workspaces:
+          - name: source
+        results:
+          - name: images
+            description: The images to build, each <name>|<tag>|<context>
+            type: array
+        volumes:
+          - name: plan
+            emptyDir: {}
+          - name: openbao-root-ca
+            configMap:
+              name: openbao-root-ca
+        stepTemplate:
+          image: alpine/k8s:${ALPINE_K8S_VERSION}
+          workingDir: $(workspaces.source.path)
+          securityContext:
+            runAsUser: 65532
+          env:
+            - name: HOME
+              value: /tmp
+            - name: GIT_REPOSITORY
+              value: $(params.repository)
+          volumeMounts:
+            - name: plan
+              mountPath: /plan
+            - name: openbao-root-ca
+              mountPath: /ca/root
+        steps:
+          - name: list-folder-images
+            script: |
+              #!/usr/bin/env bash
+              set -eu
+              touch /plan/images
+              if [[ $GIT_REPOSITORY != flux-system || ! -d images ]]; then
+                exit 0
+              fi
+              find images -mindepth 1 -maxdepth 1 -type d -print | sort | while IFS= read -r context; do
+                name=$(basename "$context")
+                tag_key="$(tr 'a-z-' 'A-Z_' <<< "$name")_IMAGE_TAG"
+                tag=$(kubectl create --dry-run=client -o jsonpath="{.data.$tag_key}" -f infrastructure/cluster-config/versions.yaml)
+                if [[ -z $tag ]]; then
+                  echo "images/$name has no $tag_key in versions.yaml"
+                  exit 1
+                fi
+                echo "$name|$tag|$context" >> /plan/images
+              done
+
+          - name: list-repository-image
+            script: |
+              #!/usr/bin/env bash
+              set -eu
+              if [[ $GIT_REPOSITORY == flux-system ]]; then
+                exit 0
+              fi
+              tag=$(kubectl -n flux-system get gitrepository "$GIT_REPOSITORY" -o jsonpath='{.spec.ref.tag}')
+              if [[ -z $tag ]]; then
+                echo "GitRepository $GIT_REPOSITORY has no spec.ref.tag"
+                exit 1
+              fi
+              echo "$GIT_REPOSITORY|$tag|." >> /plan/images
+
+          - name: skip-built
+            script: |
+              #!/usr/bin/env bash
+              set -eu
+              touch /plan/missing
+              while IFS='|' read -r name tag context; do
+                status=$(curl --silent --head --cacert /ca/root/ca.crt --output /dev/null --write-out '%{http_code}' \
+                  "https://zot.zot.svc.cluster.local:5000/v2/images/$name/manifests/$tag")
+                if [[ $status == 200 ]]; then
+                  echo "skip images/$name:$tag"
+                else
+                  echo "build images/$name:$tag"
+                  echo "$name|$tag|$context" >> /plan/missing
+                fi
+              done < /plan/images
+
+          - name: write-results
+            script: |
+              #!/usr/bin/env bash
+              set -eu
+              jq --raw-input --slurp 'split("\n")[:-1]' /plan/missing > "$(results.images.path)"
+
+    # Tekton skips this when images is empty
+    - name: build
+      taskRef:
+        name: image-build
+      matrix:
+        params:
+          - name: image
+            value: $(tasks.plan.results.images[*])
+      workspaces:
+        - name: source
+          workspace: source
