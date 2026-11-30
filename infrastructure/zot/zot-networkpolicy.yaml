@@ -22,6 +22,19 @@ spec:
         - ports:
             - port: "5000"
               protocol: TCP
+    # image-build's plan and build pods
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: tekton-pipelines
+            tekton.dev/pipeline: image-build
+          matchExpressions:
+            - key: tekton.dev/pipelineTask
+              operator: In
+              values: [plan, build]
+      toPorts:
+        - ports:
+            - port: "5000"
+              protocol: TCP
   egress:
     - toFQDNs:
         - matchName: ghcr.io

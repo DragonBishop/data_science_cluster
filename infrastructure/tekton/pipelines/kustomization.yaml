@@ -5,3 +5,4 @@ resources:
   - tekton-pipelines-networkpolicy.yaml
   - code-quality
   - core-test
+  - image-build

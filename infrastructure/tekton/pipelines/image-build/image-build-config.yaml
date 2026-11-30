@@ -1,0 +1,47 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: image-build-config
+  namespace: tekton-pipelines
+data:
+  # One-shot SVID for source-controller and OpenBao
+  spiffe-helper.conf: |
+    agent_address = "/spiffe-workload-api/spire-agent.sock"
+    cert_dir = "/svid"
+    svid_file_name = "svid.pem"
+    svid_key_file_name = "svid_key.pem"
+    svid_bundle_file_name = "bundle.pem"
+    daemon_mode = false
+  # Drops the image's fuse-overlayfs
+  storage.conf: |
+    [storage]
+    driver = "vfs"
+    rootless_storage_path = "/var/lib/containers/storage"
+  # Base images through Zot
+  registries.conf: |
+    unqualified-search-registries = ["docker.io"]
+    short-name-mode = "permissive"
+
+    [[registry]]
+    prefix = "docker.io"
+    location = "docker.io"
+    [[registry.mirror]]
+    location = "zot.zot.svc.cluster.local:5000/docker.io"
+
+    [[registry]]
+    prefix = "ghcr.io"
+    location = "ghcr.io"
+    [[registry.mirror]]
+    location = "zot.zot.svc.cluster.local:5000/ghcr.io"
+
+    [[registry]]
+    prefix = "quay.io"
+    location = "quay.io"
+    [[registry.mirror]]
+    location = "zot.zot.svc.cluster.local:5000/quay.io"
+
+    [[registry]]
+    prefix = "registry.k8s.io"
+    location = "registry.k8s.io"
+    [[registry.mirror]]
+    location = "zot.zot.svc.cluster.local:5000/registry.k8s.io"
