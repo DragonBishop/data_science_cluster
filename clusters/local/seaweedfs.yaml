@@ -9,7 +9,7 @@ spec:
   dependsOn:
     - name: cluster-config
     - name: namespaces
-    - name: openbao-server
+    - name: openbao
     - name: kube-prometheus-stack-crds
   sourceRef:
     kind: GitRepository
