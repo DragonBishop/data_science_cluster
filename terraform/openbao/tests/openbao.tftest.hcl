@@ -59,6 +59,7 @@ run "auth_roles_bound_narrowly" {
         vault_kubernetes_auth_backend_role.zot,
         vault_kubernetes_auth_backend_role.desktop_issuer["gateway"],
         vault_kubernetes_auth_backend_role.desktop_issuer["kube-system"],
+        vault_kubernetes_auth_backend_role.desktop_issuer["observability"],
         vault_kubernetes_auth_backend_role.desktop_issuer["tekton-pipelines"],
       ] : length(role.bound_service_account_names) == 1 && length(role.bound_service_account_namespaces) == 1
     ])
@@ -100,6 +101,7 @@ run "policies_read_only" {
         vault_policy.grafana,
         vault_policy.loki_s3,
         vault_policy.zot,
+        vault_policy.image_build,
       ] : length(regexall("capabilities\\s*=\\s*\\[\"read\"\\]", policy.policy)) == length(regexall("capabilities", policy.policy))
     ])
     error_message = "A policy grants more than read."
@@ -172,11 +174,25 @@ run "desktop_ca_is_constrained" {
 
   assert {
     condition = (
-      toset(vault_pki_secret_backend_root_sign_intermediate.desktop.permitted_dns_domains) == toset([var.internal_domain, "localhost"]) &&
-      toset(vault_pki_secret_backend_role.desktop.allowed_domains) == toset([var.internal_domain, "localhost"]) &&
+      toset(vault_pki_secret_backend_root_sign_intermediate.desktop.permitted_dns_domains) == toset([var.internal_domain, "localhost", "kube-prometheus-stack-prometheus.observability.svc.cluster.local", "prometheus-operated.observability.svc.cluster.local"]) &&
+      toset(vault_pki_secret_backend_role.desktop.allowed_domains) == toset([var.internal_domain, "localhost", "kube-prometheus-stack-prometheus.observability.svc.cluster.local", "prometheus-operated.observability.svc.cluster.local"]) &&
       !vault_pki_secret_backend_role.desktop.allow_ip_sans &&
       !vault_pki_secret_backend_role.desktop.client_flag
     )
-    error_message = "The desktop CA must sign only the internal domain and localhost, with no IP SANs or client certificates."
+    error_message = "The desktop CA must sign only the internal domain, localhost and Prometheus's Service names, without IP SANs or client certificates."
+  }
+}
+
+run "image_build_cert_role_is_scoped" {
+  command = plan
+
+  assert {
+    condition = (
+      vault_cert_auth_backend_role.image_build.allowed_uri_sans == toset(["spiffe://cluster.internal/ns/tekton-pipelines/sa/image-build"]) &&
+      vault_cert_auth_backend_role.image_build.token_policies == toset([vault_policy.image_build.name]) &&
+      strcontains(vault_policy.image_build.policy, "path \"secret/data/zot-push\"") &&
+      length(regexall("path", vault_policy.image_build.policy)) == 1
+    )
+    error_message = "The image-build cert role must trust only image-build's SPIFFE ID and read only secret/zot-push."
   }
 }
