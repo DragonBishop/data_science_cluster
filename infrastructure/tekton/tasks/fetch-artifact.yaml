@@ -1,0 +1,78 @@
+apiVersion: tekton.dev/v1
+kind: Task
+metadata:
+  name: fetch-artifact
+  namespace: tekton-pipelines
+spec:
+  params:
+    - name: repository
+      description: A GitRepository in flux-system
+      type: string
+  workspaces:
+    - name: source
+  volumes:
+    - name: spiffe-workload-api
+      csi:
+        driver: csi.spiffe.io
+        readOnly: true
+    - name: svid
+      emptyDir:
+        medium: Memory
+    - name: spiffe-helper
+      configMap:
+        name: image-build-config
+        items:
+          - key: spiffe-helper.conf
+            path: spiffe-helper.conf
+  stepTemplate:
+    image: alpine/k8s:${ALPINE_K8S_VERSION}
+    securityContext:
+      runAsUser: 65532
+    env:
+      - name: HOME
+        value: /tmp
+      - name: REPOSITORY
+        value: $(params.repository)
+    volumeMounts:
+      - name: svid
+        mountPath: /svid
+  steps:
+    - name: fetch-svid
+      image: ghcr.io/spiffe/spiffe-helper:${SPIFFE_HELPER_VERSION}
+      args: ["-config", "/config/spiffe-helper.conf"]
+      volumeMounts:
+        - name: spiffe-workload-api
+          mountPath: /spiffe-workload-api
+          readOnly: true
+        - name: spiffe-helper
+          mountPath: /config
+          readOnly: true
+
+    # flux-system.metrics.spiffe names the Flux controllers' SVIDs
+    - name: download
+      script: |
+        #!/usr/bin/env bash
+        set -eu
+        path=$(kubectl -n flux-system get gitrepository "$REPOSITORY" -o jsonpath='{.status.artifact.url}' | cut -d/ -f4-)
+        curl --silent --show-error --fail \
+          --cert /svid/svid.pem --key /svid/svid_key.pem --cacert /svid/bundle.pem \
+          --connect-to flux-system.metrics.spiffe:443:source-controller.flux-system.svc.cluster.local:443 \
+          --output /svid/artifact.tar.gz "https://flux-system.metrics.spiffe/$path"
+
+    - name: check-digest
+      script: |
+        #!/usr/bin/env bash
+        set -eu
+        expected=$(kubectl -n flux-system get gitrepository "$REPOSITORY" -o jsonpath='{.status.artifact.digest}')
+        actual="sha256:$(sha256sum /svid/artifact.tar.gz | cut -d' ' -f1)"
+        if [[ $actual != "$expected" ]]; then
+          echo "Downloaded $actual, expected $expected"
+          exit 1
+        fi
+
+    - name: unpack
+      workingDir: $(workspaces.source.path)
+      script: |
+        #!/usr/bin/env bash
+        set -eu
+        tar -xzf /svid/artifact.tar.gz

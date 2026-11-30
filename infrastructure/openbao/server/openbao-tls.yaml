@@ -103,4 +103,5 @@ spec:
           values:
             - gateway
             - kube-system
+            - observability
             - tekton-pipelines
