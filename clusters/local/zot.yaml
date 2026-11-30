@@ -10,7 +10,7 @@ spec:
     - name: cluster-config
     - name: gateway-server
     - name: kube-prometheus-stack-crds
-    - name: openbao-server
+    - name: openbao
     - name: seaweedfs
     - name: secrets-store-csi-driver
   sourceRef:
