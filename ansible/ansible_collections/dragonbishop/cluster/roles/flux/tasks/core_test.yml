@@ -21,17 +21,14 @@
         api_version: kustomize.toolkit.fluxcd.io/v1
         kind: Kustomization
         namespace: flux-system
-        name: "{{ item }}"
+        name: tekton-ci
         wait: true
         wait_condition:
           type: Ready
           status: "True"
         wait_timeout: 1200
-      loop:
-        - tekton-tasks
-        - tekton-pipelines
-      register: flux_tekton_kustomizations
-      failed_when: flux_tekton_kustomizations.resources | length == 0
+      register: flux_tekton_ci_kustomization
+      failed_when: flux_tekton_ci_kustomization.resources | length == 0
 
     # The source may still hold the previous branch's commit right after sync.yml switched branches
     - name: Fetch the branch Flux follows
@@ -52,7 +49,7 @@
     - name: Start a core-test PipelineRun on main
       kubernetes.core.k8s:
         state: present
-        namespace: tekton-pipelines
+        namespace: tekton-ci
         generate_name: core-test-
         definition:
           apiVersion: tekton.dev/v1
@@ -66,7 +63,7 @@
       kubernetes.core.k8s_info:
         api_version: tekton.dev/v1
         kind: PipelineRun
-        namespace: tekton-pipelines
+        namespace: tekton-ci
         name: "{{ flux_core_test_pull_request_run }}"
       register: flux_core_test_existing
       when: not flux_core_test_on_main
@@ -74,7 +71,7 @@
     - name: Start the pull request commit's core-test PipelineRun
       kubernetes.core.k8s:
         state: present
-        namespace: tekton-pipelines
+        namespace: tekton-ci
         name: "{{ flux_core_test_pull_request_run }}"
         definition:
           apiVersion: tekton.dev/v1
@@ -87,7 +84,7 @@
       kubernetes.core.k8s_info:
         api_version: tekton.dev/v1
         kind: PipelineRun
-        namespace: tekton-pipelines
+        namespace: tekton-ci
         name: "{{ flux_core_test_run_name }}"
       register: flux_core_test_status
       until: flux_core_test_status.resources[0].status.completionTime is defined
