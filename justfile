@@ -12,7 +12,7 @@ setup-firewall:
 preflight:
   ./src/bash/preflight.sh
 
-# Bootstrap with Ansible (prompts for sudo; accepts playbook flags)
+# Bootstrap with Ansible, prompting for sudo and passing extra flags to the playbook
 bootstrap *ARGS:
   uv run ansible-galaxy collection install --upgrade -p ansible ansible/ansible_collections/dragonbishop/cluster
   uv run ansible-playbook dragonbishop.cluster.data_cluster --ask-become-pass {{ARGS}}
@@ -28,39 +28,27 @@ workstation-trust *ARGS:
 start:
   ./src/bash/start-cluster.sh
 
-# Show Flux readiness, alerts, scrape failures and database status
-status:
-  #!/usr/bin/env bash
-  set -uo pipefail
-  # Alertmanager and Prometheus through the API server's service proxy
-  proxy=/api/v1/namespaces/observability/services
-  echo "== Flux Kustomizations not Ready =="
-  flux get kustomizations --status-selector ready=false
-
-  echo ""
-  echo "== Firing alerts (Watchdog and InfoInhibitor always fire) =="
-  kubectl get --raw "$proxy/https:kube-prometheus-stack-alertmanager:9093/proxy/api/v2/alerts?active=true&silenced=false&inhibited=false" \
-    | jq -r '.[] | select(.labels.alertname != "Watchdog" and .labels.alertname != "InfoInhibitor")
-        | "\(.labels.severity // "-")\t\(.labels.alertname)\t\(.labels.namespace // "-")\t\(.annotations.summary // .annotations.description // "")"'
-
-  echo ""
-  echo "== Prometheus scrape targets not up =="
-  kubectl get --raw "$proxy/https:kube-prometheus-stack-prometheus:9090/proxy/api/v1/targets?state=active" \
-    | jq -r '.data.activeTargets[] | select(.health != "up") | "\(.labels.job)\t\(.health)\t\(.lastError)"'
-
-  echo ""
-  echo "== Database =="
-  kubectl cnpg status postgres-cluster -n databases
+# Show the cluster snapshot: flux, alerts, targets, resources, database, or all of them
+[positional-arguments]
+status *SECTIONS:
+  ./src/bash/status.sh "$@"
 
 # Run core-test, follow its logs, and return its result
 core-test:
+  tkn pipeline start core-test -n tekton-pipelines --serviceaccount core-test \
+    --use-param-defaults --showlog --exit-with-pipelinerun-error
+
+# Build a GitRepository's stored artifact into Zot and follow the run
+image-build repository:
   #!/usr/bin/env bash
-  set -euo pipefail
-  run_name=$(kubectl create -f infrastructure/tekton/pipelines/core-test/core-test-run.yaml -o jsonpath='{.metadata.name}')
-  echo "PipelineRun $run_name"
-  tkn pipelinerun logs "$run_name" -n tekton-pipelines --follow
-  succeeded=$(kubectl get pipelinerun "$run_name" -n tekton-pipelines -o jsonpath='{.status.conditions[?(@.type=="Succeeded")].status}')
-  [[ $succeeded == True ]]
+  set -eu
+  # tkn reads these only from .yaml files
+  cd "$(mktemp -d)"
+  echo '{spec: {accessModes: [ReadWriteOnce], resources: {requests: {storage: 1Gi}}}}' > workspace.yaml
+  echo '{hostUsers: false, securityContext: {fsGroup: 1000}}' > pod-template.yaml
+  tkn pipeline start image-build -n tekton-pipelines --serviceaccount image-build --param repository={{repository}} \
+    --workspace name=source,volumeClaimTemplateFile=workspace.yaml --pod-template pod-template.yaml \
+    --showlog --exit-with-pipelinerun-error
 
 # Stop the cluster (--force stops k3s even when hibernation isn't confirmed)
 stop *ARGS:
@@ -79,25 +67,26 @@ fuzzypods:
 hubble *ARGS='status':
   kubectl exec -n kube-system ds/cilium -c cilium-agent -- hubble "$@"
 
-# Open hubble, tekton, openbao, grafana or zot and print its URL
+# Open hubble, tekton, openbao, prometheus, grafana or zot and print its URL
 ui NAME:
   #!/usr/bin/env bash
   set -euo pipefail
-  # Ports match the localhost redirect policies; Grafana and Zot go through the Gateway
+  # The localhost ports match the LocalRedirectPolicies
   case "{{NAME}}" in
     hubble) url="https://localhost:12000/" ;;
     tekton) url="https://localhost:12001/" ;;
     openbao) url="https://localhost:8210/ui/" ;;
+    prometheus) url="https://localhost:12002/" ;;
     grafana) url="https://grafana.$(kubectl get configmap cluster-config -n flux-system -o jsonpath='{.data.INTERNAL_DOMAIN}')/" ;;
     zot) url="https://zot.$(kubectl get configmap cluster-config -n flux-system -o jsonpath='{.data.INTERNAL_DOMAIN}')/" ;;
-    *) echo "Unknown UI {{NAME}}: use hubble, tekton, openbao, grafana or zot." >&2; exit 2 ;;
+    *) echo "Unknown UI {{NAME}}: use hubble, tekton, openbao, prometheus, grafana or zot." >&2; exit 2 ;;
   esac
   echo "$url"
   if command -v xdg-open >/dev/null; then
     xdg-open "$url"
   fi
 
-# Open a shell in openbao-0; pass --login to authenticate first
+# Open a shell in openbao-0, logging in first with --login
 [positional-arguments]
 bao-shell OPTION='':
   #!/bin/sh
