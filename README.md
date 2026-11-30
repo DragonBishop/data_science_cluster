@@ -52,11 +52,9 @@ VS Code DevContainers in `.devcontainer/` cover both host-side cluster managemen
 
 ## Cluster Architecture
 
-The first four tables list host-side tools. The remaining tables describe the core cluster components. Version numbers here correspond to those in the manifests.
+Ansible bootstraps one k3s node, and Flux reconciles it from Git. Cilium handles networking, OpenBao supplies secrets and certificates, and CloudNativePG runs PostgreSQL with PostGIS. SeaweedFS stores backups, logs, and registry images.
 
 ### Provisioning Tools
-
-**uv** runs the Python tooling, and **Ansible** bootstraps the cluster with **Helm**, the **Flux CLI** and **OpenTofu**. The **GitHub CLI** is the fallback for repository access:
 
 | Tool | Version / Package | Purpose |
 | --- | --- | --- |
@@ -77,16 +75,21 @@ The first four tables list host-side tools. The remaining tables describe the co
 
 ### Cluster Operation Tools
 
-**just** runs every recipe, and **kubectl**, the **kubectl cnpg plugin**, the **Tekton CLI**, **jq** and **fzf** inspect and operate the running cluster:
+#### Required tools
+
+| Tool | Version / Package | Purpose |
+| --- | --- | --- |
+| just | `just` | Command runner orchestrating cluster lifecycle, database, and dev recipes (`justfile`). |
+| kubectl | `v1.37.3` <!-- renovate: datasource=github-releases depName=kubernetes/kubernetes --> | Kubernetes CLI for every cluster operation and recipe. |
+| kubectl cnpg plugin | `kubectl-cnpg` / krew | CloudNativePG status, backups, restarts, and `psql` sessions that run inside the primary pod (`kubectl cnpg ...`). |
+
+#### Optional tools
 
 | Tool | Version / Package | Purpose |
 | --- | --- | --- |
 | fzf | `fzf` | Interactive pod picker for `just fuzzypods`. |
-| jq | `jq` | Optional for alert and scrape summaries in `just status`. |
-| just | `just` | Command runner orchestrating cluster lifecycle, database, and dev recipes (`justfile`). |
-| kubectl | `v1.37.3` <!-- renovate: datasource=github-releases depName=kubernetes/kubernetes --> (`KUBECTL_VERSION`, matching `K3S_VERSION`, packaged per minor version) | Kubernetes CLI for every cluster operation and recipe. |
-| kubectl cnpg plugin | `kubectl-cnpg` / krew (the CNPG operator's minor version) | CloudNativePG status, backups, restarts, and `psql` sessions that run inside the primary pod (`kubectl cnpg ...`). |
-| Tekton CLI (`tkn`) | `tektoncd-cli` | Lists and follows PipelineRuns, TaskRuns and their logs, and follows the run `just core-test` starts. |
+| jq | `jq` | Formats Prometheus alerts, scrape coverage, and metrics in `just status`. |
+| Tekton CLI (`tkn`) | `tektoncd-cli` | Starts and follows PipelineRuns for `just core-test` and `just image-build`. |
 
 ### Host Database Access
 
@@ -102,7 +105,7 @@ The first four tables list host-side tools. The remaining tables describe the co
 
 | Component | Version | Description |
 | --- | --- | --- |
-| Flux | `v2.10.0` | GitOps controller. It reconciles every `Kustomization` under `clusters/local/`, `dependsOn`-chained starting Gateway API CRDs → Cilium. Pinned by the committed `clusters/local/flux-system/gotk-components.yaml`, which `flux install --components=source-controller,kustomize-controller,helm-controller,notification-controller --network-policy=false --export` regenerates after a CLI upgrade. |
+| Flux | `v2.10.1` | GitOps controller. It reconciles every `Kustomization` under `clusters/local/`, `dependsOn`-chained starting Gateway API CRDs → Cilium. Pinned by the committed `clusters/local/flux-system/gotk-components.yaml`, which `flux install --components=source-controller,kustomize-controller,helm-controller,notification-controller --export` regenerates after a CLI upgrade. |
 | k3s | `v1.37.2+k3s1` <!-- renovate: datasource=github-releases depName=k3s-io/k3s --> | Core control plane and execution environment. `just bootstrap` installs `K3S_VERSION`. An existing node upgrades through the k3s installer with `INSTALL_K3S_VERSION`. k3s also bundles the Gateway API CRDs (its `gateway-api-crd` chart). The vendored `infrastructure/gateway/crds/standard-install.yaml` follows k3s's bundled version. |
 | local-path provisioner | `v0.0.37` (bundled with k3s) | k3s's default `local-path` StorageClass. The PostgreSQL volumes use it (`POSTGRES_STORAGE_CLASS`). |
 | metrics-server | `v0.9.0` (bundled with k3s) | Serves `kubectl top` and the resource metrics API from each kubelet. |
@@ -163,7 +166,7 @@ The Gateway API's kinds:
 | PgBouncer | Managed by CNPG | Read/write transaction pool for in-cluster applications and a session pool for Grafana. See [connecting through PgBouncer](docs/ACCESSPOLICY.md#connecting-through-pgbouncer). |
 | PostgreSQL / PostGIS image | `19.0-3.7.0-system-trixie` <!-- renovate: datasource=docker depName=ghcr.io/cloudnative-pg/postgis --> | PostgreSQL/PostGIS operand image. |
 | SeaweedFS | `4.55.0` <!-- renovate: datasource=helm depName=seaweedfs registryUrl=https://seaweedfs.github.io/seaweedfs/helm --> | In-cluster S3-compatible object store with TLS issued by `openbao-pki-issuer`. CNPG streams WAL and writes scheduled base backups to it over HTTPS (`https://seaweedfs-s3.seaweedfs.svc:9000`). Its IAM API lets OpenBao create and delete Barman's key pairs. |
-| Zot | `0.1.136` <!-- renovate: datasource=helm depName=zot registryUrl=https://zotregistry.dev/helm-charts --> | OCI registry in `zot`. Stores images in the SeaweedFS bucket `zot` and serves them at `zot.${INTERNAL_DOMAIN}` through the shared Gateway. Acts as a pull-through cache for ghcr.io, docker.io, quay.io and registry.k8s.io. k3s's containerd resolves image pulls for those four registries through it. The `tekton-builder` user may push to `dev/**`. Its web UI browses repositories and tags at the same address (`just ui zot`). S3 credentials and the push htpasswd come from the CSI driver; a `credential-watch` sidecar restarts the pod when the S3 key pair rotates. |
+| Zot | `0.1.136` <!-- renovate: datasource=helm depName=zot registryUrl=https://zotregistry.dev/helm-charts --> | OCI registry in `zot`. Stores images in the SeaweedFS bucket `zot` and serves them at `zot.${INTERNAL_DOMAIN}` through the shared Gateway. Acts as a pull-through cache for ghcr.io, docker.io, quay.io and registry.k8s.io. k3s's containerd resolves image pulls for those four registries through it. `tekton-builder` may push to `images/**` and `dev/**`. Each `images/**` repository keeps its 10 newest tags. Its web UI browses repositories and tags at the same address (`just ui zot`). S3 credentials and the push htpasswd come from the CSI driver; a `credential-watch` sidecar restarts the pod when the S3 key pair rotates. |
 
 ### Testing
 
@@ -172,11 +175,13 @@ The **Tekton Operator** installs **Tekton Pipelines** and **Tekton Triggers**, w
 | Component | Version | Description |
 | --- | --- | --- |
 | `code-quality` | `infrastructure/tekton/pipelines/code-quality/` (planned for 3.0) | GitHub e2e runs it against the provisioned cluster. It validates rendered Flux manifests with kubeconform using the live cluster's CRD schemas and scans those manifests, OpenTofu and devcontainer files with Trivy. |
+| Buildah | `v1.46.1` <!-- renovate: datasource=docker depName=quay.io/buildah/stable --> | Builds and pushes images in `image-build`, rootless. |
 | `core-test` | `infrastructure/tekton/pipelines/core-test/` (planned for 3.0) | The Pipeline that checks the live core at the end of every bootstrap, and on a pull request's commits on the workstation and in GitHub e2e: Flux, workloads, CA bundles, servers that refuse clients without a certificate, the data-science client's OpenBao and PostgreSQL login with their refusals, and network policies that drop unauthorized pods. |
+| `image-build` | `infrastructure/tekton/pipelines/image-build/` | Builds each new GitRepository artifact into Zot: `images/<name>/` folders here at `<NAME>_IMAGE_TAG`, other repositories' roots at `ref.tag`. Skips tags Zot holds, checks the Containerfile, scans the image with Trivy and pushes `zot.${INTERNAL_DOMAIN}/images/<name>:<tag>`. |
 | Tekton Dashboard | `v0.74.0` <!-- renovate: datasource=github-releases depName=tektoncd/dashboard --> | Read-only web view of Pipelines, runs and their logs, from the upstream release Flux applies (`infrastructure/tekton/dashboard/`). Reached only from the workstation at `https://localhost:12001` (`just ui tekton`), through the HTTPS container in its own pod. |
 | Tekton Operator | `v0.82.0` <!-- renovate: datasource=github-releases depName=tektoncd/operator --> | Installs Pipelines, Triggers and the pruner from one `TektonConfig`. |
 | Tekton Pipelines | `v1.15.5` (via Tekton Operator `v0.82.0` <!-- renovate: datasource=github-releases depName=tektoncd/operator -->) | Cluster-native CI engine with Pipelines/Tasks/PipelineRuns from CRDs. |
-| Tekton Triggers | `v0.37.2` (via Tekton Operator `v0.82.0` <!-- renovate: datasource=github-releases depName=tektoncd/operator -->) | The `flux-events` EventListener (planned for 3.0) turns events from Flux's notification-controller into PipelineRuns. While Flux follows a pull request's branch, each commit it applies starts `core-test`. |
+| Tekton Triggers | `v0.37.2` (via Tekton Operator `v0.82.0` <!-- renovate: datasource=github-releases depName=tektoncd/operator -->) | The `flux-events` EventListener (planned for 3.0) turns events from Flux's notification-controller into PipelineRuns. While Flux follows a pull request's branch, each commit it applies starts `core-test`. Each new GitRepository artifact starts `image-build`. |
 | ZAP | `2.17.1` (pinned in `.github/workflows/e2e.yml`) | GitHub's Ubuntu e2e job runs `.github/zap/zap-plan.yaml` last, against the cluster it built: a spider, an AJAX spider and an active scan of Grafana (logged in as admin), Zot, OpenBao, the Tekton Dashboard and Hubble UI. The step stops after 55 minutes, a High alert marks the step as failed without failing the job, and the report goes to the job summary. |
 
 ### Observability
@@ -204,6 +209,7 @@ Hubble UI and the Tekton Dashboard serve plain HTTP without authentication, so e
 | Headlamp | `0.45.0` (desktop app) | `~/.kube/config` | Kubernetes GUI on the host, reading the admin kubeconfig. Its plugins assist with cluster management. |
 | Hubble UI | `v0.13.6` (via Cilium) | `https://localhost:12000` (`just ui hubble`) | Service map and flow browser, through its `localhost-tls` container. |
 | OpenBao UI | Same as OpenBao | `https://localhost:8210/ui` (`just ui openbao`) | OpenBao's own UI through its existing loopback redirect, serving its own certificate from the name-constrained `openbao-local-ca`. OpenBao has its own login. |
+| Prometheus | Same as kube-prometheus-stack | `https://localhost:12002` (`just ui prometheus`) | Prometheus's own UI and HTTP API through a loopback redirect, serving its certificate from the desktop CA. Query the time series database at `https://localhost:12002/api/v1/` from any client that uses the system trust store. It does not ask for a login. |
 | Tekton Dashboard | `v0.74.0` | `https://localhost:12001` (`just ui tekton`) | Read-only view of Pipelines, runs and their logs, through its `localhost-tls` container. |
 | Zot UI | Same as Zot | `https://zot.cluster.internal` (`just ui zot`) | Zot's own UI for browsing repositories, tags and manifests, through the shared Gateway with its certificate from the desktop CA. Reading needs no login. |
 

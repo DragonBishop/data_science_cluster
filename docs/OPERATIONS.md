@@ -46,14 +46,22 @@ Start and stop the cluster each work session, check its health, and inspect or r
 | Command | Operation | When |
 | --- | --- | --- |
 | `just start` | Start the cluster | Each work session. Starts k3s, uncordons the node so the pods `just stop` drained are replaced, checks that OpenBao unsealed itself, wakes `postgres-cluster` from hibernation, resumes its scheduled backups, and checks the kubectl and cnpg plugin versions |
-| `just status` | Summarize cluster health | Any time. Lists Flux Kustomizations that are not Ready, firing alerts from Alertmanager, Prometheus scrape targets that are down, and `kubectl cnpg status` for the database. Reads Alertmanager and Prometheus through the Kubernetes API server's service proxy and uses `jq` for those summaries |
+| `just status [flux] [alerts] [targets] [resources] [database]` | Print a cluster snapshot | Any time. Runs all sections by default or only the sections named below |
 | `just core-test` | Run the core integration test | After a change, or when `just status` shows a problem. Starts a `core-test` PipelineRun at the revision Flux has applied, follows its logs with `tkn`, and fails when the run fails |
 | `just stop` (`just stop --force` stops k3s even when hibernation isn't confirmed) | Stop the cluster | Each work session. Gracefully hibernates CNPG PostgreSQL, drains the node, then shuts down k3s |
 | `just uninstall` | Uninstall k3s and clear stale local state | Reinstalling from scratch. Runs `k3s-uninstall.sh` and clears `.local/openbao`, orphaned `terraform/openbao` state, Cilium's persistent host files, the Gateway hostnames in `/etc/hosts`, the inotify limits and the cluster's CAs in the system trust store, VS Code and Firefox. Reboot before the next `just bootstrap` |
 | `just fuzzypods` | Interactively inspect a pod | Ad hoc troubleshooting. Fuzzy-selects a pod from all namespaces and describes it |
 | `just hubble` (runs `hubble status`) / `just hubble observe --follow` | Run the Hubble CLI inside the Cilium agent | Hubble status, or real-time network and security flow inspection |
-| `just ui <hubble\|tekton\|openbao\|grafana\|zot>` | Open a cluster UI in the browser | Hubble UI (`https://localhost:12000`), the Tekton Dashboard (`https://localhost:12001`), OpenBao's UI (`https://localhost:8210/ui/`), Grafana (`https://grafana.<INTERNAL_DOMAIN>`) or Zot's UI (`https://zot.<INTERNAL_DOMAIN>`). In VS Code, run "Simple Browser: Show" with the printed URL |
+| `just ui <hubble\|tekton\|openbao\|prometheus\|grafana\|zot>` | Open a cluster UI in the browser | Hubble UI (`https://localhost:12000`), the Tekton Dashboard (`https://localhost:12001`), OpenBao's UI (`https://localhost:8210/ui/`), Prometheus (`https://localhost:12002`), Grafana (`https://grafana.<INTERNAL_DOMAIN>`) or Zot's UI (`https://zot.<INTERNAL_DOMAIN>`). In VS Code, run "Simple Browser: Show" with the printed URL |
 | `just bao-shell` or `just bao-shell --login` | Open an interactive OpenBao shell | Run `bao` inside `openbao-0`. Use `--login` to authenticate before opening the shell |
+
+* `flux` lists every Kustomization with its revision, readiness and reconciliation message.
+* `alerts` counts firing and pending alerts and shows their severity, location and activation time. Watchdog and InfoInhibitor count as expected alerts.
+* `targets` shows scrape coverage by job and identifies unhealthy targets with their last scrape error.
+* `resources` shows five-minute node CPU usage, memory usage, root filesystem usage and pod counts by phase.
+* `database` shows the CloudNativePG status report, PostgreSQL backends per instance and the age of the last successful base backup.
+
+The Prometheus sections use the workstation endpoint on `https://localhost:12002` and need `jq`. Missing metric samples are shown explicitly. The command exits 1 for failed checks, non-ready Kustomizations, unexpected firing alerts, or missing or unhealthy scrape targets.
 
 ### Request a temporary OpenBao login
 
@@ -65,6 +73,37 @@ bao read seaweedfs/creds/loki        # S3 key pair scoped to Loki's bucket
 ```
 
 If your token can list roles, use `bao list database/roles` or `bao list seaweedfs/roles` to find the role you need.
+
+## Images
+
+Workloads name images from ghcr.io, docker.io, quay.io and registry.k8s.io as usual, and k3s pulls them through Zot's cache. `image-build` pushes cluster-built images to `zot.<INTERNAL_DOMAIN>/images/<name>:<tag>`.
+
+`image-build` builds two kinds of source:
+
+* Each `images/<name>/` folder in this repository, tagged with `<NAME>_IMAGE_TAG` from `infrastructure/cluster-config/versions.yaml`.
+* The root `Containerfile` of any other GitRepository in `flux-system`, named after the GitRepository and tagged with its `spec.ref.tag`. A private repository sets `provider: github`.
+
+Each `Containerfile` ends with a non-root `USER`. Builds reach PyPI and GitHub and cannot reach other internet hosts. `image-build` skips a tag Zot already holds. A changed source needs a new tag.
+
+| Command | Operation | When |
+| --- | --- | --- |
+| `kubectl apply` a GitRepository in `flux-system`, named after the image, with `spec.ref.tag` set (below) | Register a repository | Once per image. Flux's first fetch and each new tag start a build |
+| `just image-build <repository>` | Build a GitRepository's stored artifact and follow the run | After a failed run |
+| `just ui zot` | List an image's tags | Before pinning a workload to a built image |
+| `image: zot.<INTERNAL_DOMAIN>/images/<name>:<tag>` | Use a built image | In the workload's manifest, with the same tag |
+
+```yaml
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata:
+  name: <name>
+  namespace: flux-system
+spec:
+  interval: 10m
+  url: https://github.com/<owner>/<repository>
+  ref:
+    tag: <tag>
+```
 
 ## Database
 

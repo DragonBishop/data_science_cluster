@@ -149,7 +149,7 @@ Used by `just fuzzypods`.
 
 #### jq
 
-Install jq on the workstation if you use `just status` to read Alertmanager and Prometheus summaries.
+Install jq on the workstation if you use `just status` to read Prometheus's alerts and scrape targets.
 
 * **Ubuntu / Debian**:
 
