@@ -10,7 +10,7 @@ spec:
     - name: tekton-config
     - name: cluster-config
     # el-flux-events-cert comes from openbao-pki-issuer
-    - name: openbao-server
+    - name: openbao
   sourceRef:
     kind: GitRepository
     name: flux-system

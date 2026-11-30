@@ -10,7 +10,7 @@ spec:
     # Pipelines' CRDs and aggregate view ClusterRoles
     - name: tekton-config
     # openbao-desktop-issuer
-    - name: openbao-server
+    - name: openbao
     - name: cluster-config
   sourceRef:
     kind: GitRepository
