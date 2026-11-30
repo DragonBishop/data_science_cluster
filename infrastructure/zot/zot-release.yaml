@@ -71,6 +71,11 @@ spec:
               "region": "us-east-1",
               "regionendpoint": "https://seaweedfs-s3.seaweedfs.svc:${SEAWEEDFS_S3_PORT}",
               "forcepathstyle": true
+            },
+            "retention": {
+              "policies": [
+                {"repositories": ["images/**"], "deleteUntagged": true, "keepTags": [{"mostRecentlyPushedCount": 10}]}
+              ]
             }
           },
           "http": {
@@ -83,6 +88,10 @@ spec:
             "accessControl": {
               "metrics": {"anonymousPolicy": ["read"]},
               "repositories": {
+                "images/**": {
+                  "anonymousPolicy": ["read"],
+                  "policies": [{"users": ["tekton-builder"], "actions": ["read", "create", "update"]}]
+                },
                 "dev/**": {
                   "anonymousPolicy": ["read"],
                   "policies": [{"users": ["tekton-builder"], "actions": ["read", "create", "update"]}]
