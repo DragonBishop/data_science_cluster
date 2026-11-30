@@ -3,8 +3,8 @@ kind: TektonConfig
 metadata:
   name: config
 spec:
-  targetNamespace: tekton
-  profile: basic
+  targetNamespace: tekton-pipelines
+  profile: all
   platforms:
     kubernetes:
       pipelinesAsCode:
@@ -170,6 +170,65 @@ spec:
                     env: *openbao-ca-env
                     volumeMounts: *openbao-ca-mounts
                 volumes: *openbao-ca-volumes
+  dashboard:
+    readonly: false
+    options:
+      deployments:
+        tekton-dashboard:
+          spec:
+            template:
+              spec:
+                containers:
+                  - name: tekton-dashboard
+                    resources:
+                      requests:
+                        cpu: ${TEKTON_DASHBOARD_CPU_REQUEST}
+                        memory: ${TEKTON_DASHBOARD_MEM_REQUEST}
+                      limits:
+                        cpu: ${TEKTON_DASHBOARD_CPU_LIMIT}
+                        memory: ${TEKTON_DASHBOARD_MEM_LIMIT}
+                  # Terminates HTTPS inside the Dashboard pod
+                  - name: localhost-tls
+                    image: ghostunnel/ghostunnel:${GHOSTUNNEL_VERSION}
+                    args:
+                      - server
+                      - --listen=0.0.0.0:8443
+                      - --target=127.0.0.1:9097
+                      - --cert=/tls/tls.crt
+                      - --key=/tls/tls.key
+                      # Access is restricted to the host
+                      - --disable-authentication
+                      # Picks up cert-manager's renewal
+                      - --timed-reload=1h
+                    ports:
+                      - name: localhost-tls
+                        containerPort: 8443
+                        protocol: TCP
+                    securityContext:
+                      runAsUser: 65532
+                      runAsGroup: 65532
+                      runAsNonRoot: true
+                      allowPrivilegeEscalation: false
+                      readOnlyRootFilesystem: true
+                      capabilities:
+                        drop: [ALL]
+                      seccompProfile:
+                        type: RuntimeDefault
+                    resources:
+                      requests:
+                        cpu: ${LOCALHOST_TLS_CPU_REQUEST}
+                        memory: ${LOCALHOST_TLS_MEM_REQUEST}
+                      limits:
+                        cpu: ${TEKTON_DASHBOARD_TLS_CPU_LIMIT}
+                        memory: ${LOCALHOST_TLS_MEM_LIMIT}
+                    volumeMounts:
+                      - name: localhost-tls
+                        mountPath: /tls
+                        readOnly: true
+                volumes:
+                  - name: localhost-tls
+                    secret:
+                      secretName: tekton-dashboard-localhost-tls
   pruner:
     disabled: false
     schedule: "${TEKTON_PRUNER_SCHEDULE}"

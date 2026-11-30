@@ -7,7 +7,7 @@ spec:
   spiffeIDTemplate: "spiffe://{{ .TrustDomain }}/ns/{{ .PodMeta.Namespace }}/sa/{{ .PodSpec.ServiceAccountName }}"
   namespaceSelector:
     matchLabels:
-      kubernetes.io/metadata.name: tekton-pipelines
+      kubernetes.io/metadata.name: tekton-ci
   podSelector:
     matchLabels:
       tekton.dev/pipeline: image-build

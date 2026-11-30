@@ -2,7 +2,7 @@ apiVersion: tekton.dev/v1
 kind: Task
 metadata:
   name: client-login
-  namespace: tekton-pipelines
+  namespace: tekton-ci
 spec:
   volumes:
     - name: login
@@ -92,7 +92,7 @@ spec:
       script: |
         #!/usr/bin/env bash
         set -eu
-        token=$(kubectl create token core-test -n tekton-pipelines --audience openbao --duration 10m)
+        token=$(kubectl create token core-test -n tekton-ci --audience openbao --duration 10m)
         output=$(curl --silent --show-error --cacert /ca/openbao/ca.crt \
           --json "{\"role\": \"databases-role\", \"jwt\": \"$token\"}" \
           "$OPENBAO_URL/auth/kubernetes/login")

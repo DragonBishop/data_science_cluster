@@ -21,7 +21,7 @@ apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
   name: el-flux-events-role
-  namespace: tekton-pipelines
+  namespace: tekton-ci
 rules:
   - apiGroups: ["tekton.dev"]
     resources: ["pipelineruns"]
@@ -31,7 +31,7 @@ apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata:
   name: el-flux-events-role
-  namespace: tekton-pipelines
+  namespace: tekton-ci
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: Role

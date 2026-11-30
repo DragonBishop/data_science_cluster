@@ -35,17 +35,13 @@ misconfigurations:
     statement: The chart values include the key name for Hubble's CA bundle.
   - id: KSV-0048
     paths:
-      - tekton-pipelines.yaml
+      - tekton-ci.yaml
     statement: Role core-test-role creates and deletes the probe pods of core-test's unauthorized-pod-denied Task
   - id: KSV-0125
     paths:
       - databases-objectstore.yaml
       - openbao-snapshot.yaml
     statement: The cluster's images come from registry.k8s.io, ghcr.io, quay.io and Docker Hub, which the check's default trusted list does not name
-  - id: KSV-0125
-    paths:
-      - tekton-dashboard.yaml
-    statement: The Dashboard uses Tekton's digest-pinned GHCR release and Ghostunnel's pinned Docker Hub release.
   - id: KSV-01010
     paths:
       - loki.yaml

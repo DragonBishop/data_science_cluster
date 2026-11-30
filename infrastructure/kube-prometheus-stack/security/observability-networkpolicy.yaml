@@ -23,11 +23,18 @@ spec:
         - matchLabels:
             app.kubernetes.io/name: grafana
         - matchLabels:
-            k8s:io.kubernetes.pod.namespace: tekton-pipelines
+            k8s:io.kubernetes.pod.namespace: tekton-ci
             tekton.dev/pipeline: core-test
         # Tekton's OTLP push
         - matchLabels:
-            k8s:io.kubernetes.pod.namespace: tekton
+            k8s:io.kubernetes.pod.namespace: tekton-pipelines
+          matchExpressions:
+            - key: app.kubernetes.io/part-of
+              operator: In
+              values: [tekton-pipelines, tekton-triggers]
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: tekton-pipelines
+            name: tekton-operator-proxy-webhook
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: tekton-operator
         - matchLabels:
@@ -189,7 +196,7 @@ spec:
         - matchLabels:
             app.kubernetes.io/name: prometheus
         - matchLabels:
-            k8s:io.kubernetes.pod.namespace: tekton-pipelines
+            k8s:io.kubernetes.pod.namespace: tekton-ci
             tekton.dev/pipeline: core-test
       toPorts:
         - ports:

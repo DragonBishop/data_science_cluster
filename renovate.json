@@ -67,7 +67,6 @@
         ".github/workflows/lint.yml",
         "infrastructure/cluster-config/versions.yaml",
         "clusters/local/flux-system/kustomization.yaml",
-        "infrastructure/tekton/dashboard/kustomization.yaml",
         "docs/BACKUPS_RESTORE.md",
         "README.md"
       ],

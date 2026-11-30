@@ -2,7 +2,7 @@ apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
   name: taskrun
-  namespace: tekton-pipelines
+  namespace: tekton-ci
 spec:
   # TaskRun pods
   endpointSelector:
@@ -15,9 +15,6 @@ spec:
         - matchPattern: "*.github.com"
         # kubeconform's default Kubernetes schema registry
         - matchName: "raw.githubusercontent.com"
-        # Dashboard release for manifest builds
-        - matchName: "infra.tekton.dev"
-        - matchName: "objectstorage.us-ashburn-1.oraclecloud.com"
       toPorts:
         - ports:
             - port: "443"
@@ -27,7 +24,7 @@ apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
   name: image-build
-  namespace: tekton-pipelines
+  namespace: tekton-ci
 spec:
   # image-build's build pod
   endpointSelector:

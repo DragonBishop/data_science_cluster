@@ -18,10 +18,10 @@ spec:
             k8s:io.kubernetes.pod.namespace: openbao
             app.kubernetes.io/component: snapshot-agent
         - matchLabels:
-            k8s:io.kubernetes.pod.namespace: tekton-pipelines
+            k8s:io.kubernetes.pod.namespace: tekton-ci
             tekton.dev/pipeline: core-test
         - matchLabels:
-            k8s:io.kubernetes.pod.namespace: tekton-pipelines
+            k8s:io.kubernetes.pod.namespace: tekton-ci
             tekton.dev/pipeline: image-build
             tekton.dev/pipelineTask: build
         - matchLabels:

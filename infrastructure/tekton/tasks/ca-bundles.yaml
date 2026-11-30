@@ -2,7 +2,7 @@ apiVersion: tekton.dev/v1
 kind: Task
 metadata:
   name: ca-bundles
-  namespace: tekton-pipelines
+  namespace: tekton-ci
 spec:
   volumes:
     - name: openbao-ca-bundle
