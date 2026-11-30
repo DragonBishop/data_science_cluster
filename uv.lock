@@ -658,7 +658,7 @@ dev = [
     { name = "ansible-lint", specifier = ">=26.9.0" },
     { name = "jsonpatch", specifier = ">=1.33" },
     { name = "molecule", specifier = ">=26.8.0" },
-    { name = "prek", specifier = ">=0.5.10" },
+    { name = "prek", specifier = ">=0.5.11" },
     { name = "pytest", specifier = ">=9.2.0" },
     { name = "pytest-cov", specifier = ">=7.1.0" },
 ]
