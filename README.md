@@ -89,6 +89,7 @@ Ansible bootstraps one k3s node, and Flux reconciles it from Git. Cilium handles
 | --- | --- | --- |
 | fzf | `fzf` | Interactive pod picker for `just fuzzypods`. |
 | jq | `jq` | Formats Prometheus alerts, scrape coverage, and metrics in `just status`. |
+| bats-core | `bats` | Runs the bash scripts' tests in `tests/bash/` (`just test-bash`). |
 | Tekton CLI (`tkn`) | `tektoncd-cli` | Starts and follows PipelineRuns for `just core-test` and `just image-build`. |
 
 ### Host Database Access
@@ -170,7 +171,7 @@ The Gateway API's kinds:
 
 ### Testing
 
-The **Tekton Operator** installs **Tekton Pipelines** and **Tekton Triggers**, which run **`core-test`** at the end of every bootstrap and on every pull request, and the **Tekton Dashboard** shows their runs. Tekton's controllers live in `tekton`, the EventListener and Triggers in `tekton-triggers`, and Tasks, Pipelines and their runs in `tekton-pipelines`:
+The **Tekton Operator** installs **Tekton Pipelines** and **Tekton Triggers**, which run **`core-test`** at the end of every bootstrap and on every pull request, and the **Tekton Dashboard** shows their runs. Tekton's controllers and the Dashboard live in `tekton-pipelines`, the EventListener and Triggers in `tekton-triggers`, and Tasks, Pipelines and their runs in `tekton-ci`:
 
 | Component | Version | Description |
 | --- | --- | --- |
@@ -178,8 +179,8 @@ The **Tekton Operator** installs **Tekton Pipelines** and **Tekton Triggers**, w
 | Buildah | `v1.46.1` <!-- renovate: datasource=docker depName=quay.io/buildah/stable --> | Builds and pushes images in `image-build`, rootless. |
 | `core-test` | `infrastructure/tekton/pipelines/core-test/` (planned for 3.0) | The Pipeline that checks the live core at the end of every bootstrap, and on a pull request's commits on the workstation and in GitHub e2e: Flux, workloads, CA bundles, servers that refuse clients without a certificate, the data-science client's OpenBao and PostgreSQL login with their refusals, and network policies that drop unauthorized pods. |
 | `image-build` | `infrastructure/tekton/pipelines/image-build/` | Builds each new GitRepository artifact into Zot: `images/<name>/` folders here at `<NAME>_IMAGE_TAG`, other repositories' roots at `ref.tag`. Skips tags Zot holds, checks the Containerfile, scans the image with Trivy and pushes `zot.${INTERNAL_DOMAIN}/images/<name>:<tag>`. |
-| Tekton Dashboard | `v0.74.0` <!-- renovate: datasource=github-releases depName=tektoncd/dashboard --> | Read-only web view of Pipelines, runs and their logs, from the upstream release Flux applies (`infrastructure/tekton/dashboard/`). Reached only from the workstation at `https://localhost:12001` (`just ui tekton`), through the HTTPS container in its own pod. |
-| Tekton Operator | `v0.82.0` <!-- renovate: datasource=github-releases depName=tektoncd/operator --> | Installs Pipelines, Triggers and the pruner from one `TektonConfig`. |
+| Tekton Dashboard | `v0.74.0` (bundled with the Tekton Operator) | Web view of Pipelines, runs and their logs, installed by the `TektonConfig`, where it can start, rerun and cancel runs. Reached only from the workstation at `https://localhost:12001` (`just ui tekton`), through the HTTPS container in its own pod. |
+| Tekton Operator | `v0.82.0` <!-- renovate: datasource=github-releases depName=tektoncd/operator --> | Installs Pipelines, Triggers, the Dashboard and the pruner from one `TektonConfig`. |
 | Tekton Pipelines | `v1.15.5` (via Tekton Operator `v0.82.0` <!-- renovate: datasource=github-releases depName=tektoncd/operator -->) | Cluster-native CI engine with Pipelines/Tasks/PipelineRuns from CRDs. |
 | Tekton Triggers | `v0.37.2` (via Tekton Operator `v0.82.0` <!-- renovate: datasource=github-releases depName=tektoncd/operator -->) | The `flux-events` EventListener (planned for 3.0) turns events from Flux's notification-controller into PipelineRuns. While Flux follows a pull request's branch, each commit it applies starts `core-test`. Each new GitRepository artifact starts `image-build`. |
 | ZAP | `2.17.1` (pinned in `.github/workflows/e2e.yml`) | GitHub's Ubuntu e2e job runs `.github/zap/zap-plan.yaml` last, against the cluster it built: a spider, an AJAX spider and an active scan of Grafana (logged in as admin), Zot, OpenBao, the Tekton Dashboard and Hubble UI. The step stops after 55 minutes, a High alert marks the step as failed without failing the job, and the report goes to the job summary. |
@@ -210,7 +211,7 @@ Hubble UI and the Tekton Dashboard serve plain HTTP without authentication, so e
 | Hubble UI | `v0.13.6` (via Cilium) | `https://localhost:12000` (`just ui hubble`) | Service map and flow browser, through its `localhost-tls` container. |
 | OpenBao UI | Same as OpenBao | `https://localhost:8210/ui` (`just ui openbao`) | OpenBao's own UI through its existing loopback redirect, serving its own certificate from the name-constrained `openbao-local-ca`. OpenBao has its own login. |
 | Prometheus | Same as kube-prometheus-stack | `https://localhost:12002` (`just ui prometheus`) | Prometheus's own UI and HTTP API through a loopback redirect, serving its certificate from the desktop CA. Query the time series database at `https://localhost:12002/api/v1/` from any client that uses the system trust store. It does not ask for a login. |
-| Tekton Dashboard | `v0.74.0` | `https://localhost:12001` (`just ui tekton`) | Read-only view of Pipelines, runs and their logs, through its `localhost-tls` container. |
+| Tekton Dashboard | `v0.74.0` | `https://localhost:12001` (`just ui tekton`) | View, start, rerun and cancel Pipelines and runs, and read their logs, through its `localhost-tls` container. |
 | Zot UI | Same as Zot | `https://zot.cluster.internal` (`just ui zot`) | Zot's own UI for browsing repositories, tags and manifests, through the shared Gateway with its certificate from the desktop CA. Reading needs no login. |
 
 ---
@@ -238,6 +239,7 @@ Hubble UI and the Tekton Dashboard serve plain HTTP without authentication, so e
 
 | Tool | Documentation |
 | --- | --- |
+| bats-core | [https://bats-core.readthedocs.io/](https://bats-core.readthedocs.io/) |
 | fzf | [https://junegunn.github.io/fzf/](https://junegunn.github.io/fzf/) |
 | just | [https://just.systems/man/en/](https://just.systems/man/en/) |
 | kubectl | [https://kubernetes.io/docs/reference/kubectl/](https://kubernetes.io/docs/reference/kubectl/) |
