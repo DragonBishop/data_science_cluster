@@ -4,3 +4,4 @@ resources:
   - flux-controllers-spiffeid.yaml
   - prometheus-spiffeid.yaml
   - metrics-targets-spiffeid.yaml
+  - image-build-spiffeid.yaml
