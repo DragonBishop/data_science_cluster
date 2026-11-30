@@ -7,6 +7,7 @@ spec:
   serviceAccountName: el-flux-events
   triggers:
     - triggerRef: pull-request
+    - triggerRef: image-build
   resources:
     kubernetesResource:
       spec:
