@@ -85,7 +85,7 @@ Each example below is a policy already in the cluster.
 
 ### A pod calls an internet site
 
-TaskRun pods in `tekton-pipelines` clone from GitHub, fetch Kubernetes schemas and download the Tekton Dashboard release. The rule lives on the sender:
+TaskRun pods in `tekton-ci` clone from GitHub and fetch Kubernetes schemas. The rule lives on the sender:
 
 ```mermaid
 flowchart LR
@@ -93,10 +93,10 @@ flowchart LR
     run[TaskRun pod]
   end
   run -->|"53, through the DNS proxy"| dns[CoreDNS]
-  run -->|443| sites[GitHub, Kubernetes schemas, Tekton Dashboard release]
+  run -->|443| sites[GitHub, Kubernetes schemas]
 ```
 
-[`infrastructure/tekton/pipelines/tekton-pipelines-networkpolicy.yaml`](../infrastructure/tekton/pipelines/tekton-pipelines-networkpolicy.yaml)
+[`infrastructure/tekton/pipelines/tekton-ci-networkpolicy.yaml`](../infrastructure/tekton/pipelines/tekton-ci-networkpolicy.yaml)
 
 ```yaml
   egress:
@@ -104,8 +104,6 @@ flowchart LR
         - matchName: "github.com"
         - matchPattern: "*.github.com"
         - matchName: "raw.githubusercontent.com"
-        - matchName: "infra.tekton.dev"
-        - matchName: "objectstorage.us-ashburn-1.oraclecloud.com"
       toPorts:
         - ports:
             - port: "443"
@@ -272,8 +270,8 @@ Flux needs network access before it can deliver any policy, and so do the worklo
 | `spire-server` | [`infrastructure/spire/security/spire-networkpolicy.yaml`](../infrastructure/spire/security/spire-networkpolicy.yaml) | Prometheus to the SPIRE server's SVID-authenticated metrics on 9988. Denies everyone, the host included, on the controller-manager's plaintext metrics port 8082 |
 | `cert-manager` | [`infrastructure/cert-manager/cert-manager-networkpolicy.yaml`](../infrastructure/cert-manager/cert-manager-networkpolicy.yaml) | Prometheus to cert-manager's controller, webhook and cainjector metrics on 9402 |
 | `trust-manager` | [`infrastructure/cert-manager/cert-manager-networkpolicy.yaml`](../infrastructure/cert-manager/cert-manager-networkpolicy.yaml) | Prometheus to trust-manager's Ghostunnel sidecar on 9445. Denies everyone, the host included, on trust-manager's plaintext metrics port 9402, which its Ghostunnel sidecar reads over loopback |
-| `flux` | [`clusters/local/flux-system/flux-networkpolicy.yaml`](../clusters/local/flux-system/flux-networkpolicy.yaml) | Flux controllers to each other on 9090. Prometheus to each controller's Ghostunnel sidecar on 9445. Flux to its source hosts on 443, the Tekton Dashboard release host and its object-storage redirect included |
-| `openbao` | [`infrastructure/openbao/server/openbao-networkpolicy.yaml`](../infrastructure/openbao/server/openbao-networkpolicy.yaml) | cert-manager, the OpenBao CSI Provider, the snapshot agent, the SPIRE server, `core-test` and `image-build`'s build pod to OpenBao on 8200. Prometheus to the metrics-only listener on 8204. The workstation reaches it as the host through redirect `openbao-localhost` (baseline rule 2). OpenBao to the secrets-aws plugin's registry on 443 |
+| `flux` | [`clusters/local/flux-system/flux-networkpolicy.yaml`](../clusters/local/flux-system/flux-networkpolicy.yaml) | Flux controllers to each other on 9090. Prometheus to each controller's Ghostunnel sidecar on 9445. Flux to its source hosts on 443 |
+| `openbao` | [`infrastructure/openbao/security/openbao-networkpolicy.yaml`](../infrastructure/openbao/security/openbao-networkpolicy.yaml) | cert-manager, the OpenBao CSI Provider, the snapshot agent, the SPIRE server, `core-test` and `image-build`'s build pod to OpenBao on 8200. Prometheus to the metrics-only listener on 8204. The workstation reaches it as the host through redirect `openbao-localhost` (baseline rule 2). OpenBao to the secrets-aws plugin's registry on 443 |
 | `plugin-barman-cloud` | [`apps/databases/plugin/cnpg-system-networkpolicy.yaml`](../apps/databases/plugin/cnpg-system-networkpolicy.yaml) | The CNPG operator to the plugin on 9090 |
 | `cnpg-operator` | [`apps/databases/plugin/cnpg-system-networkpolicy.yaml`](../apps/databases/plugin/cnpg-system-networkpolicy.yaml) | Prometheus to the CNPG operator's Ghostunnel sidecar on 9445 |
 | `postgres-cluster` | [`apps/databases/security/databases-networkpolicy.yaml`](../apps/databases/security/databases-networkpolicy.yaml) | Gateway, instances, OpenBao, Grafana, both poolers, pods labelled `data-cluster/postgres-client: "true"` and `core-test` on 5432. The CNPG operator and the other instances on 8000. Prometheus to the instance metrics on 9187 |
@@ -281,15 +279,15 @@ Flux needs network access before it can deliver any policy, and so do the worklo
 | `postgres-pooler-session-rw` | [`apps/databases/security/databases-networkpolicy.yaml`](../apps/databases/security/databases-networkpolicy.yaml) | Grafana pods in `observability` on 5432 |
 | SeaweedFS chart policies | [`apps/seaweedfs/seaweedfs-release.yaml`](../apps/seaweedfs/seaweedfs-release.yaml) (`networkPolicy`) | SeaweedFS components to each other. Postgres, OpenBao, Loki and `core-test` to S3 on `SEAWEEDFS_S3_PORT`. `core-test` to the master, filer and volume gRPC ports 19333, 18888 and 18080. Prometheus to each component's Ghostunnel sidecar on `METRICS_TLS_PORT` |
 | `zot` | [`infrastructure/zot/zot-networkpolicy.yaml`](../infrastructure/zot/zot-networkpolicy.yaml) | Gateway `ingress` entity, Prometheus and `image-build`'s plan and build pods to Zot on 5000. Zot to ghcr.io, docker.io, quay.io, registry.k8s.io and their CDN backends on 443 |
-| `prometheus` | [`infrastructure/kube-prometheus-stack/security/observability-networkpolicy.yaml`](../infrastructure/kube-prometheus-stack/security/observability-networkpolicy.yaml) | Prometheus to itself on 9090 and 8080, and Grafana, `core-test` and pods in `tekton` and `tekton-operator` and EventListener `flux-events` (OTLP push) to Prometheus on 9090. Prometheus to the host on 9445 (Cilium agent), 9446 (node-exporter), 9447 (Tetragon), 9963 (Cilium operator), 9965 (Hubble), 9988 (SPIRE agent) and 10250 (kubelet) |
+| `prometheus` | [`infrastructure/kube-prometheus-stack/security/observability-networkpolicy.yaml`](../infrastructure/kube-prometheus-stack/security/observability-networkpolicy.yaml) | Prometheus to itself on 9090 and 8080, and Grafana, `core-test` and Tekton's controllers and operator webhook in `tekton-pipelines`, pods in `tekton-operator` and EventListener `flux-events` (OTLP push) to Prometheus on 9090. Prometheus to the host on 9445 (Cilium agent), 9446 (node-exporter), 9447 (Tetragon), 9963 (Cilium operator), 9965 (Hubble), 9988 (SPIRE agent) and 10250 (kubelet) |
 | `alertmanager` | [`infrastructure/kube-prometheus-stack/security/observability-networkpolicy.yaml`](../infrastructure/kube-prometheus-stack/security/observability-networkpolicy.yaml) | Prometheus to Alertmanager on 9093 and 8080. Grafana to Alertmanager on 9093 |
 | `prometheus-operator` | [`infrastructure/kube-prometheus-stack/security/observability-networkpolicy.yaml`](../infrastructure/kube-prometheus-stack/security/observability-networkpolicy.yaml) | Prometheus to the operator's metrics on 10250. Its webhook calls come from the host (baseline rule 2) |
 | `kube-state-metrics` | [`infrastructure/kube-prometheus-stack/security/observability-networkpolicy.yaml`](../infrastructure/kube-prometheus-stack/security/observability-networkpolicy.yaml) | Prometheus to kube-state-metrics' own mTLS listener on 8080 |
 | `grafana` | [`infrastructure/kube-prometheus-stack/security/observability-networkpolicy.yaml`](../infrastructure/kube-prometheus-stack/security/observability-networkpolicy.yaml) | The Gateway (`ingress`) and Prometheus to Grafana on 3000 |
 | `loki` | [`infrastructure/kube-prometheus-stack/security/observability-networkpolicy.yaml`](../infrastructure/kube-prometheus-stack/security/observability-networkpolicy.yaml) | Loki to itself on 9095 (compactor gRPC) and 7946 (memberlist). Alloy, Grafana, Prometheus and `core-test` to Loki on 3100 |
 | `alloy` | [`infrastructure/kube-prometheus-stack/security/observability-networkpolicy.yaml`](../infrastructure/kube-prometheus-stack/security/observability-networkpolicy.yaml) | Prometheus to Alloy on 12345 |
-| `remote-resolvers` | [`infrastructure/tekton/config/tekton-networkpolicy.yaml`](../infrastructure/tekton/config/tekton-networkpolicy.yaml) | The resolvers to their source hosts on 443 |
-| `core-interceptors` | [`infrastructure/tekton/config/tekton-networkpolicy.yaml`](../infrastructure/tekton/config/tekton-networkpolicy.yaml) | EventListener `flux-events` to the Triggers core interceptors on 8443 |
+| `remote-resolvers` | [`infrastructure/tekton/config/tekton-pipelines-networkpolicy.yaml`](../infrastructure/tekton/config/tekton-pipelines-networkpolicy.yaml) | The resolvers to their source hosts on 443 |
+| `core-interceptors` | [`infrastructure/tekton/config/tekton-pipelines-networkpolicy.yaml`](../infrastructure/tekton/config/tekton-pipelines-networkpolicy.yaml) | EventListener `flux-events` to the Triggers core interceptors on 8443 |
 | `flux-events` | [`infrastructure/tekton/triggers/tekton-triggers-networkpolicy.yaml`](../infrastructure/tekton/triggers/tekton-triggers-networkpolicy.yaml) | notification-controller to EventListener `flux-events` on 8080, the pod port behind Service port 8443 |
-| `taskrun` | [`infrastructure/tekton/pipelines/tekton-pipelines-networkpolicy.yaml`](../infrastructure/tekton/pipelines/tekton-pipelines-networkpolicy.yaml) | TaskRuns to their source hosts on 443, the Tekton Dashboard release host included for `manifests`' kustomize build |
-| `image-build` | [`infrastructure/tekton/pipelines/tekton-pipelines-networkpolicy.yaml`](../infrastructure/tekton/pipelines/tekton-pipelines-networkpolicy.yaml) | `image-build`'s build pod to PyPI (`pypi.org`, `files.pythonhosted.org`) on 443 |
+| `taskrun` | [`infrastructure/tekton/pipelines/tekton-ci-networkpolicy.yaml`](../infrastructure/tekton/pipelines/tekton-ci-networkpolicy.yaml) | TaskRuns to their source hosts on 443 |
+| `image-build` | [`infrastructure/tekton/pipelines/tekton-ci-networkpolicy.yaml`](../infrastructure/tekton/pipelines/tekton-ci-networkpolicy.yaml) | `image-build`'s build pod to PyPI (`pypi.org`, `files.pythonhosted.org`) on 443 |
