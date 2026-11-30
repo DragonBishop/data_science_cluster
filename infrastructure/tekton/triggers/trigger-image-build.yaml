@@ -1,0 +1,58 @@
+apiVersion: triggers.tekton.dev/v1beta1
+kind: Trigger
+metadata:
+  name: image-build
+  namespace: tekton-triggers
+spec:
+  interceptors:
+    - ref:
+        name: cel
+        kind: ClusterInterceptor
+      params:
+        # Flux sends NewArtifact once per new commit
+        - name: filter
+          value: >-
+            body.involvedObject.kind == 'GitRepository' &&
+            body.reason == 'NewArtifact' &&
+            has(body.metadata.revision) &&
+            body.metadata.revision.matches('^[A-Za-z0-9._/-]+@sha1:[0-9a-f]{40}$')
+        - name: overlays
+          value:
+            - key: short_sha
+              expression: body.metadata.revision.split('@sha1:')[1].substring(0, 12)
+  bindings:
+    - name: repository
+      value: $(body.involvedObject.name)
+    - name: short_sha
+      value: $(extensions.short_sha)
+  template:
+    spec:
+      params:
+        - name: repository
+        - name: short_sha
+      resourcetemplates:
+        - apiVersion: tekton.dev/v1
+          kind: PipelineRun
+          metadata:
+            name: image-build-$(tt.params.repository)-$(tt.params.short_sha)
+            namespace: tekton-pipelines
+          spec:
+            pipelineRef:
+              name: image-build
+            params:
+              - name: repository
+                value: $(tt.params.repository)
+            taskRunTemplate:
+              serviceAccountName: image-build
+              podTemplate:
+                hostUsers: false
+                securityContext:
+                  fsGroup: 1000
+            workspaces:
+              - name: source
+                volumeClaimTemplate:
+                  spec:
+                    accessModes: [ReadWriteOnce]
+                    resources:
+                      requests:
+                        storage: ${TEKTON_SOURCE_WORKSPACE_SIZE}
