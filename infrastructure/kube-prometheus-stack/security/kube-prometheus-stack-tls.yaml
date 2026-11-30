@@ -8,7 +8,7 @@ spec:
   dnsNames:
     - kube-prometheus-stack-prometheus.observability.svc.cluster.local
     - prometheus-operated.observability.svc.cluster.local
-    # config-reloader
+    # config-reloader and the workstation
     - localhost
   usages:
     - server auth
@@ -17,9 +17,10 @@ spec:
   privateKey:
     algorithm: ${CERT_KEY_ALGORITHM}
     size: ${CERT_KEY_SIZE}
+  # The workstation trusts the desktop CA
   issuerRef:
-    name: openbao-pki-issuer
-    kind: ClusterIssuer
+    name: openbao-desktop-issuer
+    kind: Issuer
 ---
 apiVersion: cert-manager.io/v1
 kind: Certificate
