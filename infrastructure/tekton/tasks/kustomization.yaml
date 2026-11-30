@@ -8,6 +8,7 @@ resources:
   - fetch-source.yaml
   - flux-ready.yaml
   - gateway-tls.yaml
+  - image-build.yaml
   - loki-logs.yaml
   - manifests.yaml
   - mtls-required.yaml
