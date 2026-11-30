@@ -4,9 +4,11 @@ resources:
   - ca-bundles.yaml
   - client-login.yaml
   - delete-probes.yaml
+  - fetch-artifact.yaml
   - fetch-source.yaml
   - flux-ready.yaml
   - gateway-tls.yaml
+  - image-build.yaml
   - loki-logs.yaml
   - manifests.yaml
   - mtls-required.yaml

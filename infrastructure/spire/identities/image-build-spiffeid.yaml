@@ -1,0 +1,17 @@
+apiVersion: spire.spiffe.io/v1alpha1
+kind: ClusterSPIFFEID
+metadata:
+  name: image-build
+spec:
+  className: spire-spire
+  spiffeIDTemplate: "spiffe://{{ .TrustDomain }}/ns/{{ .PodMeta.Namespace }}/sa/{{ .PodSpec.ServiceAccountName }}"
+  namespaceSelector:
+    matchLabels:
+      kubernetes.io/metadata.name: tekton-pipelines
+  podSelector:
+    matchLabels:
+      tekton.dev/pipeline: image-build
+    matchExpressions:
+      - key: tekton.dev/pipelineTask
+        operator: In
+        values: [fetch-artifact, build]

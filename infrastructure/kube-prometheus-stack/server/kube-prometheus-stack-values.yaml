@@ -28,6 +28,7 @@ coreDns:
 # Verified against kube-root-ca.crt
 kubelet:
   serviceMonitor:
+    scrapeClass: token
     # Keeps the chart's CA
     tlsConfig:
       insecureSkipVerify: false
@@ -298,6 +299,10 @@ alertmanager:
             matchLabels:
               data-cluster/volume: alertmanager
 
+kubeApiServer:
+  serviceMonitor:
+    scrapeClass: token
+
 prometheus:
   serviceAccount:
     name: prometheus
@@ -322,6 +327,20 @@ prometheus:
         memory: ${PROMETHEUS_MEM_REQUEST}
       limits:
         memory: ${PROMETHEUS_MEM_LIMIT}
+    # The chart's default endpoint sends plain HTTP to Alertmanager's TLS port
+    alertingEndpoints:
+      - name: kube-prometheus-stack-alertmanager
+        namespace: observability
+        port: http-web
+        pathPrefix: /
+        apiVersion: v2
+        scheme: https
+        tlsConfig:
+          serverName: kube-prometheus-stack-alertmanager.observability.svc.cluster.local
+          ca:
+            configMap:
+              name: openbao-root-ca
+              key: ca.crt
     # All monitors and rules
     serviceMonitorSelectorNilUsesHelmValues: false
     podMonitorSelectorNilUsesHelmValues: false
@@ -357,6 +376,8 @@ prometheus:
           certFile: /svid/svid.pem
           keyFile: /svid/svid_key.pem
           caFile: /svid/bundle.pem
+      # The API server and kubelet take Prometheus's token and record any client certificate's expiry
+      - name: token
     volumes: &spiffe-helper-volumes
       - name: spiffe-workload-api
         csi:

@@ -7,3 +7,5 @@ resources:
   - tekton-triggers-listener.yaml
   - trigger-pull-request.yaml
   - alert-pull-request.yaml
+  - trigger-image-build.yaml
+  - alert-image-build.yaml

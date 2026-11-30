@@ -9,6 +9,8 @@ data:
   ALLOY_VERSION: "1.16.0"
   # renovate: datasource=helm depName=plugin-barman-cloud registryUrl=https://cloudnative-pg.github.io/charts
   BARMAN_CLOUD_VERSION: "0.9.0"
+  # renovate: datasource=docker depName=quay.io/buildah/stable
+  BUILDAH_VERSION: "v1.46.1"
   # renovate: datasource=helm depName=cert-manager registryUrl=https://charts.jetstack.io
   CERT_MANAGER_VERSION: "v1.21.3"
   # renovate: datasource=helm depName=cilium registryUrl=https://helm.cilium.io

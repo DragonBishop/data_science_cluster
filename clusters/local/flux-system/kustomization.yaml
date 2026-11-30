@@ -5,7 +5,6 @@ resources:
 - gotk-sync.yaml
 - flux-networkpolicy.yaml
 patches:
-# SPIFFE Workload API socket for inter-controller mTLS
 - target:
     kind: Deployment
     name: (source-controller|kustomize-controller|helm-controller|notification-controller)
@@ -16,12 +15,52 @@ patches:
       name: all
     spec:
       template:
+        metadata:
+          labels:
+            data-cluster/metrics-tls: "true"
         spec:
           containers:
           - name: manager
+            # Workload API socket for inter-controller mTLS
             env:
             - name: SPIFFE_ENDPOINT_SOCKET
               value: unix:///spiffe-workload-api/spire-agent.sock
+            # Above observed use, so Flux is evicted last
+            resources:
+              requests:
+                memory: 160Mi
+            volumeMounts:
+            - name: spiffe-workload-api
+              mountPath: /spiffe-workload-api
+              readOnly: true
+          - name: metrics-tls
+            # renovate: datasource=docker depName=ghostunnel/ghostunnel
+            image: ghostunnel/ghostunnel:v1.11.5
+            args:
+            - server
+            - --listen=0.0.0.0:9445
+            - --target=127.0.0.1:8080
+            - --use-workload-api-addr=unix:///spiffe-workload-api/spire-agent.sock
+            - --allow-uri=spiffe://cluster.internal/ns/observability/sa/prometheus
+            ports:
+            - name: metrics-tls
+              containerPort: 9445
+              protocol: TCP
+            securityContext:
+              runAsUser: 65532
+              runAsNonRoot: true
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop: [ALL]
+              seccompProfile:
+                type: RuntimeDefault
+            resources:
+              requests:
+                cpu: 5m
+                memory: 16Mi
+              limits:
+                memory: 32Mi
             volumeMounts:
             - name: spiffe-workload-api
               mountPath: /spiffe-workload-api
@@ -41,6 +80,9 @@ patches:
     - op: add
       path: /spec/template/spec/containers/0/args/-
       value: --authorized-artifact-client-spiffe-id=spiffe://cluster.internal/ns/flux-system/sa/helm-controller
+    - op: add
+      path: /spec/template/spec/containers/0/args/-
+      value: --authorized-artifact-client-spiffe-id=spiffe://cluster.internal/ns/tekton-pipelines/sa/image-build
     - op: add
       path: /spec/template/spec/containers/0/args/-
       value: --authorized-event-server-spiffe-id=spiffe://cluster.internal/ns/flux-system/sa/notification-controller
@@ -67,7 +109,7 @@ patches:
     - op: add
       path: /spec/template/spec/containers/0/args/-
       value: --authorized-notifier-spiffe-id=spiffe://cluster.internal/ns/flux-system/sa/helm-controller
-# Append Ghostunnel after the manager.
+# Metrics stay on loopback behind Ghostunnel
 - target:
     kind: Deployment
     name: (source-controller|kustomize-controller|helm-controller|notification-controller)
@@ -75,44 +117,6 @@ patches:
     - op: add
       path: /spec/template/spec/containers/0/args/-
       value: --metrics-addr=127.0.0.1:8080
-    - op: add
-      path: /spec/template/metadata/labels/data-cluster~1metrics-tls
-      value: "true"
-    - op: add
-      path: /spec/template/spec/containers/-
-      value:
-        name: metrics-tls
-        # renovate: datasource=docker depName=ghostunnel/ghostunnel
-        image: ghostunnel/ghostunnel:v1.11.5
-        args:
-        - server
-        - --listen=0.0.0.0:9445
-        - --target=127.0.0.1:8080
-        - --use-workload-api-addr=unix:///spiffe-workload-api/spire-agent.sock
-        - --allow-uri=spiffe://cluster.internal/ns/observability/sa/prometheus
-        ports:
-        - name: metrics-tls
-          containerPort: 9445
-          protocol: TCP
-        securityContext:
-          runAsUser: 65532
-          runAsNonRoot: true
-          allowPrivilegeEscalation: false
-          readOnlyRootFilesystem: true
-          capabilities:
-            drop: [ALL]
-          seccompProfile:
-            type: RuntimeDefault
-        resources:
-          requests:
-            cpu: 5m
-            memory: 16Mi
-          limits:
-            memory: 32Mi
-        volumeMounts:
-        - name: spiffe-workload-api
-          mountPath: /spiffe-workload-api
-          readOnly: true
 # openbao-root-ca Secret target for Provider el-flux-events
 - target:
     kind: Namespace
@@ -124,11 +128,3 @@ patches:
       name: flux-system
       labels:
         data-cluster/ca-bundles: "true"
-# Above observed use, so Flux is evicted last
-- target:
-    kind: Deployment
-    labelSelector: app.kubernetes.io/part-of=flux
-  patch: |
-    - op: replace
-      path: /spec/template/spec/containers/0/resources/requests/memory
-      value: 160Mi
