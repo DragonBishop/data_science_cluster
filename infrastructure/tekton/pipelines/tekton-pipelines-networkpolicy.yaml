@@ -22,3 +22,23 @@ spec:
         - ports:
             - port: "443"
               protocol: TCP
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: image-build
+  namespace: tekton-pipelines
+spec:
+  # image-build's build pod
+  endpointSelector:
+    matchLabels:
+      tekton.dev/pipeline: image-build
+      tekton.dev/pipelineTask: build
+  egress:
+    - toFQDNs:
+        - matchName: "pypi.org"
+        - matchName: "files.pythonhosted.org"
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP

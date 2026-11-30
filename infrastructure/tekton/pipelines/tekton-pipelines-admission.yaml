@@ -20,7 +20,7 @@ spec:
           : [object.spec.?taskRunTemplate.?serviceAccountName.orValue('')]
             + object.spec.?taskRunSpecs.orValue([]).map(taskRunSpec, taskRunSpec.?serviceAccountName.orValue(''))
     - name: guardedServiceAccounts
-      expression: "['core-test', 'code-quality']"
+      expression: "['core-test', 'code-quality', 'image-build']"
     - name: allowedCreators
       expression: >-
         ['system:admin',
@@ -31,7 +31,7 @@ spec:
         !variables.namedServiceAccounts.exists(name, name in variables.guardedServiceAccounts)
         || request.userInfo.username in variables.allowedCreators
       message: >-
-        Runs as core-test or code-quality may be started only by system:admin,
+        Runs as core-test, code-quality or image-build may be started only by system:admin,
         EventListener flux-events or the Tekton Pipelines controller
 ---
 apiVersion: admissionregistration.k8s.io/v1
