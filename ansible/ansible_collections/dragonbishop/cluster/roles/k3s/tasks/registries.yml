@@ -5,10 +5,21 @@
     k3s_zot_ca_path: /etc/rancher/k3s/zot-ca.crt
     k3s_zot_certs_dir: /var/lib/rancher/k3s/agent/etc/containerd/certs.d
     k3s_zot_mirrors:
-      docker.io: https://registry-1.docker.io
-      ghcr.io: https://ghcr.io
-      quay.io: https://quay.io
-      registry.k8s.io: https://registry.k8s.io
+      - registry: docker.io
+        server: https://registry-1.docker.io
+        host: "https://{{ k3s_zot_hostname }}/v2/docker.io"
+      - registry: ghcr.io
+        server: https://ghcr.io
+        host: "https://{{ k3s_zot_hostname }}/v2/ghcr.io"
+      - registry: quay.io
+        server: https://quay.io
+        host: "https://{{ k3s_zot_hostname }}/v2/quay.io"
+      - registry: registry.k8s.io
+        server: https://registry.k8s.io
+        host: "https://{{ k3s_zot_hostname }}/v2/registry.k8s.io"
+      - registry: "{{ k3s_zot_hostname }}"
+        server: "https://{{ k3s_zot_hostname }}"
+        host: "https://{{ k3s_zot_hostname }}"
   block:
     - name: Wait for Flux to deploy Zot
       ansible.builtin.command:
@@ -53,21 +64,21 @@
             path: "{{ k3s_zot_certs_dir }}/{{ item }}"
             state: directory
             mode: '0755'
-          loop: "{{ k3s_zot_mirrors | list }}"
+          loop: "{{ k3s_zot_mirrors | map(attribute='registry') }}"
 
         - name: Write the containerd mirror configuration
           ansible.builtin.copy:
-            dest: "{{ k3s_zot_certs_dir }}/{{ item.key }}/hosts.toml"
+            dest: "{{ k3s_zot_certs_dir }}/{{ item.registry }}/hosts.toml"
             content: |
-              server = "{{ item.value }}"
+              server = "{{ item.server }}"
 
-              [host."https://{{ k3s_zot_hostname }}/v2/{{ item.key }}"]
+              [host."{{ item.host }}"]
                 ca = "{{ k3s_zot_ca_path }}"
                 capabilities = ["pull", "resolve"]
             mode: '0644'
-          loop: "{{ k3s_zot_mirrors | dict2items }}"
+          loop: "{{ k3s_zot_mirrors }}"
           loop_control:
-            label: "{{ item.key }}"
+            label: "{{ item.registry }}"
 
         - name: Verify the registry through the Gateway
           ansible.builtin.uri:

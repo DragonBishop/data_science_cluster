@@ -243,3 +243,8 @@
           ansible.builtin.assert:
             that: zot_cache_tag in zot_cached_tags.json.tags
             fail_msg: k3s pulled BusyBox without caching the requested tag in Zot.
+
+        - name: Pull an image by Zot's own name through k3s
+          ansible.builtin.command: "k3s crictl pull {{ zot_hostname }}/docker.io/library/busybox:{{ zot_cache_tag }}"
+          become: true
+          changed_when: false
