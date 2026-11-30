@@ -82,7 +82,12 @@ resource "vault_pki_secret_backend_role" "internal_server" {
 
 # Desktop CA for the internal domain and localhost
 locals {
-  desktop_pki_domains = [var.internal_domain, "localhost"]
+  # Prometheus serves one certificate to the workstation and to in-cluster clients
+  desktop_pki_domains = [
+    var.internal_domain, "localhost",
+    "kube-prometheus-stack-prometheus.observability.svc.cluster.local",
+    "prometheus-operated.observability.svc.cluster.local",
+  ]
 }
 
 resource "vault_mount" "pki_desktop" {
