@@ -1,0 +1,20 @@
+# Prometheus's UI and API on the workstation's 127.0.0.1:12002
+apiVersion: cilium.io/v2
+kind: CiliumLocalRedirectPolicy
+metadata:
+  name: prometheus-localhost
+  namespace: observability
+spec:
+  redirectFrontend:
+    addressMatcher:
+      ip: "127.0.0.1"
+      toPorts:
+        - port: "12002"
+          protocol: TCP
+  redirectBackend:
+    localEndpointSelector:
+      matchLabels:
+        app.kubernetes.io/name: prometheus
+    toPorts:
+      - port: "9090"
+        protocol: TCP
