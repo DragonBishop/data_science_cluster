@@ -53,7 +53,8 @@ misconfigurations:
   - id: KSV-0037
     paths:
       - tetragon-server.yaml
-    statement: Tetragon's Helm release, repository and alert rule live with its privileged node agent in kube-system.
+      - tetragon-policies.yaml
+    statement: Tetragon's Helm release, repository and alert rule live in kube-system with its privileged node agent.
   - id: DS-0026
     paths:
       - cluster/Dockerfile
