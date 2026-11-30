@@ -179,7 +179,7 @@ resource "vault_kubernetes_auth_backend_role" "zot" {
 
 # One role per desktop Issuer namespace
 resource "vault_kubernetes_auth_backend_role" "desktop_issuer" {
-  for_each                         = toset(["gateway", "kube-system", "tekton-pipelines"])
+  for_each                         = toset(["gateway", "kube-system", "observability", "tekton-pipelines"])
   backend                          = vault_auth_backend.kubernetes.path
   role_name                        = "desktop-issuer-${each.key}-role"
   bound_service_account_names      = ["openbao-desktop-issuer"]
