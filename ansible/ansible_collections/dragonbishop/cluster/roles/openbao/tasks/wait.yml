@@ -25,3 +25,14 @@
           openbao-0 did not reach Running: phase={{ openbao_pod_phase | default('unknown', true) }},
           containerStatuses={{ openbao_pod_status.containerStatuses | default([]) }}
       when: openbao_pod_phase != "Running"
+
+# bao status exits 2 while OpenBao is sealed or uninitialized, and 1 until the server listens
+- name: Wait for OpenBao to answer bao status
+  ansible.builtin.command:
+    argv: [kubectl, exec, -n, "{{ openbao_namespace }}", "{{ openbao_pod }}", --, bao, status, -format=json]
+  register: openbao_answer
+  changed_when: false
+  failed_when: openbao_answer.rc not in [0, 2]
+  until: openbao_answer.rc in [0, 2]
+  retries: 24
+  delay: 5

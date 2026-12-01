@@ -1,4 +1,7 @@
 ---
+- name: Prompt for the secrets OpenTofu writes
+  ansible.builtin.import_tasks: prompts.yml
+
 - name: Record the secrets write-only version
   ansible.builtin.import_tasks: wo_version.yml
 
@@ -8,8 +11,14 @@
 - name: Fetch the OpenBao CA and wait for OpenBao
   ansible.builtin.import_tasks: openbao_ca.yml
 
-- name: Write the first copies of the cluster's credentials
+- name: Compare the typed admin passwords with the current ones
+  ansible.builtin.import_tasks: admin_logins.yml
+
+- name: Write the Postgres superuser Secret
   ansible.builtin.import_tasks: secrets.yml
 
 - name: Apply terraform/openbao
   ansible.builtin.import_tasks: apply.yml
+
+- name: Move Grafana and the SeaweedFS admin UI to changed passwords
+  ansible.builtin.import_tasks: rollout.yml

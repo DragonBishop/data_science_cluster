@@ -1,4 +1,5 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
-  - openbao-snapshot-credentials.yaml
+  - devcontainer-networkpolicy.yaml
+  - devcontainer-rbac.yaml

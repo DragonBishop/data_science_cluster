@@ -10,7 +10,7 @@ The cluster baseline, `cluster-default` in [`infrastructure/cilium/security/cili
 
 1. Every pod starts closed.
 2. The node reaches any pod.
-3. Any pod reaches any other pod, and the receiver decides.
+3. Any pod may open a connection to any pod. The receiving pod's ingress policy allows or drops it.
 4. Any pod reaches the Kubernetes API.
 5. Any pod reaches CoreDNS.
 6. The LAN and the node reach the Gateway.
@@ -58,9 +58,9 @@ Each numbered comment in the [baseline manifest](../infrastructure/cilium/securi
 
 **2. The node reaches any pod.** The `host` entity is the node. It carries kubelet probes, and on k3s the apiserver's webhook calls also come from the host. Every pod needs those infrastructure calls. Gateway traffic has the separate `ingress` identity and needs a receiver rule on the backend's listening port.
 
-**3. Any pod reaches any other pod, and the receiver decides.** The receiving pod's policy decides whether the call lands. Ownership stays in one place: the pod that listens on a port declares who may use it.
+**3. Any pod may open a connection to any pod.** The receiving pod's ingress policy allows or drops it. Ownership stays in one place: the pod that listens on a port declares who may use it.
 
-**4. Any pod reaches the Kubernetes API.** Controllers and operators talk to the API on 6443. RBAC decides what they can do once connected.
+**4. Any pod reaches the Kubernetes API.** Controllers and operators talk to the API on 6443. RBAC sets what they can do once connected.
 
 **5. Any pod reaches CoreDNS.** Name lookups go to CoreDNS on 53. The `dns` rule sends them through Cilium's DNS proxy. The proxy is how Cilium learns which IP belongs to which domain, and `toFQDNs` rules depend on it.
 
@@ -271,13 +271,14 @@ Flux needs network access before it can deliver any policy, and so do the worklo
 | `cert-manager` | [`infrastructure/cert-manager/cert-manager-networkpolicy.yaml`](../infrastructure/cert-manager/cert-manager-networkpolicy.yaml) | Prometheus to cert-manager's controller, webhook and cainjector metrics on 9402 |
 | `trust-manager` | [`infrastructure/cert-manager/cert-manager-networkpolicy.yaml`](../infrastructure/cert-manager/cert-manager-networkpolicy.yaml) | Prometheus to trust-manager's Ghostunnel sidecar on 9445. Denies everyone, the host included, on trust-manager's plaintext metrics port 9402, which its Ghostunnel sidecar reads over loopback |
 | `flux` | [`clusters/local/flux-system/flux-networkpolicy.yaml`](../clusters/local/flux-system/flux-networkpolicy.yaml) | Flux controllers to each other on 9090. Prometheus to each controller's Ghostunnel sidecar on 9445. Flux to its source hosts on 443 |
-| `openbao` | [`infrastructure/openbao/security/openbao-networkpolicy.yaml`](../infrastructure/openbao/security/openbao-networkpolicy.yaml) | cert-manager, the OpenBao CSI Provider, the snapshot agent, the SPIRE server, `core-test` and `image-build`'s build pod to OpenBao on 8200. Prometheus to the metrics-only listener on 8204. The workstation reaches it as the host through redirect `openbao-localhost` (baseline rule 2). OpenBao to the secrets-aws plugin's registry on 443 |
+| `openbao` | [`infrastructure/openbao/security/openbao-networkpolicy.yaml`](../infrastructure/openbao/security/openbao-networkpolicy.yaml) | cert-manager, the OpenBao CSI Provider, the SPIRE server, `core-test` and `image-build`'s build pod to OpenBao on 8200. Prometheus to the metrics-only listener on 8204. The workstation reaches it as the host through redirect `openbao-localhost` (baseline rule 2). OpenBao to the secrets-aws plugin's registry on 443 |
+| `devcontainer` | [`apps/devcontainer/devcontainer-networkpolicy.yaml`](../apps/devcontainer/devcontainer-networkpolicy.yaml) | Pods labelled `app.kubernetes.io/name: devcontainer` to GitHub and the VS Code tunnel and extension hosts on HTTPS (443) |
 | `plugin-barman-cloud` | [`apps/databases/plugin/cnpg-system-networkpolicy.yaml`](../apps/databases/plugin/cnpg-system-networkpolicy.yaml) | The CNPG operator to the plugin on 9090 |
 | `cnpg-operator` | [`apps/databases/plugin/cnpg-system-networkpolicy.yaml`](../apps/databases/plugin/cnpg-system-networkpolicy.yaml) | Prometheus to the CNPG operator's Ghostunnel sidecar on 9445 |
 | `postgres-cluster` | [`apps/databases/security/databases-networkpolicy.yaml`](../apps/databases/security/databases-networkpolicy.yaml) | Gateway, instances, OpenBao, Grafana, both poolers, pods labelled `data-cluster/postgres-client: "true"` and `core-test` on 5432. The CNPG operator and the other instances on 8000. Prometheus to the instance metrics on 9187 |
 | `postgres-pooler-rw` | [`apps/databases/security/databases-networkpolicy.yaml`](../apps/databases/security/databases-networkpolicy.yaml) | Pods labelled `data-cluster/postgres-client: "true"` and the `core-test` pipeline on 5432 |
 | `postgres-pooler-session-rw` | [`apps/databases/security/databases-networkpolicy.yaml`](../apps/databases/security/databases-networkpolicy.yaml) | Grafana pods in `observability` on 5432 |
-| SeaweedFS chart policies | [`apps/seaweedfs/seaweedfs-release.yaml`](../apps/seaweedfs/seaweedfs-release.yaml) (`networkPolicy`) | SeaweedFS components to each other. Postgres, OpenBao, Loki and `core-test` to S3 on `SEAWEEDFS_S3_PORT`. `core-test` to the master, filer and volume gRPC ports 19333, 18888 and 18080. Prometheus to each component's Ghostunnel sidecar on `METRICS_TLS_PORT` |
+| SeaweedFS chart policy | [`apps/seaweedfs/seaweedfs-values.yaml`](../apps/seaweedfs/seaweedfs-values.yaml) (`networkPolicy`) | The all-in-one pod admits Postgres, OpenBao, Loki, Zot and `core-test` to S3 on `SEAWEEDFS_S3_PORT`, `core-test` to the master, filer and volume gRPC ports 19333, 18888 and 18080, and Prometheus to its Ghostunnel sidecar on `METRICS_TLS_PORT` |
 | `zot` | [`infrastructure/zot/zot-networkpolicy.yaml`](../infrastructure/zot/zot-networkpolicy.yaml) | Gateway `ingress` entity, Prometheus and `image-build`'s plan and build pods to Zot on 5000. Zot to ghcr.io, docker.io, quay.io, registry.k8s.io and their CDN backends on 443 |
 | `prometheus` | [`infrastructure/kube-prometheus-stack/security/observability-networkpolicy.yaml`](../infrastructure/kube-prometheus-stack/security/observability-networkpolicy.yaml) | Prometheus to itself on 9090 and 8080, and Grafana, `core-test` and Tekton's controllers and operator webhook in `tekton-pipelines`, pods in `tekton-operator` and EventListener `flux-events` (OTLP push) to Prometheus on 9090. Prometheus to the host on 9445 (Cilium agent), 9446 (node-exporter), 9447 (Tetragon), 9963 (Cilium operator), 9965 (Hubble), 9988 (SPIRE agent) and 10250 (kubelet) |
 | `alertmanager` | [`infrastructure/kube-prometheus-stack/security/observability-networkpolicy.yaml`](../infrastructure/kube-prometheus-stack/security/observability-networkpolicy.yaml) | Prometheus to Alertmanager on 9093 and 8080. Grafana to Alertmanager on 9093 |

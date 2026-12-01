@@ -31,6 +31,15 @@ Tekton runs a PipelineRun as the named ServiceAccount without checking the creat
 
 Credentials travel in Secrets or CSI mounts. A Pipeline that can create pods in `tekton-ci` can mount that namespace's Secrets and run as any of its ServiceAccounts. `tekton-ci` holds only the Secrets and ServiceAccounts its Pipelines use. Tekton's controllers, their ServiceAccounts and their webhook keys live in `tekton-pipelines`. Pipelines and Tasks come from `main` through Flux, and a run tests a branch's revision with them.
 
+### Devcontainer Access
+
+The in-cluster devcontainer runs as ServiceAccount `devcontainer` in `devcontainer`. Its CLIs reach the cluster through the Kubernetes API.
+
+| ServiceAccount | Scope | RBAC grant | Permissions |
+| --- | --- | --- | --- |
+| `devcontainer` | Cluster-wide | `devcontainer-view` binds the built-in `view` ClusterRole | Read cluster state. |
+| `devcontainer` | `databases` | Role `devcontainer-role` | Read CNPG Clusters and ObjectStores, and exec into and proxy to pods, which `kubectl cnpg status`, `logs`, `psql` and `report cluster` use. |
+
 ### PostgreSQL Administration
 
 The `postgres` superuser password is supplied during bootstrap and managed in Secret `postgres-superuser-credentials`. OpenBao uses it to create temporary database users.
@@ -52,7 +61,7 @@ psql "host=postgres-pooler-rw.databases.svc.cluster.local port=5432 dbname=data_
 
 PgBouncer verifies the primary's certificate and returns each backend connection to the pool when the transaction ends. It accepts up to 200 client connections and opens up to 10 backend connections per database and login, with a cap of 30 backend connections per database. Idle backends close after 30 seconds so a login that finishes can free slots for other logins.
 
-* **pgiscluster.** Host connectors discover the existing loopback redirect at `127.0.0.1:5432`. In-cluster connectors default to `postgres-cluster-rw.databases.svc.cluster.local:5432` and accept `use_pooler=True` in versions that support the flag. With the version locked in this repository, pass `target_resolver=lambda: ("postgres-pooler-rw.databases.svc.cluster.local", 5432)`. Keep the same OpenBao settings and set `PGSSLMODE=verify-full` and `PGSSLROOTCERT` to the mounted CA path.
+* **pgiscluster.** Host connectors discover the existing loopback redirect at `127.0.0.1:5432`. In-cluster connectors default to `postgres-cluster-rw.databases.svc.cluster.local:5432` and connect through PgBouncer with `use_pooler=True`. Keep the same OpenBao settings and set `PGSSLMODE=verify-full` and `PGSSLROOTCERT` to the mounted CA path.
 * **Cluster Connect (planned).** Use `svc/postgres-pooler-rw` with namespace `databases` for an in-cluster Job or for the connector configured in the FastAPI deployment. Both use the same Service, credential source, and PostgreSQL options. Pass `sslmode=verify-full` and the CA path as `sslrootcert`. The Service DNS name `postgres-pooler-rw.databases.svc` is covered by the certificate. HTTP clients continue to call the API with their API credentials.
 
 Pooling helps most when the same login runs several transactions. A fresh OpenBao username per transaction gets its own pool, so use the direct primary when that lease lifetime is required. Use the direct primary for session state that must survive a transaction boundary, such as `LISTEN` or session-level advisory locks. PgBouncer supports protocol-level named prepared statements. The locked psycopg binary driver supports them through the pooler.
@@ -84,7 +93,8 @@ OpenBao unseals itself with the `static` seal from Secret `openbao-seal-key`. Ke
 | CNPG Barman Cloud | OpenBao CSI provider, using the named Barman ServiceAccount and S3 role | Four-day S3 lease. The issuing token covers that lease. Daily refresh and reload |
 | Data-science database clients | OpenBao's named database authentication role | Three-hour default database lease, up to 24 hours. The client refreshes before expiry |
 | Grafana's database login | OpenBao CSI provider in the Grafana pod, as ServiceAccount `grafana` through `grafana-role` (`database/creds/grafana-app-role`) | Four-day database lease. The issuing token covers that lease. Its `credential-watch` sidecar restarts the pod's containers in place when the login changes |
-| Grafana's admin login | The same CSI mount, from `secret/grafana/admin`, which OpenTofu generates and writes once | Static. Grafana stores it at first start; changing it goes through Grafana's account API |
+| Grafana's admin login | The same CSI mount, from `secret/grafana/admin`, which OpenTofu writes from the password you type at the bootstrap prompt | Static. A different password typed at a later bootstrap replaces it in OpenBao, and the run resets Grafana's stored password and restarts Grafana |
+| The SeaweedFS admin UI's login | The OpenBao CSI provider, as ServiceAccount `seaweedfs-admin` through `seaweedfs-admin-role`, from `secret/seaweedfs/admin`, which OpenTofu writes from the password you type at the bootstrap prompt. The CSI driver mirrors it into Secret `seaweedfs-admin`, which the chart reads at start | Static. A different password typed at a later bootstrap replaces it in OpenBao, and the run restarts the admin UI |
 | Zot S3 key pair and push htpasswd | OpenBao CSI provider, as ServiceAccount `zot` through `zot-role` (`seaweedfs/creds/zot` for the key pair and `secret/data/zot-push` for the htpasswd) | Four-day S3 lease. The issuing token covers that lease. A `credential-watch` sidecar restarts the pod when the S3 key pair rotates |
 | `image-build`'s Zot push login | The build pod's SVID logs in to OpenBao's `cert` auth as role `image-build`, which reads `secret/data/zot-push`. The pod then runs `buildah login` as `tekton-builder` | One build: a ten-minute OpenBao token in a memory-backed `emptyDir` |
 | `image-build`'s source download | The `fetch-artifact` pod presents its SVID to source-controller, which accepts `image-build`'s SPIFFE ID as an artifact client. The pod verifies that the server's SVID names `flux-system.metrics.spiffe`, the Flux controllers' DNS name | One artifact download |
@@ -123,7 +133,7 @@ A workstation trusts only CAs whose signing power cannot reach beyond the cluste
 
 The two CAs a workstation may trust are public certificates. Their keys stay in the cluster:
 
-* **The desktop CA** is OpenBao mount `pki_desktop`, an intermediate signed by the cluster's PKI root. It carries name constraints for `INTERNAL_DOMAIN`, `localhost` and Prometheus's two Service names. The `openbao-desktop-issuer` Issuers in `gateway`, `kube-system`, `observability` and `tekton-pipelines` request certificates from it.
+* **The desktop CA** is OpenBao mount `pki_desktop`, an intermediate signed by the cluster's PKI root. It carries name constraints for `INTERNAL_DOMAIN`, `localhost` and Prometheus's two Service names. The `openbao-desktop-issuer` Issuers in `gateway`, `kube-system`, `observability`, `seaweedfs` and `tekton-pipelines` request certificates from it.
 * **`openbao-local-ca`** is the cert-manager CA behind OpenBao's own listener, with name constraints limited to the names in `openbao-server-cert` and `127.0.0.1/32`. A name added to `openbao-server-cert` must also be added to the constraint.
 
 `just workstation-trust` runs playbook `dragonbishop.cluster.workstation_trust`, separate from the bootstrap and optional. It reads both CAs from the live cluster (`pki_desktop/ca/pem` from OpenBao and ConfigMap `openbao-ca-bundle`) and asks whether to trust them (`workstation_trust_install`, default yes). Yes installs them as `data-science-cluster-desktop-ca.crt` and `data-science-cluster-openbao-ca.crt` in the system anchor directory, adds them to the user's NSS database for VS Code, and writes a Flatpak Firefox policy that loads the system anchors and keeps `INTERNAL_DOMAIN` out of DNS over HTTPS. No removes all three. Every run also points each HTTPRoute hostname at `GATEWAY_IP` in one `/etc/hosts` block. `just uninstall` removes everything the playbook wrote. The full-playbook Molecule scenario runs it with `workstation_trust_install=yes`.
@@ -134,7 +144,7 @@ The two CAs a workstation may trust are public certificates. Their keys stay in 
 | --- | --- | --- | --- |
 | `openbao-pki-issuer` | OpenBao `pki_int/sign/internal-server` | Server/client authentication for `${INTERNAL_DOMAIN}`, Kubernetes service names under `svc.cluster.local`, Hubble's `hubble-grpc.cilium.io`/`hubble-relay.cilium.io`/`hubble-metrics.cilium.io`/`hubble-ui.cilium.io` families, the Prometheus Operator webhook's `kube-prometheus-stack-operator` short names, and SeaweedFS S3's short aliases/localhost. Every SAN is a DNS name. | Up to 30 days |
 | `openbao-ca-issuer` | OpenBao's local listener CA, name-constrained | OpenBao's service aliases and loopback, for server authentication. | `LOCAL_CA_CERT_DURATION` |
-| `openbao-desktop-issuer` (namespaced, in `gateway`, `kube-system`, `observability` and `tekton-pipelines`) | OpenBao `pki_desktop/sign/desktop` | Server authentication for `${INTERNAL_DOMAIN}` (wildcards allowed), `localhost` and Prometheus's Service names. Every SAN is a DNS name. | Up to 30 days |
+| `openbao-desktop-issuer` (namespaced, in `gateway`, `kube-system`, `observability`, `seaweedfs` and `tekton-pipelines`) | OpenBao `pki_desktop/sign/desktop` | Server authentication for `${INTERNAL_DOMAIN}` (wildcards allowed), `localhost` and Prometheus's Service names. Every SAN is a DNS name. | Up to 30 days |
 | `postgres-ca-issuer` | Dedicated PostgreSQL CA | PostgreSQL service/Gateway names and IPs for server authentication, and `streaming_replica` for replication client authentication. | `OPENBAO_PKI_CERT_DURATION` |
 | SeaweedFS's namespaced `seaweedfs-ca-issuer` | Chart-owned SeaweedFS CA | Internal HTTPS/gRPC service and client certificates generated by the chart. | `LOCAL_CA_CERT_DURATION` |
 | SPIRE upstream authority | OpenBao `pki/root/sign-intermediate` | SPIRE intermediates and workload identities in trust domain `cluster.internal`. | `SPIRE_CA_TTL` for intermediates |

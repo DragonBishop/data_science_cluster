@@ -21,7 +21,7 @@ spec:
         - name: source
           workspace: source
 
-    # Builds each images/<name>/ of flux-system at <NAME>_IMAGE_TAG, or another GitRepository's root at its ref.tag
+    # Builds each images/<name>/ of flux-system at <NAME>_IMAGE_TAG and the cluster devcontainer at its input hash, or another GitRepository's root at its ref.tag
     - name: plan
       runAfter: [fetch-artifact]
       workspaces:
@@ -32,7 +32,7 @@ spec:
           - name: source
         results:
           - name: images
-            description: The images to build, each <name>|<tag>|<context>
+            description: The images to build, each <name>|<tag>|<context>|<file>[|<repo-ref>|<repo-sha>]
             type: array
         volumes:
           - name: plan
@@ -72,8 +72,22 @@ spec:
                   echo "images/$name has no $tag_key in versions.yaml"
                   exit 1
                 fi
-                echo "$name|$tag|$context" >> /plan/images
+                echo "$name|$tag|$context|$context/Containerfile" >> /plan/images
               done
+
+          # Tagged by its inputs like the GHCR copy, it clones flux-system's branch at the commit Flux fetched
+          - name: list-devcontainer-image
+            script: |
+              #!/usr/bin/env bash
+              set -eu
+              if [[ $GIT_REPOSITORY != flux-system ]]; then
+                exit 0
+              fi
+              tag=$(bash .devcontainer/cluster/image-tag.sh)
+              repo_ref=$(kubectl -n flux-system get gitrepository flux-system -o jsonpath='{.spec.ref.branch}')
+              artifact_revision=$(kubectl -n flux-system get gitrepository flux-system -o jsonpath='{.status.artifact.revision}')
+              repo_sha=$(cut -d: -f2 <<< "$artifact_revision")
+              echo "cluster-devcontainer|$tag|.|.devcontainer/cluster/Dockerfile|$repo_ref|$repo_sha" >> /plan/images
 
           - name: list-repository-image
             script: |
@@ -87,21 +101,22 @@ spec:
                 echo "GitRepository $GIT_REPOSITORY has no spec.ref.tag"
                 exit 1
               fi
-              echo "$GIT_REPOSITORY|$tag|." >> /plan/images
+              echo "$GIT_REPOSITORY|$tag|.|Containerfile" >> /plan/images
 
           - name: skip-built
             script: |
               #!/usr/bin/env bash
               set -eu
               touch /plan/missing
-              while IFS='|' read -r name tag context; do
+              while IFS= read -r image; do
+                IFS='|' read -r name tag _ <<< "$image"
                 status=$(curl --silent --head --cacert /ca/root/ca.crt --output /dev/null --write-out '%{http_code}' \
                   "https://zot.zot.svc.cluster.local:5000/v2/images/$name/manifests/$tag")
                 if [[ $status == 200 ]]; then
                   echo "skip images/$name:$tag"
                 else
                   echo "build images/$name:$tag"
-                  echo "$name|$tag|$context" >> /plan/missing
+                  echo "$image" >> /plan/missing
                 fi
               done < /plan/images
 

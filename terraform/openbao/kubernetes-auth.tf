@@ -39,7 +39,7 @@ resource "vault_kubernetes_auth_backend_role" "cert_manager" {
   bound_service_account_namespaces = ["cert-manager"]
   audience                         = "vault://openbao-pki-issuer"
   token_policies                   = [vault_policy.cert_manager_pki.name]
-  token_ttl                        = 3600 # 1h
+  token_ttl                        = 3600
 }
 
 resource "vault_policy" "spire_server" {
@@ -56,7 +56,7 @@ resource "vault_kubernetes_auth_backend_role" "spire_server" {
   bound_service_account_namespaces = ["spire"]
   audience                         = "openbao"
   token_policies                   = [vault_policy.spire_server.name]
-  token_ttl                        = 3600 # 1h
+  token_ttl                        = 3600
 }
 
 resource "vault_policy" "barman_s3" {
@@ -77,43 +77,6 @@ resource "vault_kubernetes_auth_backend_role" "barman_s3" {
   token_max_ttl                    = vault_aws_secret_backend.seaweedfs.max_lease_ttl_seconds
 }
 
-resource "vault_policy" "openbao_snapshot_s3" {
-  name   = "openbao-snapshot-s3-policy"
-  policy = <<EOT
-path "seaweedfs/creds/openbao-snapshot" { capabilities = ["read"] }
-EOT
-}
-
-resource "vault_kubernetes_auth_backend_role" "openbao_snapshot_s3" {
-  backend                          = vault_auth_backend.kubernetes.path
-  role_name                        = "openbao-snapshot-s3-role"
-  bound_service_account_names      = ["openbao-snapshot-credentials"]
-  bound_service_account_namespaces = ["openbao"]
-  audience                         = "openbao"
-  token_policies                   = [vault_policy.openbao_snapshot_s3.name]
-  token_ttl                        = vault_aws_secret_backend.seaweedfs.default_lease_ttl_seconds
-  token_max_ttl                    = vault_aws_secret_backend.seaweedfs.max_lease_ttl_seconds
-}
-
-resource "vault_policy" "openbao_snapshot" {
-  name   = "openbao-snapshot-policy"
-  policy = <<EOT
-path "sys/storage/raft/snapshot" { capabilities = ["read"] }
-EOT
-}
-
-# The snapshot CronJob logs in once per run
-resource "vault_kubernetes_auth_backend_role" "openbao_snapshot" {
-  backend                          = vault_auth_backend.kubernetes.path
-  role_name                        = "openbao-snapshot-role"
-  bound_service_account_names      = ["openbao-snapshot"]
-  bound_service_account_namespaces = ["openbao"]
-  audience                         = "openbao"
-  token_policies                   = [vault_policy.openbao_snapshot.name]
-  token_ttl                        = 600
-  token_max_ttl                    = 600
-}
-
 resource "vault_policy" "grafana" {
   name   = "grafana-policy"
   policy = <<EOT
@@ -131,6 +94,23 @@ resource "vault_kubernetes_auth_backend_role" "grafana" {
   token_policies                   = [vault_policy.grafana.name]
   token_ttl                        = vault_database_secret_backend_role.grafana_app_role.default_ttl
   token_max_ttl                    = vault_database_secret_backend_role.grafana_app_role.max_ttl
+}
+
+resource "vault_policy" "seaweedfs_admin" {
+  name   = "seaweedfs-admin-policy"
+  policy = <<EOT
+path "secret/data/seaweedfs/admin" { capabilities = ["read"] }
+EOT
+}
+
+resource "vault_kubernetes_auth_backend_role" "seaweedfs_admin" {
+  backend                          = vault_auth_backend.kubernetes.path
+  role_name                        = "seaweedfs-admin-role"
+  bound_service_account_names      = ["seaweedfs-admin"]
+  bound_service_account_namespaces = ["seaweedfs"]
+  audience                         = "openbao"
+  token_policies                   = [vault_policy.seaweedfs_admin.name]
+  token_ttl                        = 3600
 }
 
 resource "vault_policy" "loki_s3" {
@@ -179,12 +159,12 @@ resource "vault_kubernetes_auth_backend_role" "zot" {
 
 # One role per desktop Issuer namespace
 resource "vault_kubernetes_auth_backend_role" "desktop_issuer" {
-  for_each                         = toset(["gateway", "kube-system", "observability", "tekton-pipelines"])
+  for_each                         = toset(["gateway", "kube-system", "observability", "seaweedfs", "tekton-pipelines"])
   backend                          = vault_auth_backend.kubernetes.path
   role_name                        = "desktop-issuer-${each.key}-role"
   bound_service_account_names      = ["openbao-desktop-issuer"]
   bound_service_account_namespaces = [each.key]
   audience                         = "vault://${each.key}/openbao-desktop-issuer"
   token_policies                   = [vault_policy.desktop_issuer.name]
-  token_ttl                        = 3600 # 1h
+  token_ttl                        = 3600
 }

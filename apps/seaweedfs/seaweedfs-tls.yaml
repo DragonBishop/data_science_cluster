@@ -12,11 +12,30 @@ spec:
     algorithm: ${CERT_KEY_ALGORITHM}
     size: ${CERT_KEY_SIZE}
   dnsNames:
-    - seaweedfs-s3
-    - seaweedfs-s3.seaweedfs
-    - seaweedfs-s3.seaweedfs.svc
-    - seaweedfs-s3.seaweedfs.svc.cluster.local
+    - seaweedfs-all-in-one
+    - seaweedfs-all-in-one.seaweedfs
+    - seaweedfs-all-in-one.seaweedfs.svc
+    - seaweedfs-all-in-one.seaweedfs.svc.cluster.local
     - localhost
   issuerRef:
     name: openbao-pki-issuer
     kind: ClusterIssuer
+---
+# Admin UI localhost certificate from the desktop CA
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: seaweedfs-admin-localhost-tls
+  namespace: seaweedfs
+spec:
+  secretName: seaweedfs-admin-localhost-tls
+  dnsNames:
+    - localhost
+  duration: ${OPENBAO_PKI_CERT_DURATION}
+  renewBefore: ${OPENBAO_PKI_CERT_RENEW_BEFORE}
+  privateKey:
+    algorithm: ${CERT_KEY_ALGORITHM}
+    size: ${CERT_KEY_SIZE}
+  issuerRef:
+    name: openbao-desktop-issuer
+    kind: Issuer
