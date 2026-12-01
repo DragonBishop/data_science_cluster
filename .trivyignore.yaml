@@ -11,6 +11,7 @@ misconfigurations:
       - cluster-config.yaml
       - databases-objectstore.yaml
       - openbao.yaml
+      - seaweedfs.yaml
     statement: These ConfigMaps store configuration and Secret references.
   - id: KSV-01010
     paths:
@@ -24,7 +25,8 @@ misconfigurations:
   - id: KSV-01010
     paths:
       - kube-prometheus-stack-server.yaml
-    statement: The chart values reference TLS Secret keys and certificate files.
+      - seaweedfs.yaml
+    statement: The chart values reference Secret keys and certificate files.
   - id: KSV-0109
     paths:
       - cilium-hubble.yaml
@@ -37,10 +39,13 @@ misconfigurations:
     paths:
       - tekton-ci.yaml
     statement: Role core-test-role creates and deletes the probe pods of core-test's unauthorized-pod-denied Task
+  - id: KSV-0053
+    paths:
+      - devcontainer.yaml
+    statement: Role devcontainer-role lets the devcontainer exec into the PostgreSQL pods in databases for kubectl cnpg psql and report cluster
   - id: KSV-0125
     paths:
       - databases-objectstore.yaml
-      - openbao-snapshot.yaml
     statement: The cluster's images come from registry.k8s.io, ghcr.io, quay.io and Docker Hub, which the check's default trusted list does not name
   - id: KSV-01010
     paths:
@@ -59,4 +64,4 @@ misconfigurations:
     paths:
       - cluster/Dockerfile
       - host/Dockerfile
-    statement: Devcontainers run interactively in VS Code, which reads no HEALTHCHECK
+    statement: Devcontainers run interactively in VS Code without any HEALTHCHECK

@@ -38,6 +38,10 @@ core-test:
   tkn pipeline start core-test -n tekton-ci --serviceaccount core-test \
     --use-param-defaults --showlog --exit-with-pipelinerun-error
 
+# Start or stop the in-cluster devcontainer, or delete its workspace
+devcontainer ACTION='start':
+  ./src/bash/devcontainer.sh {{ACTION}}
+
 # Build a GitRepository's stored artifact into Zot and follow the run
 image-build repository:
   #!/usr/bin/env bash
@@ -77,9 +81,10 @@ ui NAME:
     tekton) url="https://localhost:12001/" ;;
     openbao) url="https://localhost:8210/ui/" ;;
     prometheus) url="https://localhost:12002/" ;;
+    seaweedfs) url="https://localhost:12003/" ;;
     grafana) url="https://grafana.$(kubectl get configmap cluster-config -n flux-system -o jsonpath='{.data.INTERNAL_DOMAIN}')/" ;;
     zot) url="https://zot.$(kubectl get configmap cluster-config -n flux-system -o jsonpath='{.data.INTERNAL_DOMAIN}')/" ;;
-    *) echo "Unknown UI {{NAME}}: use hubble, tekton, openbao, prometheus, grafana or zot." >&2; exit 2 ;;
+    *) echo "Unknown UI {{NAME}}: use hubble, tekton, openbao, prometheus, seaweedfs, grafana or zot." >&2; exit 2 ;;
   esac
   echo "$url"
   if command -v xdg-open >/dev/null; then

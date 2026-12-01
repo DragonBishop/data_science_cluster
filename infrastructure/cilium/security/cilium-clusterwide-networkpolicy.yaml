@@ -11,7 +11,7 @@ specs:
       - fromEntities:
           - host
     egress:
-      # 3. Any pod out; the receiver decides
+      # 3. Any pod out. The receiving pod's ingress policy allows or drops it
       - toEndpoints:
           - matchExpressions:
               - key: k8s:io.kubernetes.pod.namespace

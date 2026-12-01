@@ -104,4 +104,5 @@ spec:
             - gateway
             - kube-system
             - observability
+            - seaweedfs
             - tekton-pipelines

@@ -39,6 +39,14 @@ get_kubectl_minor_version() {
         "$(get_repo_path infrastructure/cluster-config/versions.yaml)"
 }
 
+# weed matches the appVersion of the chart SEAWEEDFS_VERSION pins
+get_seaweedfs_app_version() {
+    local chart_version
+    chart_version=$(awk -F'"' '/^  SEAWEEDFS_VERSION:/ {print $2}' "$(get_repo_path infrastructure/cluster-config/versions.yaml)")
+    helm show chart seaweedfs --repo https://seaweedfs.github.io/seaweedfs/helm --version "$chart_version" 2>/dev/null \
+        | awk '/^appVersion:/ {gsub(/"/, "", $2); print $2}'
+}
+
 print_third_party_note() {
     echo "   (Third-party repository. docs/INSTALLATION.md also lists the project's own install.)"
 }
@@ -138,6 +146,14 @@ EOF
 EOF
             ;;
         uv:*) echo "   curl -LsSf https://astral.sh/uv/install.sh | sh" ;;
+        weed:*)
+            cat <<EOF
+   cd "\$(mktemp -d)"
+   curl -fsSLO https://github.com/seaweedfs/seaweedfs/releases/download/$(get_seaweedfs_app_version)/linux_amd64.tar.gz
+   tar -xzf linux_amd64.tar.gz
+   sudo install -m 0755 weed /usr/local/bin/weed
+EOF
+            ;;
         *:dnf) echo "   sudo dnf install -y $tool" ;;
         *:apt) echo "   sudo apt update && sudo apt install -y $tool" ;;
     esac
@@ -184,7 +200,7 @@ check_host_tooling() {
     echo "🔎 Running preflight checks..."
     echo ""
     echo "== Host tooling =="
-    check_commands_present "❌" tofu helm flux git uv just
+    check_commands_present "❌" tofu helm flux git uv just weed
 }
 
 # Optional: fzf for fuzzypods, jq for status, tkn for core-test, bats for test-bash

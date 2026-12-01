@@ -85,8 +85,8 @@ spec:
       image: ghcr.io/cloudnative-pg/postgis:${POSTGIS_IMAGE_TAG}
       script: |
         #!/usr/bin/env bash
-        openssl s_client -brief -connect seaweedfs-s3.seaweedfs.svc.cluster.local:${SEAWEEDFS_S3_PORT} \
-          -verify_hostname seaweedfs-s3.seaweedfs.svc.cluster.local -verify_return_error -CAfile /ca/root/ca.crt </dev/null
+        openssl s_client -brief -connect seaweedfs-all-in-one.seaweedfs.svc.cluster.local:${SEAWEEDFS_S3_PORT} \
+          -verify_hostname seaweedfs-all-in-one.seaweedfs.svc.cluster.local -verify_return_error -CAfile /ca/root/ca.crt </dev/null
     - name: postgres-server
       image: ghcr.io/cloudnative-pg/postgis:${POSTGIS_IMAGE_TAG}
       script: |

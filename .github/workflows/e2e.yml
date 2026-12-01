@@ -2,6 +2,11 @@ name: e2e
 
 on:
   workflow_dispatch:
+    inputs:
+      zap:
+        description: Scan the cluster's web UIs with ZAP after the tests
+        type: boolean
+        default: false
   pull_request:
 permissions:
   contents: read
@@ -111,7 +116,7 @@ jobs:
           export GITHUB_APP_PRIVATE_KEY_PATH=/tmp/flux-github-app.pem
           export FLUX_CI_MANAGED_TESTS=true
           export OPENTOFU_BINARY="$(command -v tofu)"
-          uv --directory "$REPO_DIR/ansible/ansible_collections/dragonbishop/cluster" \
+          env --unset=GITHUB_ACTIONS uv --directory "$REPO_DIR/ansible/ansible_collections/dragonbishop/cluster" \
             run molecule test --scenario-name full-playbook
           EOF
           } | $ON_NODE bash -se
@@ -149,6 +154,7 @@ jobs:
 
       # Last: the active scan attacks what it finds
       - name: Scan the cluster's web UIs with ZAP
+        if: ${{ inputs.zap }}
         timeout-minutes: 55
         continue-on-error: true
         env:

@@ -191,10 +191,6 @@ Diagnostic procedures and remediation steps for issues across Ansible bootstrap,
   * **What's happening:** Secret `openbao-seal-key` is missing while OpenBao storage or an initialized server exists, and the run lacks an external seal key. Bootstrap refuses to generate a replacement key, which would lock existing Raft data away.
   * **How to fix it:** Retrieve the original key from your external store and inject it as `OPENBAO_SEAL_KEY` or `openbao_seal_key`. It must be 32 bytes, base64-encoded, without a trailing newline. For a fresh installation without OpenBao storage, Ansible generates the key automatically and prints it with the other credentials at the end of the play.
 
-* **The OpenBao snapshot agent's Job fails**
-  * **What's happening:** The chart's `openbao-snapshot` CronJob logs in as `openbao-snapshot-role`, saves a Raft snapshot and uploads it with the S3 key from Secret `openbao-snapshot-s3`. The `openbao-snapshot-credentials` holder pod's CSI mount fills that Secret.
-  * **How to fix it:** `kubectl logs -n openbao job/<newest openbao-snapshot job>` names the failing step. For a login error, check that `openbao-snapshot-role` exists (`just bootstrap --tags opentofu`). For a missing S3 key, check that `deployment/openbao-snapshot-credentials` is Available. For an upload error, check that the `openbao-snapshots` bucket exists and that SeaweedFS's S3 certificate verifies against ConfigMap `openbao-root-ca`.
-
 * **The OpenBao root token is needed and was lost**
   * **What's happening:** `bao operator init` prints the root token once. The bootstrap play prints it to the terminal at the end of a successful initialization run and keeps it off disk by design.
 
@@ -263,14 +259,14 @@ Diagnostic procedures and remediation steps for issues across Ansible bootstrap,
 * **Barman Cloud Plugin backups start failing**
   * **What's happening:** The database cannot reach or authenticate to the object store, or S3 TLS handshake fails.
 
-  * **How to fix it:** Run `kubectl cnpg status postgres-cluster -n databases` and read the plugin's status block. Confirm the `plugin-barman-cloud` Deployment in `cnpg-system` is running (`kubectl rollout status deployment -n cnpg-system plugin-barman-cloud`). Confirm SeaweedFS S3 is serving TLS (`https://seaweedfs-s3.seaweedfs.svc:9000`) with a valid certificate from `openbao-pki-issuer`. Confirm the `barman-s3-credentials` pod in `databases` is running and Secret `barman-s3-credentials` holds `ACCESS_KEY_ID` and `ACCESS_SECRET_KEY`. `kubectl describe pod -l app.kubernetes.io/name=barman-s3-credentials -n databases` shows a failed mount in its events. Confirm the bucket exists:
+  * **How to fix it:** Run `kubectl cnpg status postgres-cluster -n databases` and read the plugin's status block. Confirm the `plugin-barman-cloud` Deployment in `cnpg-system` is running (`kubectl rollout status deployment -n cnpg-system plugin-barman-cloud`). Confirm SeaweedFS S3 is serving TLS (`https://seaweedfs-all-in-one.seaweedfs.svc:9000`) with a valid certificate from `openbao-pki-issuer`. Confirm the `barman-s3-credentials` pod in `databases` is running and Secret `barman-s3-credentials` holds `ACCESS_KEY_ID` and `ACCESS_SECRET_KEY`. `kubectl describe pod -l app.kubernetes.io/name=barman-s3-credentials -n databases` shows a failed mount in its events. Confirm the bucket exists:
 
     ```bash
-    kubectl exec -n seaweedfs seaweedfs-master-0 -- sh -c 'echo "fs.ls /buckets" | weed shell -master=localhost:9333'
+    kubectl exec -n seaweedfs deploy/seaweedfs-all-in-one -c seaweedfs -- sh -c 'echo "fs.ls /buckets" | weed shell -master=localhost:9333'
     # cnpg-backups
     ```
 
-    If it is missing, re-reconcile `apps/seaweedfs/seaweedfs-release.yaml` (`flux reconcile helmrelease seaweedfs -n seaweedfs`). `createBuckets` in that chart's values creates it at install.
+    If it is missing, re-reconcile the SeaweedFS release (`flux reconcile helmrelease seaweedfs -n seaweedfs`). `createBuckets` in `apps/seaweedfs/seaweedfs-values.yaml` creates it at install.
 
 > [!CAUTION]
 > Each key pair stops working when its 4-day lease ends or its issuing OpenBao token expires, whichever happens first. A Running holder pod and a healthy CNPG Cluster do not prove that WAL archiving is working.

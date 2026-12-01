@@ -1,16 +1,16 @@
 mock_provider "vault" {}
+mock_provider "kubernetes" {}
 
 variables {
   internal_domain             = "cluster.internal"
   state_encryption_passphrase = "foo123"
   openbao_token               = "foo234"
   postgres_superuser_password = "foo345"
+  grafana_admin_password      = "foo346"
+  seaweedfs_admin_password    = "foo347"
   secrets_wo_version          = "1"
-  seaweedfs_access_key        = "foo456"
-  seaweedfs_secret_key        = "foo567"
   seaweedfs_s3_port           = 9000
   backup_bucket               = "foo-backups"
-  snapshot_bucket             = "foo-snapshots"
   loki_bucket                 = "foo-loki"
   zot_bucket                  = "foo-zot"
 }
@@ -52,14 +52,14 @@ run "auth_roles_bound_narrowly" {
         vault_kubernetes_auth_backend_role.cert_manager,
         vault_kubernetes_auth_backend_role.spire_server,
         vault_kubernetes_auth_backend_role.barman_s3,
-        vault_kubernetes_auth_backend_role.openbao_snapshot_s3,
-        vault_kubernetes_auth_backend_role.openbao_snapshot,
         vault_kubernetes_auth_backend_role.grafana,
         vault_kubernetes_auth_backend_role.loki_s3,
         vault_kubernetes_auth_backend_role.zot,
+        vault_kubernetes_auth_backend_role.seaweedfs_admin,
         vault_kubernetes_auth_backend_role.desktop_issuer["gateway"],
         vault_kubernetes_auth_backend_role.desktop_issuer["kube-system"],
         vault_kubernetes_auth_backend_role.desktop_issuer["observability"],
+        vault_kubernetes_auth_backend_role.desktop_issuer["seaweedfs"],
         vault_kubernetes_auth_backend_role.desktop_issuer["tekton-pipelines"],
       ] : length(role.bound_service_account_names) == 1 && length(role.bound_service_account_namespaces) == 1
     ])
@@ -96,11 +96,10 @@ run "policies_read_only" {
       for policy in [
         vault_policy.databases,
         vault_policy.barman_s3,
-        vault_policy.openbao_snapshot_s3,
-        vault_policy.openbao_snapshot,
         vault_policy.grafana,
         vault_policy.loki_s3,
         vault_policy.zot,
+        vault_policy.seaweedfs_admin,
         vault_policy.image_build,
       ] : length(regexall("capabilities\\s*=\\s*\\[\"read\"\\]", policy.policy)) == length(regexall("capabilities", policy.policy))
     ])
@@ -114,6 +113,15 @@ run "seaweedfs_lease_ttl" {
   assert {
     condition     = vault_aws_secret_backend.seaweedfs.default_lease_ttl_seconds == 345600 && vault_aws_secret_backend.seaweedfs.max_lease_ttl_seconds == 345600
     error_message = "The seaweedfs mount's lease is not 4 days, so each daily rotation leaves a SeaweedFS IAM user alive for longer."
+  }
+}
+
+run "seaweedfs_admin_key_shares_one_revision" {
+  command = plan
+
+  assert {
+    condition     = vault_aws_secret_backend.seaweedfs.secret_key_wo_version == kubernetes_secret_v1.seaweedfs_credentials.data_wo_revision
+    error_message = "OpenBao's seaweedfs mount and SeaweedFS's static identity must take a new admin key on the same revision."
   }
 }
 
@@ -142,14 +150,6 @@ run "csi_tokens_cover_secret_leases" {
       vault_kubernetes_auth_backend_role.barman_s3.token_max_ttl >= vault_aws_secret_backend.seaweedfs.max_lease_ttl_seconds
     )
     error_message = "Barman's CSI login token expires before its S3 lease, revoking the key before the next daily rotation."
-  }
-
-  assert {
-    condition = (
-      vault_kubernetes_auth_backend_role.openbao_snapshot_s3.token_ttl >= vault_aws_secret_backend.seaweedfs.default_lease_ttl_seconds &&
-      vault_kubernetes_auth_backend_role.openbao_snapshot_s3.token_max_ttl >= vault_aws_secret_backend.seaweedfs.max_lease_ttl_seconds
-    )
-    error_message = "The OpenBao snapshot holder's CSI login token expires before its S3 lease, revoking the key before the next daily rotation."
   }
 
   assert {

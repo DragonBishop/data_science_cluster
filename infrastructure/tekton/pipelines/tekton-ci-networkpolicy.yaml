@@ -35,6 +35,19 @@ spec:
     - toFQDNs:
         - matchName: "pypi.org"
         - matchName: "files.pythonhosted.org"
+        - matchName: "deb.debian.org"
+        - matchName: "security.debian.org"
+        - matchName: "cloudnative-pg.github.io"
+        - matchName: "dl.k8s.io"
+        - matchName: "storage.googleapis.com"
+        - matchName: "get.helm.sh"
+        - matchName: "code.visualstudio.com"
+        - matchName: "vscode.download.prss.microsoft.com"
+        - matchPattern: "*.vo.msecnd.net"
+        - matchName: "ghcr.io"
+        - matchName: "pkg-containers.githubusercontent.com"
+        - matchName: "objects.githubusercontent.com"
+        - matchName: "release-assets.githubusercontent.com"
       toPorts:
         - ports:
             - port: "443"
