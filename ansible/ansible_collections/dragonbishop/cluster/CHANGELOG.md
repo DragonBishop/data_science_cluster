@@ -1,3 +1,40 @@
+## [3.0.0](https://github.com/DragonBishop/data_science_cluster/compare/v2.9.0...v3.0.0) - 2026-12-01
+
+### 🚀 Features
+
+- *(k3s)* Pull images by Zot's own hostname ([0c89cee](https://github.com/DragonBishop/data_science_cluster/commit/0c89cee481310e3d14563f486c29dc6214ba3dc9))
+- *(workstation-trust)* Trust the CAs on CachyOS ([0ac849d](https://github.com/DragonBishop/data_science_cluster/commit/0ac849d397405e0cd23526ff629128f73c69c7db))
+- *(opentofu)* Own SeaweedFS's S3 admin key pair in OpenTofu ([6b46f60](https://github.com/DragonBishop/data_science_cluster/commit/6b46f60fe9900d0f887c8063945907b2ae8dff9d))
+- *(opentofu)* Prompt for the Grafana and SeaweedFS admin passwords ([680ba1c](https://github.com/DragonBishop/data_science_cluster/commit/680ba1c51ad3dd36c554e4c4a483cf0f5b08bc33))
+- *(k3s)* Remove images unused for KUBELET_IMAGE_MAXIMUM_GC_AGE ([9b72fc4](https://github.com/DragonBishop/data_science_cluster/commit/9b72fc475eccd4d14cc0e9628a2a790eb7750ea4))
+- *(devcontainer)* Start the in-cluster devcontainer on demand with a persistent workspace ([3d7c4e7](https://github.com/DragonBishop/data_science_cluster/commit/3d7c4e7d46f069971b38b42d0cc6bcb954d68ef7))
+- *(ansible)* Move the cluster onto new PKI generations with just trust-rotate ([9afadd6](https://github.com/DragonBishop/data_science_cluster/commit/9afadd64ca8cffdf801a5f83976100068a02187f))
+
+### 🐛 Bug Fixes
+
+- *(ansible)* Read OpenBao's status through kubectl exec and guard the admin login steps ([a9819ac](https://github.com/DragonBishop/data_science_cluster/commit/a9819acdde508cb04048cf6a10f61062159f82fa))
+- *(ansible)* Preserve trust generation order ([2255470](https://github.com/DragonBishop/data_science_cluster/commit/2255470133cb1ae210a88cb41b96ee715747f4b8))
+
+### 📚 Documentation
+
+- Describe SeaweedFS all-in-one and devcontainer publishing ([1fe5541](https://github.com/DragonBishop/data_science_cluster/commit/1fe55419ac6f4ae101d6db2927326a37b5e6b4ea))
+- Describe PKI rotation through generations ([54edc94](https://github.com/DragonBishop/data_science_cluster/commit/54edc9424af4814fd4ff0d61ab951e3bcb03fb27))
+
+### ♻️ Refactor
+
+- *(openbao)* Deploy server/ and security/ from one openbao Kustomization ([35578f8](https://github.com/DragonBishop/data_science_cluster/commit/35578f8e1680c0e1dde33c9e549e63c17cdd46a6))
+- *(tekton)* Run workloads in tekton-ci and the controllers and Dashboard in tekton-pipelines ([da354a9](https://github.com/DragonBishop/data_science_cluster/commit/da354a9160dc541ecb4949791ef7fa92343751f9))
+- *(openbao)* [**breaking**] Remove the Raft snapshot chain ([7e5581d](https://github.com/DragonBishop/data_science_cluster/commit/7e5581d02904f1515091b7a9cd37a46c2a2a5367))
+
+### 🧪 Testing
+
+- *(e2e)* Pass the typed admin passwords and run ZAP only on dispatch ([52cbf1c](https://github.com/DragonBishop/data_science_cluster/commit/52cbf1c2e8894125902688b4ff96cd969934c93e))
+- *(molecule)* Rotate the PKI in the full-playbook scenario ([4ea2bda](https://github.com/DragonBishop/data_science_cluster/commit/4ea2bda1b531653de537adfca7a6ea63b294152d))
+
+### ⚙️ Miscellaneous Tasks
+
+- *(release)* Renumber the 3.x releases as 2.7.0, 2.8.0 and 2.9.0 ([d2dc5a1](https://github.com/DragonBishop/data_science_cluster/commit/d2dc5a1304984aac115082cf3eb94764ad501cb7))
+
 ## [2.9.0](https://github.com/DragonBishop/data_science_cluster/compare/v2.8.0...v2.9.0) - 2026-11-30
 
 ### 🚀 Features
