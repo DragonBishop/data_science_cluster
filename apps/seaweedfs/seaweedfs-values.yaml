@@ -207,3 +207,44 @@ allInOne:
         - name: spiffe-workload-api
           mountPath: /spiffe-workload-api
           readOnly: true
+  # In-place restart when OpenTofu rotates the admin identity
+  initContainers: |
+    - name: credential-watch
+      image: alpine/k8s:${ALPINE_K8S_VERSION}
+      restartPolicy: Always
+      restartPolicyRules:
+        - action: RestartAllContainers
+          exitCodes:
+            operator: In
+            values: [3]
+      command: [bash, -c]
+      args:
+        - |
+          while true; do
+            current_config=$(< /var/run/secrets/seaweedfs-config/config) || exit 1
+            [[ $current_config == "$STARTED_WITH" ]] || exit 3
+            sleep 60
+          done
+      env:
+        - name: STARTED_WITH
+          valueFrom:
+            secretKeyRef:
+              name: seaweedfs-credentials
+              key: config
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop: [ALL]
+      resources:
+        requests:
+          cpu: ${SEAWEEDFS_CREDENTIAL_WATCH_CPU_REQUEST}
+          memory: ${SEAWEEDFS_CREDENTIAL_WATCH_MEM_REQUEST}
+        limits:
+          memory: ${SEAWEEDFS_CREDENTIAL_WATCH_MEM_LIMIT}
+      volumeMounts:
+        - name: seaweedfs-config
+          mountPath: /var/run/secrets/seaweedfs-config
+          readOnly: true

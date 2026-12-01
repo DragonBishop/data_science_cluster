@@ -1,4 +1,5 @@
 mock_provider "vault" {}
+mock_provider "kubernetes" {}
 
 variables {
   internal_domain             = "cluster.internal"
@@ -6,8 +7,6 @@ variables {
   openbao_token               = "foo234"
   postgres_superuser_password = "foo345"
   secrets_wo_version          = "1"
-  seaweedfs_access_key        = "foo456"
-  seaweedfs_secret_key        = "foo567"
   seaweedfs_s3_port           = 9000
   backup_bucket               = "foo-backups"
   loki_bucket                 = "foo-loki"
@@ -109,6 +108,15 @@ run "seaweedfs_lease_ttl" {
   assert {
     condition     = vault_aws_secret_backend.seaweedfs.default_lease_ttl_seconds == 345600 && vault_aws_secret_backend.seaweedfs.max_lease_ttl_seconds == 345600
     error_message = "The seaweedfs mount's lease is not 4 days, so each daily rotation leaves a SeaweedFS IAM user alive for longer."
+  }
+}
+
+run "seaweedfs_admin_key_shares_one_revision" {
+  command = plan
+
+  assert {
+    condition     = vault_aws_secret_backend.seaweedfs.secret_key_wo_version == kubernetes_secret_v1.seaweedfs_credentials.data_wo_revision
+    error_message = "OpenBao's seaweedfs mount and SeaweedFS's static identity must take a new admin key on the same revision."
   }
 }
 
