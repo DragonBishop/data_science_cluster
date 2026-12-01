@@ -7,18 +7,10 @@
     - name: Prompt for the OpenBao root token if OpenBao is already initialized
       tags: [opentofu, openbao]
       block:
-        - name: Check whether in-cluster OpenBao is already initialized
-          kubernetes.core.k8s_exec:
-            namespace: "{{ openbao_namespace }}"
-            pod: "{{ openbao_pod }}"
-            command: bao status -format=json
-          register: openbao_initial_status
-          changed_when: false
-          failed_when: false
-
-        - name: Parse OpenBao's status
-          ansible.builtin.set_fact:
-            openbao_status: "{{ openbao_initial_status.stdout | default('{}', true) | from_json }}"
+        - name: Read OpenBao's status
+          ansible.builtin.import_role:
+            name: dragonbishop.cluster.openbao
+            tasks_from: status
 
         - name: Prompt for the OpenBao root token
           ansible.builtin.pause:
