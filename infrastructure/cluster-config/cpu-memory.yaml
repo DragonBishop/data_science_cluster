@@ -55,6 +55,11 @@ data:
   CNPG_MEM_LIMIT: "600Mi"
   CNPG_MEM_REQUEST: "112Mi"
 
+  # --- Devcontainer (started on demand) ---
+  DEVCONTAINER_CPU_REQUEST: "100m"
+  DEVCONTAINER_MEM_LIMIT: "4Gi"
+  DEVCONTAINER_MEM_REQUEST: "1Gi"
+
   # --- Grafana, its provisioning sidecars and credential-watch ---
   GRAFANA_CPU_REQUEST: "10m"
   GRAFANA_CREDENTIAL_WATCH_CPU_REQUEST: "1m"

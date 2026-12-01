@@ -38,6 +38,10 @@ core-test:
   tkn pipeline start core-test -n tekton-ci --serviceaccount core-test \
     --use-param-defaults --showlog --exit-with-pipelinerun-error
 
+# Start or stop the in-cluster devcontainer, or delete its workspace
+devcontainer ACTION='start':
+  ./src/bash/devcontainer.sh {{ACTION}}
+
 # Build a GitRepository's stored artifact into Zot and follow the run
 image-build repository:
   #!/usr/bin/env bash
