@@ -6,6 +6,8 @@ metadata:
   namespace: flux-system
 data:
   HUBBLE_EVENT_BUFFER_CAPACITY: "16383"
+  # The kubelet removes images unused this long, counted from its last restart
+  KUBELET_IMAGE_MAXIMUM_GC_AGE: "2h"
   LOKI_RETENTION: "720h"
   POSTGRES_BACKUP_RETENTION: "4d"
   PROMETHEUS_RETENTION: "30d"
