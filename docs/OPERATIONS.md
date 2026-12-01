@@ -32,7 +32,7 @@ One-time, first-install setup: see [Installation](INSTALLATION.md) for Requireme
 | `just bootstrap` (accepts flags like `--tags`, `--check`, `-v`) | Run full cluster bootstrap via Ansible | Install k3s, Cilium, cert-manager, trust-manager and OpenBao, apply `terraform/openbao`, then install SPIRE and Flux |
 | `just workstation-trust` (accepts playbook flags) | Set up this machine for the cluster | Trust the cluster's CAs in the system trust store, VS Code and Flatpak Firefox, and resolve the Gateway's hostnames ([Access Policy](ACCESSPOLICY.md#workstation-trust)) |
 
-`just bootstrap` prompts for the OpenBao root token, state-encryption passphrase and PostgreSQL superuser password. See [Access Policy](ACCESSPOLICY.md#provisioning-credentials) for credential handling.
+`just bootstrap` prompts for the OpenBao root token, the state-encryption passphrase, and the PostgreSQL superuser, Grafana admin and SeaweedFS admin passwords. It asks only when the run includes the `opentofu` role, so `--tags flux` or `--tags k3s` asks for none of them. Typing a different Grafana or SeaweedFS password changes it in OpenBao, resets Grafana's stored password and restarts both UIs. See [Access Policy](ACCESSPOLICY.md#provisioning-credentials) for credential handling.
 
 A `just bootstrap` run that provisions Flux (untagged or `--tags flux`) ends with a `core-test` PipelineRun and fails when `core-test` fails.
 
@@ -53,7 +53,7 @@ Start and stop the cluster each work session, check its health, and inspect or r
 | `just uninstall` | Uninstall k3s and clear stale local state | Reinstalling from scratch. Runs `k3s-uninstall.sh` and clears `.local/openbao`, orphaned `terraform/openbao` state, Cilium's persistent host files, the Gateway hostnames in `/etc/hosts`, the inotify limits and the cluster's CAs in the system trust store, VS Code and Firefox. Reboot before the next `just bootstrap` |
 | `just fuzzypods` | Interactively inspect a pod | Ad hoc troubleshooting. Fuzzy-selects a pod from all namespaces and describes it |
 | `just hubble` (runs `hubble status`) / `just hubble observe --follow` | Run the Hubble CLI inside the Cilium agent | Hubble status, or real-time network and security flow inspection |
-| `just ui <hubble\|tekton\|openbao\|prometheus\|grafana\|zot>` | Open a cluster UI in the browser | Hubble UI (`https://localhost:12000`), the Tekton Dashboard (`https://localhost:12001`), OpenBao's UI (`https://localhost:8210/ui/`), Prometheus (`https://localhost:12002`), Grafana (`https://grafana.<INTERNAL_DOMAIN>`) or Zot's UI (`https://zot.<INTERNAL_DOMAIN>`). In VS Code, run "Simple Browser: Show" with the printed URL |
+| `just ui <hubble\|tekton\|openbao\|prometheus\|seaweedfs\|grafana\|zot>` | Open a cluster UI in the browser | Hubble UI (`https://localhost:12000`), the Tekton Dashboard (`https://localhost:12001`), OpenBao's UI (`https://localhost:8210/ui/`), Prometheus (`https://localhost:12002`), the SeaweedFS admin UI (`https://localhost:12003`), Grafana (`https://grafana.<INTERNAL_DOMAIN>`) or Zot's UI (`https://zot.<INTERNAL_DOMAIN>`). In VS Code, run "Simple Browser: Show" with the printed URL |
 | `just bao-shell` or `just bao-shell --login` | Open an interactive OpenBao shell | Run `bao` inside `openbao-0`. Use `--login` to authenticate before opening the shell |
 
 * `flux` lists every Kustomization with its revision, readiness and reconciliation message.
@@ -77,18 +77,24 @@ If your token can list roles, use `bao list database/roles` or `bao list seaweed
 
 ## Images
 
-Workloads name images from ghcr.io, docker.io, quay.io and registry.k8s.io as usual, and k3s pulls them through Zot's cache. `image-build` pushes cluster-built images to `zot.<INTERNAL_DOMAIN>/images/<name>:<tag>`.
+Workloads name images from ghcr.io, docker.io, quay.io and registry.k8s.io as usual, and k3s pulls them through Zot's cache. `image-build` pushes cluster-built images to `zot.<INTERNAL_DOMAIN>/images/<name>:<tag>` and points `latest` at that build's manifest.
 
-`image-build` builds two kinds of source:
+`image-build` builds three kinds of source:
 
 * Each `images/<name>/` folder in this repository, tagged with `<NAME>_IMAGE_TAG` from `infrastructure/cluster-config/versions.yaml`.
+* The cluster devcontainer, from `.devcontainer/cluster/Dockerfile` with the repository root as context, tagged with the hash `.devcontainer/cluster/image-tag.sh` prints.
 * The root `Containerfile` of any other GitRepository in `flux-system`, named after the GitRepository and tagged with its `spec.ref.tag`. A private repository sets `provider: github`.
 
-Each `Containerfile` ends with a non-root `USER`. Builds reach PyPI and GitHub and cannot reach other internet hosts. `image-build` skips a tag Zot already holds. A changed source needs a new tag.
+Each image file ends with a non-root `USER`. Builds reach PyPI, GitHub, Debian's mirrors and the download hosts of the devcontainer's CLIs over HTTPS, and cannot reach other internet hosts. `image-build` skips an image tag Zot already holds. A changed source needs a new tag.
+
+The `devcontainer` workflow publishes the cluster devcontainer to `ghcr.io/dragonbishop/data-science-cluster-devcontainer` with GitHub Actions' own token. Each build carries the same hash tag as the Zot copy, plus `latest`. The two paths run independently: `image-build` fills Zot from the branch Flux follows, and the workflow fills GHCR from `main` or a manual run. The package inherits the repository's public visibility. Workstations pull it from GHCR, and the cluster runs its own build from `images/cluster-devcontainer`, so Zot holds one copy.
+
+`just devcontainer` creates PV and PVC `devcontainer-workspace` on `DEVCONTAINER_HOST_PATH`, then starts the cluster's build as Pod `devcontainer`. `kubectl logs -n devcontainer devcontainer -f` shows the VS Code tunnel login code. `just devcontainer stop` deletes the Pod and asks whether to delete the workspace, which removes the PV, the PVC and the files in `DEVCONTAINER_HOST_PATH`. `just devcontainer workspace` asks the same question on its own. The kubelet removes images unused for `KUBELET_IMAGE_MAXIMUM_GC_AGE`.
 
 | Command | Operation | When |
 | --- | --- | --- |
 | `kubectl apply` a GitRepository in `flux-system`, named after the image, with `spec.ref.tag` set (below) | Register a repository | Once per image. Flux's first fetch and each new tag start a build |
+| `just devcontainer [start\|stop\|workspace]` | Start or stop the in-cluster devcontainer, or delete its workspace | When you need a shell or VS Code inside the cluster, or a fresh clone next time |
 | `just image-build <repository>` | Build a GitRepository's stored artifact and follow the run | After a failed run |
 | `just ui zot` | List an image's tags | Before pinning a workload to a built image |
 | `image: zot.<INTERNAL_DOMAIN>/images/<name>:<tag>` | Use a built image | In the workload's manifest, with the same tag |

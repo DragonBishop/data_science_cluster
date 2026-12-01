@@ -171,6 +171,7 @@ After `just workstation-trust`, each of these opens without a certificate warnin
 | Hubble UI | `just ui hubble` | The namespace list and a live service map |
 | Tekton Dashboard | `just ui tekton` | PipelineRuns in `tekton-ci` |
 | OpenBao UI | `just ui openbao` | OpenBao's sign-in page |
+| SeaweedFS admin UI | `just ui seaweedfs` | The admin UI's sign-in page |
 | Grafana | `https://grafana.<INTERNAL_DOMAIN>` | Grafana's sign-in page |
 | Zot UI | `just ui zot` | The repository list, browsable without a login |
 
@@ -200,11 +201,7 @@ kubectl get httproute,backendtlspolicy -n observability
 
 The four `kube-prometheus-stack-*` Kustomizations, `loki`, `alloy`, `tetragon-server` and `tetragon-policies` should be Ready and every pod Running. The HTTPRoute and BackendTLSPolicy should report `Accepted=True`.
 
-Sign in to Grafana at `https://grafana.<INTERNAL_DOMAIN>` as `admin`. Run `just bao-shell --login` with a token that can read `secret/grafana/admin`, then read the password:
-
-```bash
-bao kv get -field=admin-password secret/grafana/admin
-```
+Sign in to Grafana at `https://grafana.<INTERNAL_DOMAIN>` as `admin`, with the password you typed at the Grafana admin password prompt.
 
 Under **Connections → Data sources**, **Save & test** on Prometheus, Alertmanager and Loki should succeed. In **Explore**, the Prometheus query `up == 0` should return no series, the Loki query `{namespace="observability"}` should return recent lines, and `{namespace="kube-system", container="export-stdout"}` should return Tetragon's events. Alerts are read under **Alerting**.
 
