@@ -8,7 +8,7 @@ spec:
   retentionPolicy: "${POSTGRES_BACKUP_RETENTION}"
   configuration:
     destinationPath: s3://${CNPG_BACKUP_BUCKET}/
-    endpointURL: https://seaweedfs-s3.seaweedfs.svc:${SEAWEEDFS_S3_PORT}
+    endpointURL: https://seaweedfs-all-in-one.seaweedfs.svc:${SEAWEEDFS_S3_PORT}
     endpointCA:
       name: openbao-root-ca
       key: ca.crt
@@ -117,7 +117,7 @@ spec:
             - name: AWS_CA_BUNDLE
               value: /ca/ca.crt
             - name: S3_ENDPOINT_URL
-              value: https://seaweedfs-s3.seaweedfs.svc:${SEAWEEDFS_S3_PORT}
+              value: https://seaweedfs-all-in-one.seaweedfs.svc:${SEAWEEDFS_S3_PORT}
             - name: BACKUP_DESTINATION
               value: s3://${CNPG_BACKUP_BUCKET}/
           command:

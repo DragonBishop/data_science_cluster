@@ -1,0 +1,209 @@
+# gRPC mTLS inside SeaweedFS, from the chart's own cert-manager CA
+global:
+  seaweedfs:
+    enableSecurity: true
+    createClusterRole: false
+    automountServiceAccountToken: false
+    # HTTPS between SeaweedFS's servers, each client verifying against the chart's CA
+    extraEnvironmentVars:
+      WEED_HTTPS_CLIENT_ENABLED: "true"
+      WEED_HTTPS_CLIENT_CA: /usr/local/share/ca-certificates/ca/tls.crt
+certificates:
+  keyAlgorithm: ${CERT_KEY_ALGORITHM}
+  keySize: ${CERT_KEY_SIZE}
+  duration: ${LOCAL_CA_CERT_DURATION}
+  renewBefore: ${LOCAL_CA_CERT_RENEW_BEFORE}
+  ca:
+    duration: ${LOCAL_CA_ROOT_DURATION}
+# The chart's policy for the all-in-one pod, admitting the release's own pods on its ports
+networkPolicy:
+  enabled: true
+  components:
+    seaweedfs-all-in-one:
+      extraIngress:
+        # Ghostunnel metrics
+        - from:
+            - namespaceSelector:
+                matchLabels:
+                  kubernetes.io/metadata.name: observability
+              podSelector:
+                matchLabels:
+                  app.kubernetes.io/name: prometheus
+          ports:
+            - protocol: TCP
+              port: ${METRICS_TLS_PORT}
+        # S3 clients
+        - from:
+            # Barman Cloud WAL archiving and base backups
+            - namespaceSelector:
+                matchLabels:
+                  kubernetes.io/metadata.name: databases
+              podSelector:
+                matchLabels:
+                  cnpg.io/cluster: postgres-cluster
+            # OpenBao's secrets-aws plugin creates and deletes IAM users
+            - namespaceSelector:
+                matchLabels:
+                  kubernetes.io/metadata.name: openbao
+              podSelector:
+                matchLabels:
+                  app.kubernetes.io/name: openbao
+            # postgres-bootstrap reads the backup catalog before creating the Cluster
+            - namespaceSelector:
+                matchLabels:
+                  kubernetes.io/metadata.name: databases
+              podSelector:
+                matchLabels:
+                  app.kubernetes.io/name: postgres-bootstrap
+            # Loki's bucket
+            - namespaceSelector:
+                matchLabels:
+                  kubernetes.io/metadata.name: observability
+              podSelector:
+                matchLabels:
+                  app.kubernetes.io/name: loki
+                  app.kubernetes.io/component: single-binary
+            # Zot's registry bucket
+            - namespaceSelector:
+                matchLabels:
+                  kubernetes.io/metadata.name: zot
+              podSelector:
+                matchLabels:
+                  app.kubernetes.io/name: zot
+          ports:
+            - protocol: TCP
+              port: ${SEAWEEDFS_S3_PORT}
+        # core-test checks the S3 certificate and that gRPC refuses a client without a certificate
+        - from:
+            - namespaceSelector:
+                matchLabels:
+                  kubernetes.io/metadata.name: tekton-ci
+              podSelector:
+                matchLabels:
+                  tekton.dev/pipeline: core-test
+          ports:
+            - protocol: TCP
+              port: ${SEAWEEDFS_S3_PORT}
+            - protocol: TCP
+              port: 19333
+            - protocol: TCP
+              port: 18888
+            - protocol: TCP
+              port: 18080
+# Master, volume server, filer and S3 run in the one all-in-one pod
+master:
+  enabled: false
+  # Deletes multipart uploads a killed backup left unfinished
+  config: |-
+    [master.maintenance]
+    scripts = """
+      lock
+      s3.clean.uploads -timeAgo=24h
+      unlock
+    """
+    sleep_minutes = 17
+volume:
+  enabled: false
+  # The all-in-one server reads its volume limit from the first entry
+  dataDirs:
+    - name: data1
+      maxVolumes: ${SEAWEEDFS_MAX_VOLUMES}
+filer:
+  enabled: false
+s3:
+  enabled: false
+  port: ${SEAWEEDFS_S3_PORT}
+allInOne:
+  enabled: true
+  serviceAccountName: seaweedfs
+  metricsIp: 127.0.0.1
+  podLabels:
+    data-cluster/metrics-tls: "true"
+  data:
+    type: "hostPath"
+    hostPathPrefix: "${SEAWEEDFS_HOST_PATH}"
+  s3:
+    enabled: true
+    createBuckets:
+      - name: ${CNPG_BACKUP_BUCKET}
+      - name: ${LOKI_BUCKET}
+      - name: ${ZOT_BUCKET}
+  extraArgs:
+    # Advertises the Service name, which the chart's certificates cover, in place of the pod IP
+    - "-ip=seaweedfs-all-in-one.seaweedfs"
+    # The S3 certificate comes from Certificate seaweedfs-s3-tls
+    - "-s3.cert.file=/var/run/secrets/seaweedfs.io/tls.crt"
+    - "-s3.key.file=/var/run/secrets/seaweedfs.io/tls.key"
+    - "-s3.config=/var/run/secrets/seaweedfs-config/config"
+    # The static identity is fixed; OpenBao manages the rest through the IAM API
+    - "-s3.iam.readOnly=false"
+  extraEnvironmentVars:
+    WEED_HTTPS_MASTER_CERT: /usr/local/share/ca-certificates/master/tls.crt
+    WEED_HTTPS_MASTER_KEY: /usr/local/share/ca-certificates/master/tls.key
+    WEED_HTTPS_VOLUME_CERT: /usr/local/share/ca-certificates/volume/tls.crt
+    WEED_HTTPS_VOLUME_KEY: /usr/local/share/ca-certificates/volume/tls.key
+    WEED_HTTPS_FILER_CERT: /usr/local/share/ca-certificates/filer/tls.crt
+    WEED_HTTPS_FILER_KEY: /usr/local/share/ca-certificates/filer/tls.key
+    WEED_HTTPS_FILER_DISABLE_TLS_VERIFY_CLIENT_CERT: "true"
+  # The servers speak HTTPS, which the chart's probes default away from
+  livenessProbe: &https-probe
+    httpGet:
+      scheme: HTTPS
+  readinessProbe: *https-probe
+  resources:
+    requests:
+      cpu: ${SEAWEEDFS_CPU_REQUEST}
+      memory: ${SEAWEEDFS_MEM_REQUEST}
+    limits:
+      memory: ${SEAWEEDFS_MEM_LIMIT}
+  extraVolumeMounts: |
+    - name: seaweedfs-tls
+      mountPath: /var/run/secrets/seaweedfs.io
+      readOnly: true
+    - name: seaweedfs-config
+      mountPath: /var/run/secrets/seaweedfs-config
+      readOnly: true
+  extraVolumes: |
+    - name: seaweedfs-tls
+      secret:
+        secretName: seaweedfs-s3-tls
+    - name: seaweedfs-config
+      secret:
+        secretName: seaweedfs-credentials
+    - name: spiffe-workload-api
+      csi:
+        driver: csi.spiffe.io
+        readOnly: true
+  # Serves the metrics to Prometheus over SPIFFE mTLS
+  sidecars:
+    - name: metrics-tls
+      image: ghostunnel/ghostunnel:${GHOSTUNNEL_VERSION}
+      args:
+        - server
+        - --listen=0.0.0.0:${METRICS_TLS_PORT}
+        - --target=127.0.0.1:9324
+        - --use-workload-api-addr=unix:///spiffe-workload-api/spire-agent.sock
+        - --allow-uri=spiffe://cluster.internal/ns/observability/sa/prometheus
+      ports:
+        - name: metrics-tls
+          containerPort: ${METRICS_TLS_PORT}
+          protocol: TCP
+      securityContext:
+        runAsUser: 65532
+        runAsNonRoot: true
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop: [ALL]
+        seccompProfile:
+          type: RuntimeDefault
+      resources:
+        requests:
+          cpu: ${METRICS_TLS_CPU_REQUEST}
+          memory: ${METRICS_TLS_MEM_REQUEST}
+        limits:
+          memory: ${METRICS_TLS_MEM_LIMIT}
+      volumeMounts:
+        - name: spiffe-workload-api
+          mountPath: /spiffe-workload-api
+          readOnly: true

@@ -3,3 +3,11 @@ kind: Kustomization
 resources:
   - seaweedfs-tls.yaml
   - seaweedfs-release.yaml
+  - seaweedfs-monitors.yaml
+configMapGenerator:
+  - name: seaweedfs-values
+    namespace: seaweedfs
+    files:
+      - values.yaml=seaweedfs-values.yaml
+    options:
+      disableNameSuffixHash: true

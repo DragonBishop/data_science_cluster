@@ -11,6 +11,7 @@ misconfigurations:
       - cluster-config.yaml
       - databases-objectstore.yaml
       - openbao.yaml
+      - seaweedfs.yaml
     statement: These ConfigMaps store configuration and Secret references.
   - id: KSV-01010
     paths:
@@ -24,7 +25,8 @@ misconfigurations:
   - id: KSV-01010
     paths:
       - kube-prometheus-stack-server.yaml
-    statement: The chart values reference TLS Secret keys and certificate files.
+      - seaweedfs.yaml
+    statement: The chart values reference Secret keys and certificate files.
   - id: KSV-0109
     paths:
       - cilium-hubble.yaml
