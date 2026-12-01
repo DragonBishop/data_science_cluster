@@ -82,7 +82,7 @@ patches:
       value: --authorized-artifact-client-spiffe-id=spiffe://cluster.internal/ns/flux-system/sa/helm-controller
     - op: add
       path: /spec/template/spec/containers/0/args/-
-      value: --authorized-artifact-client-spiffe-id=spiffe://cluster.internal/ns/tekton-pipelines/sa/image-build
+      value: --authorized-artifact-client-spiffe-id=spiffe://cluster.internal/ns/tekton-ci/sa/image-build
     - op: add
       path: /spec/template/spec/containers/0/args/-
       value: --authorized-event-server-spiffe-id=spiffe://cluster.internal/ns/flux-system/sa/notification-controller

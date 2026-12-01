@@ -35,7 +35,7 @@ spec:
           kind: PipelineRun
           metadata:
             name: image-build-$(tt.params.repository)-$(tt.params.short_sha)
-            namespace: tekton-pipelines
+            namespace: tekton-ci
           spec:
             pipelineRef:
               name: image-build

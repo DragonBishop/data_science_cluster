@@ -8,9 +8,9 @@ ARG REPO_REF=main
 ENV REPOSITORY=${REPOSITORY} \
     REPO_REF=${REPO_REF}
 
-# Install prerequisites, plus just, fzf, gnupg, openssl, unzip and sudo.
+# Install prerequisites, plus just, fzf, gnupg, openssl, unzip, sudo and bats.
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    git ca-certificates curl just fzf gnupg openssl unzip sudo \
+    git ca-certificates curl just fzf gnupg openssl unzip sudo bats \
  && rm -rf /var/lib/apt/lists/*
 
 # GitHub CLI, from GitHub's apt repo.

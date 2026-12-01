@@ -72,6 +72,16 @@ jobs:
       - name: Pytest coverage comment
         uses: MishaKav/pytest-coverage-comment@4cfb48edc8f875ac019afdcfd97c48d78ad2b723 # v1.13.1
         continue-on-error: true
+  bats:
+    needs: release-only
+    if: ${{ !cancelled() && needs.release-only.outputs.skip != 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update && sudo apt-get install -y bats
+      - run: bats tests/bash
   opentofu-unit:
     needs: release-only
     if: ${{ !cancelled() && needs.release-only.outputs.skip != 'true' }}

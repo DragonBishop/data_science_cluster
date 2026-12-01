@@ -2,7 +2,7 @@ apiVersion: tekton.dev/v1
 kind: Task
 metadata:
   name: prometheus-targets
-  namespace: tekton-pipelines
+  namespace: tekton-ci
 spec:
   volumes:
     - name: openbao-root-ca

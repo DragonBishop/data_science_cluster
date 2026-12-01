@@ -25,7 +25,7 @@ spec:
     # image-build's plan and build pods
     - fromEndpoints:
         - matchLabels:
-            k8s:io.kubernetes.pod.namespace: tekton-pipelines
+            k8s:io.kubernetes.pod.namespace: tekton-ci
             tekton.dev/pipeline: image-build
           matchExpressions:
             - key: tekton.dev/pipelineTask
