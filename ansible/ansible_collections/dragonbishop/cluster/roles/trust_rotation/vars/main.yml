@@ -1,0 +1,43 @@
+---
+# Each value is read when a task uses it, from the result that task's step registered
+
+trust_rotation_certificate_pattern: "-----BEGIN CERTIFICATE-----[^-]+-----END CERTIFICATE-----"
+
+trust_rotation_live_roots: >-
+  {{ trust_rotation_root_source.resources[0].data['ca.crt'] | b64decode
+     | regex_findall(trust_rotation_certificate_pattern) | map('trim') | sort }}
+
+# OpenTofu writes the roots in generation order, newest last
+trust_rotation_newest_root: >-
+  {{ trust_rotation_root_source.resources[0].data['ca.crt'] | b64decode
+     | regex_findall(trust_rotation_certificate_pattern) | last | trim }}
+
+# openssl prints the ID as colon-separated uppercase hex, SPIRE as plain lowercase hex
+trust_rotation_newest_root_key_id: "{{ trust_rotation_newest_root_key.stdout_lines | last | trim | replace(':', '') | lower }}"
+
+trust_rotation_vault_issuer_names: >-
+  {{ trust_rotation_issuers.results | map(attribute='resources') | flatten
+     | selectattr('spec', 'contains', 'vault') | map(attribute='metadata.name') | unique }}
+
+trust_rotation_vault_certificates: >-
+  {{ trust_rotation_certificates.resources
+     | selectattr('spec.issuerRef.name', 'in', trust_rotation_vault_issuer_names) | list }}
+
+# The openbao-root-ca ConfigMaps whose certificates differ from the live roots
+trust_rotation_stale_bundles: >-
+  {{ trust_rotation_root_bundles.resources | map(attribute='data') | map('dict2items') | map('first')
+     | map(attribute='value') | map('regex_findall', trust_rotation_certificate_pattern)
+     | map('map', 'trim') | map('sort') | reject('equalto', trust_rotation_live_roots) | list }}
+
+# Pods a Deployment, StatefulSet or DaemonSet runs, leaving out pods already shutting down
+trust_rotation_workload_pods: >-
+  {{ trust_rotation_pods.resources | selectattr('metadata.ownerReferences', 'defined')
+     | selectattr('metadata.ownerReferences.0.kind', 'in', ['ReplicaSet', 'StatefulSet', 'DaemonSet'])
+     | rejectattr('metadata.deletionTimestamp', 'defined') | list }}
+
+trust_rotation_unrestarted_pods: >-
+  {{ trust_rotation_workload_pods
+     | selectattr('metadata.creationTimestamp', 'le', trust_rotation_restart_started) | list }}
+
+# States: active, prepared and old
+trust_rotation_spire_authorities: "{{ trust_rotation_spire_show.stdout | from_json }}"

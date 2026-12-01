@@ -1,0 +1,67 @@
+---
+# SPIRE's CA is signed by pki's default issuer, which OpenTofu moves to the newest root
+- name: Wait for pki's default issuer to be the newest root
+  ansible.builtin.uri:
+    url: https://localhost:8210/v1/pki/ca/pem
+    ca_path: "{{ openbao_local_dir }}/certs/openbao-internal-ca.crt"
+    use_proxy: false
+    return_content: true
+  register: trust_rotation_pki_default
+  until: trust_rotation_pki_default.content | trim == trust_rotation_newest_root
+  retries: 12
+  delay: 5
+
+- name: Read the newest root's subject key ID
+  ansible.builtin.command:
+    argv: [openssl, x509, -noout, -ext, subjectKeyIdentifier]
+    stdin: "{{ trust_rotation_newest_root }}"
+  register: trust_rotation_newest_root_key
+  changed_when: false
+
+- name: Prepare a SPIRE CA from the newest root
+  kubernetes.core.k8s_exec:
+    namespace: spire
+    pod: spire-server-0
+    container: spire-server
+    command: /opt/spire/bin/spire-server localauthority x509 prepare
+
+- name: Read SPIRE's authorities with the prepared CA
+  kubernetes.core.k8s_exec:
+    namespace: spire
+    pod: spire-server-0
+    container: spire-server
+    command: /opt/spire/bin/spire-server localauthority x509 show -output json
+  register: trust_rotation_spire_show
+  changed_when: false
+
+- name: Activate the prepared CA
+  kubernetes.core.k8s_exec:
+    namespace: spire
+    pod: spire-server-0
+    container: spire-server
+    command: /opt/spire/bin/spire-server localauthority x509 activate -authorityID {{ trust_rotation_spire_authorities.prepared.authority_id }}
+
+- name: Read SPIRE's authorities with the old CA set aside
+  kubernetes.core.k8s_exec:
+    namespace: spire
+    pod: spire-server-0
+    container: spire-server
+    command: /opt/spire/bin/spire-server localauthority x509 show -output json
+  register: trust_rotation_spire_show
+  changed_when: false
+
+- name: Check that the activated CA comes from the newest root
+  ansible.builtin.assert:
+    that: trust_rotation_spire_authorities.active.upstream_authority_subject_key_id == trust_rotation_newest_root_key_id
+    fail_msg: >-
+      SPIRE's active CA comes from upstream {{ trust_rotation_spire_authorities.active.upstream_authority_subject_key_id }}
+      and its old CA from {{ trust_rotation_spire_authorities.old.upstream_authority_subject_key_id }},
+      while the newest root is {{ trust_rotation_newest_root_key_id }}
+
+# Agents replace every SVID chained to the tainted root
+- name: Taint the old root in SPIRE's bundle
+  kubernetes.core.k8s_exec:
+    namespace: spire
+    pod: spire-server-0
+    container: spire-server
+    command: /opt/spire/bin/spire-server upstreamauthority taint -subjectKeyID {{ trust_rotation_spire_authorities.old.upstream_authority_subject_key_id }}
