@@ -58,6 +58,11 @@ image-build repository:
 stop *ARGS:
   ./src/bash/stop-cluster.sh {{ARGS}}
 
+# Apply terraform/openbao's PKI generations and move the cluster onto them
+trust-rotate *ARGS:
+  uv run ansible-galaxy collection install --upgrade -p ansible ansible/ansible_collections/dragonbishop/cluster
+  uv run ansible-playbook dragonbishop.cluster.trust_rotation --ask-become-pass {{ARGS}}
+
 # Uninstall k3s and clear stale local cluster state (sudo required)
 uninstall:
   ./src/bash/uninstall-cluster.sh

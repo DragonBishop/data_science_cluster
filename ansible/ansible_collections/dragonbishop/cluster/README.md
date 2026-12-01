@@ -29,6 +29,7 @@ The playbook runs them in this order.
 | `opentofu` | Prompts for the secrets it writes, writes the Postgres superuser Secret, then applies `terraform/openbao`, which sets up OpenBao's secrets engines, PKI and Kubernetes authentication, SeaweedFS's admin identity, and the Grafana and SeaweedFS admin logins you typed. When a typed admin password differs from the current one, it resets Grafana's stored password and restarts Grafana and the SeaweedFS admin UI. A changed password gets a new write-only version. OpenTofu sends it to OpenBao on the same run. |
 | `spire` | Installs SPIRE, whose CA OpenBao's PKI root signs. The Flux controllers then have identities when they start. |
 | `flux` | Installs Flux, its Git credentials and the network policy Flux needs to fetch its first source. |
+| `trust_rotation` | Moves the cluster onto the PKI generations `terraform/openbao` declares. With two live roots it activates a SPIRE CA from the newest, reissues every certificate an OpenBao issuer signed, and restarts every workload and PostgreSQL. With one live root it revokes the old root in SPIRE's bundle and restarts them again. |
 
 The separate `workstation_trust` playbook runs the `workstation_trust` role, which trusts the cluster's desktop and OpenBao CAs in the system trust store, VS Code and Flatpak Firefox, and points each HTTPRoute hostname at `GATEWAY_IP` in `/etc/hosts`.
 
@@ -65,6 +66,12 @@ uv run ansible-playbook dragonbishop.cluster.workstation_trust --ask-become-pass
 ```
 
 `just workstation-trust` runs the optional workstation playbook the same way.
+
+```bash
+uv run ansible-playbook dragonbishop.cluster.trust_rotation --ask-become-pass
+```
+
+`just trust-rotate` applies `terraform/openbao` with the `opentofu` role, then runs the `trust_rotation` role, rewrites k3s's Zot CA, runs `core-test` and the `workstation_trust` role ([Operations](https://github.com/DragonBishop/data_science_cluster/blob/main/docs/OPERATIONS.md#rotate-the-pki)).
 
 Each role has its own tag. `opentofu` also carries `openbao`:
 
@@ -133,7 +140,7 @@ At the end of provisioning, an `always` block prints the generated seal key and 
 | `unit-openbao-seal-key` | Malformed keys are rejected, fresh installs generate a valid key, and generation refuses existing storage or an initialized server |
 | `unit-openbao-values` | The pinned OpenBao chart renders with the values the role renders, and its schema accepts them |
 | `unit-trust-manager-values` | The pinned trust-manager chart renders with the values the role renders, and its schema accepts them |
-| `full-playbook` | The whole playbook on a fresh host: converge and idempotence, then it verifies seal-key recovery |
+| `full-playbook` | The whole playbook on a fresh host: converge and idempotence, then it verifies seal-key recovery and rotates the PKI. It adds a generation, asserts that every OpenBao certificate and SPIRE moved to the new root, removes the old generation and asserts that OpenBao deleted its issuers. `cleanup.yml` restores `pki.tf` |
 
 The unit scenarios share one podman container, which `default` creates and destroys. From the collection's directory:
 
@@ -167,6 +174,7 @@ uv run ansible-lint --offline ansible/ansible_collections/dragonbishop/cluster
 ├── meta/runtime.yml
 ├── playbooks/
 │   ├── data_cluster.yml
+│   ├── trust_rotation.yml
 │   ├── workstation_trust.yml
 │   ├── group_vars/
 │   │   └── all/
@@ -190,6 +198,7 @@ uv run ansible-lint --offline ansible/ansible_collections/dragonbishop/cluster
     ├── opentofu/
     ├── spire/
     ├── trust_manager/
+    ├── trust_rotation/
     └── workstation_trust/
 ```
 
@@ -197,21 +206,32 @@ uv run ansible-lint --offline ansible/ansible_collections/dragonbishop/cluster
 
 * **`galaxy.yml`**: Collection metadata. Declares `ansible.posix`, `kubernetes.core` and `cloud.terraform` as Galaxy dependencies and links `README.md`, `.ansible-lint`, `LICENSE` and `CHANGELOG.md` as collection-level files.
 * **`playbooks/data_cluster.yml`**: The bootstrap playbook, run as `ansible-playbook dragonbishop.cluster.data_cluster` on the implicit localhost. Runs roles in order: `k3s` → `cilium` → `cert_manager` → `trust_manager` → `openbao` → `opentofu` → `spire` → `flux`. Each role installs a release before Flux exists; Flux adopts it on first reconcile. A run that provisions Flux (untagged or `--tags flux`) ends with a `core-test` PipelineRun and fails when the run fails. The credentials print last, even after a failure. On a pull request branch, Ansible waits for the Trigger's `core-test-<sha>` run when it started first.
+* **`playbooks/trust_rotation.yml`**: The PKI rotation (`just trust-rotate`): the `opentofu` role, the `trust_rotation` role, k3s's `registries.yml`, `core-test`, then the `workstation_trust` role.
 * **`playbooks/workstation_trust.yml`**: The optional workstation playbook (`just workstation-trust`). It runs the `workstation_trust` role.
 * **`playbooks/tasks/`**: Task files the bootstrap playbook imports.
   * **`openbao_credentials.yml`**: Prints a generated seal key, root token and recovery keys.
   * **`grafana_credentials.yml`**: Prints Grafana's address and admin username from Secret `observability/grafana-admin`.
 * **`playbooks/group_vars/all/`**: Variables Ansible loads beside the playbook. One file per `infrastructure/cluster-config/` fragment (`certificates.yml`, `cpu_memory.yml`, `networking.yml`, `replicas.yml`, `storage.yml`, `versions.yml`) lists the keys Ansible uses from it, lowercased. `ansible.yml` holds Ansible-only values and merges the fragments.
-* **`roles/`**: The nine roles. Each role's `tasks/main.yml` imports named task files. Each role that installs a chart renders its values with `flux envsubst --strict` in `tasks/render.yml`.
+* **`roles/`**: The ten roles. Each role's `tasks/main.yml` imports named task files. Each role that installs a chart renders its values with `flux envsubst --strict` in `tasks/render.yml`.
   * **`k3s/tasks/registries.yml`** (tagged `flux`): Runs after Flux deploys Zot. Configures k3s's containerd to mirror docker.io, ghcr.io, quay.io and registry.k8s.io through `zot.${INTERNAL_DOMAIN}`, and to pull images named `zot.${INTERNAL_DOMAIN}/...`, such as `images/**`, trusting the Gateway's CA.
   * **`k3s/tasks/inotify.yml`**: Raises the host's inotify limits, which k3s and its pods share.
-  * **`workstation_trust/`**: Run by `workstation_trust.yml`.
+  * **`trust_rotation/`**: Run by `trust_rotation.yml`.
+    * **`vars/main.yml`**: The selections the steps read when they run: the live roots in Secret `openbao-root-cas`, the `openbao-root-ca` ConfigMaps that differ from them, the Certificates OpenBao issuers signed, and SPIRE's authorities.
+    * **`tasks/main.yml`**: Waits for every `openbao-root-ca` ConfigMap to hold exactly the live roots, then runs `roll_out.yml` for two live roots or `retire.yml` for one.
+    * **`tasks/roll_out.yml`**: Runs `spire_activate.yml`, `reissue_certificates.yml`, `restart_workloads.yml` and `restart_postgres.yml`.
+    * **`tasks/retire.yml`**: Runs `spire_revoke.yml`, `restart_workloads.yml` and `restart_postgres.yml`.
+    * **`tasks/spire_activate.yml`**: Prepares and activates a SPIRE CA from the newest root, then taints the old root.
+    * **`tasks/spire_revoke.yml`**: Revokes the old root from SPIRE's bundle.
+    * **`tasks/reissue_certificates.yml`**: Deletes the Secret of every Certificate an OpenBao issuer signed and waits for cert-manager to issue each new one.
+    * **`tasks/restart_workloads.yml`**: Restarts every Deployment, StatefulSet and DaemonSet with the annotation `kubectl rollout restart` sets, then waits for each rollout.
+    * **`tasks/restart_postgres.yml`**: Runs `kubectl cnpg restart`, waits until every instance carries the new restart time, then waits for the Cluster to be Ready.
+  * **`workstation_trust/`**: Run by `workstation_trust.yml` and `trust_rotation.yml`.
     * **`tasks/cas.yml`**: Reads the desktop CA from OpenBao and `openbao-local-ca` from ConfigMap `openbao-ca-bundle`.
     * **`tasks/system_trust.yml`**: Installs or removes both CAs as system anchors.
     * **`tasks/vscode_trust.yml`**: Installs or removes both CAs in the NSS database VS Code reads.
     * **`tasks/firefox.yml`**: Writes or removes the Flatpak Firefox policy.
     * **`tasks/gateway_hosts.yml`**: Waits for every Flux Kustomization, then points each HTTPRoute hostname at `GATEWAY_IP` in one `/etc/hosts` block.
-* **`extensions/molecule/`**: The Molecule scenarios. `config.yml` holds shared settings. `default/` creates and destroys the shared podman container. `molecule test --all --exclude full-playbook` runs the unit scenarios. `full-playbook/` runs the whole playbook for `e2e.yml`; its `verify.yml` checks Ansible variables against cluster-config, the PKI chain, cert-manager token grants, WAL archiving and Gateway routing. Its `side_effect.yml` verifies seal-key recovery.
+* **`extensions/molecule/`**: The Molecule scenarios. `config.yml` holds shared settings. `default/` creates and destroys the shared podman container. `molecule test --all --exclude full-playbook` runs the unit scenarios. `full-playbook/` runs the whole playbook for `e2e.yml`; its `verify.yml` checks Ansible variables against cluster-config, the PKI chain, cert-manager token grants, WAL archiving and Gateway routing. Its `side_effect.yml` verifies seal-key recovery, then adds a PKI generation, runs `trust_rotation.yml`, removes the old generation and runs it again.
 
 ## License
 

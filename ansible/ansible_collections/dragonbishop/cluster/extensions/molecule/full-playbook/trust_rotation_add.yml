@@ -1,0 +1,174 @@
+---
+- name: Add a PKI generation, as a commit would
+  hosts: localhost
+  gather_facts: false
+  vars_files:
+    - ../../../roles/trust_rotation/vars/main.yml
+  tasks:
+    - name: Name the files the rotation edits and keeps
+      ansible.builtin.set_fact:
+        trust_rotation_pki_file: "{{ repo_root }}/terraform/openbao/pki.tf"
+        trust_rotation_generations_line: '^(\s*pki_generations\s*=\s*)\[.*\]$'
+
+    - name: Read the live OpenBao roots before the rotation
+      kubernetes.core.k8s_info:
+        kind: Secret
+        namespace: cert-manager
+        name: openbao-root-cas
+      register: trust_rotation_root_source
+
+    - name: Record the root before the rotation
+      ansible.builtin.set_fact:
+        trust_rotation_roots_before: "{{ trust_rotation_live_roots }}"
+
+    - name: Read OpenBao's issuer configuration before the rotation
+      ansible.builtin.uri:
+        url: https://localhost:8210/v1/pki/config/issuers
+        headers:
+          X-Vault-Token: "{{ openbao_root_token }}"
+        ca_path: "{{ openbao_local_dir }}/certs/openbao-internal-ca.crt"
+        use_proxy: false
+        return_content: true
+      register: trust_rotation_issuers_before
+      no_log: true
+
+    - name: Report OpenBao's default issuer before the rotation
+      ansible.builtin.debug:
+        msg:
+          default_issuer: "{{ trust_rotation_issuers_before.json.data.default }}"
+          default_follows_latest_issuer: "{{ trust_rotation_issuers_before.json.data.default_follows_latest_issuer }}"
+
+    - name: Read OpenBao's default root before the rotation
+      ansible.builtin.uri:
+        url: https://localhost:8210/v1/pki/ca/pem
+        ca_path: "{{ openbao_local_dir }}/certs/openbao-internal-ca.crt"
+        use_proxy: false
+        return_content: true
+      register: trust_rotation_default_root_before
+
+    - name: Read the identity of OpenBao's default root before the rotation
+      ansible.builtin.command:
+        argv: [openssl, x509, -noout, -subject, -issuer, -ext, subjectKeyIdentifier, -fingerprint, -sha256]
+        stdin: "{{ trust_rotation_default_root_before.content }}"
+      register: trust_rotation_default_root_identity_before
+      changed_when: false
+
+    - name: Report the identity of OpenBao's default root before the rotation
+      ansible.builtin.debug:
+        msg: "{{ trust_rotation_default_root_identity_before.stdout_lines }}"
+
+    - name: Read the identities of OpenBao's roots before the rotation
+      ansible.builtin.command:
+        argv: [openssl, x509, -noout, -subject, -issuer, -ext, subjectKeyIdentifier, -fingerprint, -sha256]
+        stdin: "{{ item }}"
+      loop: "{{ trust_rotation_roots_before }}"
+      loop_control:
+        label: "root {{ ansible_loop.index }}"
+        extended: true
+      register: trust_rotation_root_identities_before
+      changed_when: false
+
+    - name: Report OpenBao's root identities before the rotation
+      ansible.builtin.debug:
+        msg: "{{ trust_rotation_root_identities_before.results | map(attribute='stdout_lines') | list }}"
+
+    - name: It should start from one live root
+      ansible.builtin.assert:
+        that: trust_rotation_roots_before | length == 1
+
+    - name: Read the SPIRE server pod before the rotation
+      kubernetes.core.k8s_info:
+        kind: Pod
+        namespace: spire
+        name: spire-server-0
+      register: trust_rotation_spire_pod_before
+
+    - name: Report the SPIRE server pod identity before the rotation
+      ansible.builtin.debug:
+        msg:
+          name: "{{ trust_rotation_spire_pod_before.resources[0].metadata.name }}"
+          uid: "{{ trust_rotation_spire_pod_before.resources[0].metadata.uid }}"
+          created: "{{ trust_rotation_spire_pod_before.resources[0].metadata.creationTimestamp }}"
+          started: "{{ trust_rotation_spire_pod_before.resources[0].status.startTime }}"
+          containers: "{{ trust_rotation_spire_pod_before.resources[0].status.containerStatuses }}"
+
+    - name: Read the ConfigMaps mounted into the SPIRE server pod
+      kubernetes.core.k8s_info:
+        kind: ConfigMap
+        namespace: spire
+        name: "{{ item.configMap.name }}"
+      loop: "{{ trust_rotation_spire_pod_before.resources[0].spec.volumes | selectattr('configMap', 'defined') | list }}"
+      loop_control:
+        label: "{{ item.configMap.name }}"
+      register: trust_rotation_spire_configmaps
+
+    - name: Report the ConfigMaps mounted into the SPIRE server pod
+      ansible.builtin.debug:
+        msg:
+          names: "{{ trust_rotation_spire_configmaps.results | map(attribute='resources') | flatten | map(attribute='metadata.name') | list }}"
+          data: "{{ trust_rotation_spire_configmaps.results | map(attribute='resources') | flatten | map(attribute='data', default={}) | list }}"
+
+    - name: Read SPIRE's authorities before the rotation
+      kubernetes.core.k8s_exec:
+        namespace: spire
+        pod: spire-server-0
+        container: spire-server
+        command: /opt/spire/bin/spire-server localauthority x509 show -output json
+      register: trust_rotation_spire_show
+      changed_when: false
+
+    - name: Record SPIRE's active authority before the rotation
+      ansible.builtin.set_fact:
+        trust_rotation_spire_before: "{{ trust_rotation_spire_authorities.active }}"
+
+    - name: Report SPIRE's authorities before the rotation
+      ansible.builtin.debug:
+        msg: "{{ trust_rotation_spire_show.stdout | from_json }}"
+
+    - name: Keep pki.tf for the cleanup to restore
+      ansible.builtin.copy:
+        src: "{{ trust_rotation_pki_file }}"
+        dest: "{{ molecule_ephemeral_directory }}/pki.tf.original"
+        mode: "0600"
+
+    - name: Read pki.tf
+      ansible.builtin.slurp:
+        src: "{{ trust_rotation_pki_file }}"
+      register: trust_rotation_pki_source
+
+    - name: Record the declared generations and the next one
+      vars:
+        trust_rotation_generations: >-
+          {{ trust_rotation_pki_source.content | b64decode
+             | regex_search('pki_generations\s*=\s*(\[.*\])', '\1', multiline=True) | first | from_json }}
+      ansible.builtin.set_fact:
+        trust_rotation_generations_before: "{{ trust_rotation_generations }}"
+        trust_rotation_next_generation: "{{ (trust_rotation_generations | map('int') | max + 1) | string }}"
+
+    - name: Append the next generation to the declared order
+      ansible.builtin.set_fact:
+        trust_rotation_generations_after: "{{ trust_rotation_generations_before + [trust_rotation_next_generation] }}"
+
+    - name: Append the next generation
+      ansible.builtin.replace:
+        path: "{{ trust_rotation_pki_file }}"
+        regexp: "{{ trust_rotation_generations_line }}"
+        replace: '\g<1>{{ trust_rotation_generations_after | to_json }}'
+
+    - name: Report the declared generation order
+      ansible.builtin.debug:
+        msg:
+          generations: "{{ trust_rotation_generations_after }}"
+          newest: "{{ trust_rotation_generations_after | last }}"
+
+    - name: Confirm the added generation is declared newest
+      ansible.builtin.assert:
+        that:
+          - trust_rotation_generations_after | last == trust_rotation_next_generation
+        fail_msg: >-
+          The rotation test declared generations {{ trust_rotation_generations_after }};
+          expected {{ trust_rotation_next_generation }} to be last.
+
+    - name: Record when the rollout starts
+      ansible.builtin.set_fact:
+        trust_rotation_run_started: "{{ now(utc=true).strftime('%Y-%m-%dT%H:%M:%SZ') }}"

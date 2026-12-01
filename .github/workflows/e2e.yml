@@ -81,6 +81,24 @@ jobs:
           tar -xzf "$tkn_archive" tkn
           echo "$tkn_dir" >> "$GITHUB_PATH"
 
+      # The plugin matches the operator the CNPG chart deploys
+      - &install_cnpg_plugin
+        name: Install the kubectl cnpg plugin
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          chart_version="$(yq '.data.CNPG_VERSION' infrastructure/cluster-config/versions.yaml)"
+          operator_version="$(helm show chart cloudnative-pg --repo https://cloudnative-pg.github.io/charts \
+            --version "$chart_version" | yq '.appVersion')"
+          cnpg_archive="kubectl-cnpg_${operator_version}_linux_x86_64.tar.gz"
+          cnpg_dir="$(mktemp -d "$RUNNER_TEMP/cnpg.XXXXXX")"
+          cd "$cnpg_dir"
+          gh release download "v$operator_version" --repo cloudnative-pg/cloudnative-pg \
+            --pattern "$cnpg_archive" --pattern "cnpg-${operator_version}-checksums.txt"
+          sha256sum --check --ignore-missing "cnpg-${operator_version}-checksums.txt"
+          tar -xzf "$cnpg_archive" kubectl-cnpg
+          echo "$cnpg_dir" >> "$GITHUB_PATH"
+
       - &install_python_environment
         name: Install the Python environment
         run: $ON_NODE uv --directory "$REPO_DIR" sync --frozen
@@ -235,6 +253,7 @@ jobs:
       - *setup_flux
       - *setup_opentofu
       - *install_tkn
+      - *install_cnpg_plugin
       - uses: lima-vm/lima-actions/setup@55627e31b78637bf254a8b2a14da8ea7d12564e5 # v1.1.0
         with:
           # renovate: datasource=github-releases depName=lima-vm/lima
@@ -259,7 +278,7 @@ jobs:
       - &copy_tools
         name: Copy the tools into the VM
         run: |
-          for tool_name in uv kubectl helm flux tofu tkn; do
+          for tool_name in uv kubectl kubectl-cnpg helm flux tofu tkn; do
             tool_path="$(command -v "$tool_name")"
             rsync --copy-links --executability --rsync-path='sudo rsync' \
               "$tool_path" "lima-node:/usr/local/bin/$tool_name"
@@ -295,6 +314,7 @@ jobs:
       - *setup_flux
       - *setup_opentofu
       - *install_tkn
+      - *install_cnpg_plugin
       - uses: lima-vm/lima-actions/setup@55627e31b78637bf254a8b2a14da8ea7d12564e5 # v1.1.0
         with:
           # renovate: datasource=github-releases depName=lima-vm/lima
