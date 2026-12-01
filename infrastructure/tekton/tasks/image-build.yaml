@@ -6,7 +6,7 @@ metadata:
 spec:
   params:
     - name: image
-      description: One planned image, <name>|<tag>|<context>
+      description: One planned image, <name>|<tag>|<context>|<file>[|<repo-ref>|<repo-sha>]
       type: string
   workspaces:
     - name: source
@@ -84,16 +84,25 @@ spec:
       script: |
         #!/usr/bin/env bash
         set -eu
-        IFS='|' read -r name tag context <<< "$IMAGE_SPEC"
+        IFS='|' read -r name tag context file repo_ref repo_sha <<< "$IMAGE_SPEC"
         printf '%s' "$name" > "$(step.results.name.path)"
         printf '%s' "$tag" > "$(step.results.tag.path)"
         printf '%s' "$context" > "$(step.results.context.path)"
+        printf '%s' "$file" > "$(step.results.file.path)"
+        printf '%s' "$repo_ref" > "$(step.results.repo-ref.path)"
+        printf '%s' "$repo_sha" > "$(step.results.repo-sha.path)"
       results:
         - name: name
           type: string
         - name: tag
           type: string
         - name: context
+          type: string
+        - name: file
+          type: string
+        - name: repo-ref
+          type: string
+        - name: repo-sha
           type: string
 
     - name: fetch-svid
@@ -134,12 +143,12 @@ spec:
     - name: containerfile-checks
       image: aquasec/trivy:${TRIVY_VERSION}
       env:
-        - name: CONTEXT
-          value: $(steps.read-plan.results.context)
+        - name: FILE
+          value: $(steps.read-plan.results.file)
       script: |
         #!/bin/sh
         set -eu
-        trivy config --quiet --skip-check-update --exit-code 1 --severity HIGH,CRITICAL --misconfig-scanners dockerfile "$CONTEXT"
+        trivy config --quiet --skip-check-update --exit-code 1 --severity HIGH,CRITICAL --misconfig-scanners dockerfile "$FILE"
 
     - name: build
       image: quay.io/buildah/stable:${BUILDAH_VERSION}
@@ -154,10 +163,21 @@ spec:
           value: $(steps.read-plan.results.name)
         - name: CONTEXT
           value: $(steps.read-plan.results.context)
+        - name: FILE
+          value: $(steps.read-plan.results.file)
+        - name: REPO_REF
+          value: $(steps.read-plan.results.repo-ref)
+        - name: REPO_SHA
+          value: $(steps.read-plan.results.repo-sha)
       script: |
         #!/usr/bin/env bash
         set -eu
-        buildah build --format oci --file "$CONTEXT/Containerfile" --tag "localhost/$IMAGE_NAME" "$CONTEXT"
+        set --
+        if [ -n "$REPO_REF" ]; then
+          set -- --build-arg "REPO_REF=$REPO_REF" --build-arg "REPO_SHA=$REPO_SHA"
+        fi
+        buildah build --format oci "$@" \
+          --file "$FILE" --tag "localhost/$IMAGE_NAME" "$CONTEXT"
 
     - name: export
       image: quay.io/buildah/stable:${BUILDAH_VERSION}
@@ -196,6 +216,33 @@ spec:
         #!/usr/bin/env bash
         set -eu
         buildah push --digestfile "$(results.digest.path)" "localhost/$IMAGE_NAME" "docker://$ZOT/images/$IMAGE_NAME:$TAG"
+
+    - name: read-manifest
+      image: alpine/k8s:${ALPINE_K8S_VERSION}
+      env:
+        - name: IMAGE_NAME
+          value: $(steps.read-plan.results.name)
+        - name: TAG
+          value: $(steps.read-plan.results.tag)
+      script: |
+        #!/usr/bin/env bash
+        set -eu
+        curl --silent --show-error --fail --cacert "/etc/containers/certs.d/$ZOT/ca.crt" \
+          --user "tekton-builder:$(< /login/password)" --header "Accept: application/vnd.oci.image.manifest.v1+json" \
+          --output /var/tmp/manifest.json "https://$ZOT/v2/images/$IMAGE_NAME/manifests/$TAG"
+
+    # The same manifest bytes under latest, so both tags name one image
+    - name: tag-latest
+      image: alpine/k8s:${ALPINE_K8S_VERSION}
+      env:
+        - name: IMAGE_NAME
+          value: $(steps.read-plan.results.name)
+      script: |
+        #!/usr/bin/env bash
+        set -eu
+        curl --silent --show-error --fail --cacert "/etc/containers/certs.d/$ZOT/ca.crt" \
+          --user "tekton-builder:$(< /login/password)" --header "Content-Type: application/vnd.oci.image.manifest.v1+json" \
+          --request PUT --data-binary @/var/tmp/manifest.json "https://$ZOT/v2/images/$IMAGE_NAME/manifests/latest"
 
     - name: record-image
       image: alpine/k8s:${ALPINE_K8S_VERSION}

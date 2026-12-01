@@ -5,7 +5,7 @@ The cluster supports two backup paths:
 * **Logical exports:** `pg_dump --format=custom` writes a compressed archive of one database to a location the administrator chooses. Restore it with `pg_restore`.
 * **Physical recovery:** CNPG archives WAL continuously and writes scheduled base backups to SeaweedFS through the Barman Cloud Plugin. A new CNPG Cluster can recover all databases and roles from a base backup and its archived WAL.
 
-OpenBao has its own Raft snapshot on `OPENBAO_SNAPSHOT_SCHEDULE`, kept for rolling back a bad upgrade (see [OpenBao Raft Snapshots](#openbao-raft-snapshots)).
+OpenBao keeps no backup. OpenTofu creates everything in it: mounts, auth roles, policies, KV secrets and the PKI.
 
 Grafana's dashboards and settings live in database `grafana` in the same CNPG Cluster, so physical recovery restores them with the data-science database. Prometheus and Alertmanager default to `/var/lib/data-cluster/prometheus` and `/var/lib/data-cluster/alertmanager`. Their data persists on the host filesystem across pod replacements. The cluster's backup jobs exclude these directories.
 
@@ -158,7 +158,7 @@ spec:
     matchLabels:
       app.kubernetes.io/name: seaweedfs
       app.kubernetes.io/instance: seaweedfs
-      app.kubernetes.io/component: s3
+      app.kubernetes.io/component: seaweedfs-all-in-one
   ingress:
     - fromEndpoints:
         - matchLabels:
@@ -197,18 +197,6 @@ kubectl delete -f restore-networkpolicy.yaml
 
 These commands delete the recovery cluster's local data. They leave the source cluster and its SeaweedFS backup archive in place.
 
-## OpenBao Raft Snapshots
-
-The OpenBao chart's snapshot agent, the CronJob `openbao-snapshot`, runs every `OPENBAO_SNAPSHOT_SCHEDULE`:
-
-1. It logs in to OpenBao as `openbao-snapshot-role`, whose policy grants read on `sys/storage/raft/snapshot`.
-2. It saves a Raft snapshot and uploads it to the SeaweedFS bucket `openbao-snapshots` as `bao_<date>-<time>.snapshot`.
-3. It deletes snapshots older than `OPENBAO_SNAPSHOT_RETENTION_DAYS`.
-
-These snapshots exist to roll back an OpenBao upgrade that damages its data. Flux replaces `openbao-0` as soon as an upgrade merges. The newest snapshot is at most one schedule interval old at that point. OpenBao's other contents (PKI, auth roles, policies, engine configuration) are specific to this cluster, and a rebuild recreates them from Terraform.
-
-Take a snapshot on demand with `kubectl create job -n openbao --from=cronjob/openbao-snapshot openbao-snapshot-manual`. To roll back, copy the chosen snapshot from the bucket into `openbao-0` and run `bao operator raft snapshot restore <file>` there with a root token. A snapshot restores onto an OpenBao that unseals with the same seal key.
-
 ## Recovery Limits and Image Updates
 
 PostgreSQL and SeaweedFS currently share one host. SeaweedFS recovery also depends on surviving object-store data and the working OpenBao/CSI credential-delivery path.
@@ -222,5 +210,3 @@ PostgreSQL and SeaweedFS currently share one host. SeaweedFS recovery also depen
 * [Using the Barman Cloud Plugin](https://cloudnative-pg.io/plugin-barman-cloud/docs/usage/)
 * [CNPG PostGIS Container Images](https://github.com/cloudnative-pg/postgis-containers)
 * [Renovate: Regular Expression Versioning](https://docs.renovatebot.com/modules/versioning/regex/)
-* [OpenBao: operator raft snapshot](https://openbao.org/docs/commands/operator/raft/#snapshot)
-* [OpenBao snapshot agent](https://github.com/openbao/openbao-snapshot-agent)

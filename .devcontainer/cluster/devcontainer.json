@@ -1,7 +1,7 @@
 // In-cluster runtime devcontainer.
 {
   "name": "datasci-k8s-cluster",
-  "build": { "dockerfile": "Dockerfile" },
+  "image": "ghcr.io/dragonbishop/data-science-cluster-devcontainer:latest",
   "remoteUser": "vscode",
   "workspaceFolder": "/home/vscode/data_science_cluster",
   "workspaceMount": "source=datasci-k8s-cluster-workspace,target=/home/vscode/data_science_cluster,type=volume",

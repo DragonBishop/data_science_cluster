@@ -1,3 +1,3 @@
 ---
 # --- cluster-config/retention.yaml ---
-openbao_snapshot_retention_days: "{{ cluster_config.OPENBAO_SNAPSHOT_RETENTION_DAYS }}"
+k3s_image_maximum_gc_age: "{{ cluster_config.KUBELET_IMAGE_MAXIMUM_GC_AGE }}"

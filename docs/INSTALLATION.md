@@ -271,6 +271,21 @@ chmod +x install-opentofu.sh
   rm install-opentofu.sh
   ```
 
+#### SeaweedFS CLI (`weed`)
+
+`just uninstall` runs `weed` on the SeaweedFS storage you keep, to delete the S3 users the old OpenBao created. SeaweedFS ships no Fedora or Ubuntu package. Install the release the cluster runs, which is the `appVersion` of the chart `SEAWEEDFS_VERSION` pins. `just preflight` prints these commands with that version filled in:
+
+```bash
+weed_version=$(helm show chart seaweedfs --repo https://seaweedfs.github.io/seaweedfs/helm \
+  --version "$(awk -F'"' '/^  SEAWEEDFS_VERSION:/ {print $2}' infrastructure/cluster-config/versions.yaml)" \
+  | awk '/^appVersion:/ {gsub(/"/, "", $2); print $2}')
+cd "$(mktemp -d)"
+curl -fsSLO "https://github.com/seaweedfs/seaweedfs/releases/download/${weed_version}/linux_amd64.tar.gz"
+tar -xzf linux_amd64.tar.gz
+sudo install -m 0755 weed /usr/local/bin/weed
+weed version
+```
+
 #### Tekton CLI (`tkn`)
 
 Lists and follows PipelineRuns, TaskRuns and their logs.
@@ -439,7 +454,9 @@ sudo reboot
 
 `just uninstall` keeps persistent host data by default. In a terminal it asks about each store separately. Enter `y` to delete that store, or press Enter to keep it. The prompts read paths from `infrastructure/cluster-config/storage.yaml` and work while the cluster is offline.
 
-The stores are SeaweedFS, Prometheus, Alertmanager, Loki's local WAL and compactor state, and Alloy's log collection positions. SeaweedFS stores its buckets together. Clearing it deletes every bucket, including the PostgreSQL backups, OpenBao snapshots, Loki's stored logs and the OCI registry images. To clear all Loki data, also select its local state.
+The stores are SeaweedFS, Prometheus, Alertmanager, Loki's local WAL and compactor state, Alloy's log collection positions and the devcontainer's workspace. SeaweedFS stores its buckets together. Clearing it deletes every bucket, including the PostgreSQL backups, Loki's stored logs and the OCI registry images. To clear all Loki data, also select its local state.
+
+When SeaweedFS is kept, the uninstall deletes the `vault-*` S3 users the old OpenBao created, since the next OpenBao can't revoke them. After k3s is gone, it starts [`weed`](#seaweedfs-cli-weed) on the kept storage, deletes those users and stops it again. This works whether or not the cluster was healthy.
 
 ### Data Migration (if restoring an existing database)
 
@@ -486,7 +503,7 @@ Installs the collections that the `dragonbishop.cluster` `galaxy.yml` depends on
 
 ### Step 3: Secure OpenBao Credentials and Recovery Keys
 
-The bootstrap script prompts for an OpenTofu state-encryption passphrase and the Postgres superuser password.
+The bootstrap script prompts for an OpenTofu state-encryption passphrase and the Postgres superuser, Grafana admin and SeaweedFS admin passwords.
 
 At the end of provisioning, the script prints the generated seal key and any freshly initialized recovery keys and root token, including when a provisioning task fails.
 
@@ -497,7 +514,7 @@ OpenBao unseals itself from the static seal key in Secret `openbao-seal-key`. `j
 
 An Ansible `always` block reports the available generated credentials even when provisioning fails, and the play still exits with a failure status. Bootstrap keeps every credential off the local disk.
 
-For an existing installation, save the current seal key from Secret `openbao-seal-key` in your external store, along with the recovery keys and root token. Raft snapshots need their original seal key for recovery.
+For an existing installation, save the current seal key from Secret `openbao-seal-key` in your external store, along with the recovery keys and root token.
 
 ### Step 4: Set Up the Workstation (optional)
 
@@ -538,8 +555,7 @@ flowchart TD
 
 ### Dependency Details
 
-* `seaweedfs` turns Ready after its install hook creates the `cnpg-backups` and `openbao-snapshots` buckets.
-* `openbao-snapshot` lives outside `openbao` because `seaweedfs` depends on `openbao`. Its holder pod mounts the S3 key once SeaweedFS runs.
+* `seaweedfs` turns Ready after its install hook creates its buckets.
 * `databases-cluster` depends on `databases-objectstore`, which turns Ready when its `postgres-bootstrap` Job has created the Cluster.
 * `kube-prometheus-stack-server` depends on `spire` for Prometheus's SPIFFE identity, in addition to the upstream chain shown in the graph.
 * `zot`: the Ansible `registries` task (tagged `flux`) runs after Flux deploys `zot` and configures k3s's containerd to mirror docker.io, ghcr.io, quay.io and registry.k8s.io through `zot.${INTERNAL_DOMAIN}`.

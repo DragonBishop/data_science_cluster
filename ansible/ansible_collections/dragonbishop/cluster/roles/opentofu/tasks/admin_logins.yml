@@ -1,0 +1,31 @@
+---
+# The run restarts both UIs after a change, so their mirrored Secrets hold the current values
+- name: Read Grafana's mirrored admin login
+  kubernetes.core.k8s_info:
+    kind: Secret
+    namespace: observability
+    name: grafana-admin
+  register: opentofu_grafana_admin_current
+  no_log: true
+
+- name: Read the SeaweedFS admin UI's mirrored login
+  kubernetes.core.k8s_info:
+    kind: Secret
+    namespace: seaweedfs
+    name: seaweedfs-admin
+  register: opentofu_seaweedfs_admin_current
+  no_log: true
+
+- name: Compare the typed Grafana admin password with the current one
+  ansible.builtin.set_fact:
+    opentofu_grafana_admin_changed: >-
+      {{ opentofu_grafana_admin_current.resources | length == 0
+         or opentofu_grafana_admin_current.resources[0].data['admin-password'] | b64decode != opentofu_grafana_admin_password }}
+  no_log: true
+
+- name: Compare the typed SeaweedFS admin UI password with the current one
+  ansible.builtin.set_fact:
+    opentofu_seaweedfs_admin_changed: >-
+      {{ opentofu_seaweedfs_admin_current.resources | length == 0
+         or opentofu_seaweedfs_admin_current.resources[0].data['admin-password'] | b64decode != opentofu_seaweedfs_admin_password }}
+  no_log: true

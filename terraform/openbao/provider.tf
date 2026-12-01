@@ -22,3 +22,6 @@ provider "vault" {
   ca_cert_file = pathexpand(var.openbao_ca_cert_file)
   token        = var.openbao_token
 }
+
+# Reads the kubeconfig from KUBE_CONFIG_PATH, which the opentofu role sets.
+provider "kubernetes" {}

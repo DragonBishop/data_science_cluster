@@ -18,8 +18,17 @@
     {
       "description": "Group annotated cluster pins, including major updates",
       "matchManagers": ["custom.regex"],
+      "matchFileNames": ["infrastructure/cluster-config/versions.yaml", "clusters/local/flux-system/kustomization.yaml", "docs/BACKUPS_RESTORE.md", "README.md"],
       "minimumReleaseAge": "7 days",
       "groupName": "cluster components",
+      "separateMajorMinor": false
+    },
+    {
+      "description": "Group versioned cluster devcontainer tools",
+      "matchManagers": ["custom.regex"],
+      "matchFileNames": ["infrastructure/cluster-config/devcontainer-versions.yaml"],
+      "minimumReleaseAge": "7 days",
+      "groupName": "cluster devcontainer",
       "separateMajorMinor": false
     },
     {
@@ -66,6 +75,7 @@
         ".github/workflows/e2e.yml",
         ".github/workflows/lint.yml",
         "infrastructure/cluster-config/versions.yaml",
+        "infrastructure/cluster-config/devcontainer-versions.yaml",
         "clusters/local/flux-system/kustomization.yaml",
         "docs/BACKUPS_RESTORE.md",
         "README.md"

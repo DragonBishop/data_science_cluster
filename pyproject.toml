@@ -11,7 +11,7 @@ classifiers = [
   "Programming Language :: Python :: 3.14",
 ]
 dependencies = [
-  "pgiscluster>=0.2.0",
+  "pgiscluster>=0.5.1",
   "geopandas>=1.1.4",
   "hvac>=2.4.0",
   "kubernetes>=36.0.3",
@@ -64,6 +64,8 @@ siblings-only = true
 [tool.uv]
 # 7-day supply-chain cooldown, first in tool.uv for Semgrep
 exclude-newer = "7 days"
+# pgiscluster is this project's own package and releases alongside it
+exclude-newer-package = { pgiscluster = false }
 default-groups = ["dev"]
 
 [tool.pytest.ini_options]

@@ -6,7 +6,6 @@ metadata:
   namespace: flux-system
 data:
   CREDENTIAL_ROTATION_INTERVAL: "24h"
-  OPENBAO_SNAPSHOT_SCHEDULE: "0 * * * *"
   # The daily backup plus two hours
   POSTGRES_BACKUP_MAX_AGE_SECONDS: "93600"
   POSTGRES_BACKUP_SCHEDULE: "0 0 0 * * *"

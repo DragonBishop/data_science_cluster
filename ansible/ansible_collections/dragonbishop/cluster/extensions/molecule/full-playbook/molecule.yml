@@ -6,6 +6,8 @@ ansible:
         - --inventory=${MOLECULE_SCENARIO_DIRECTORY}/../inventory/
         - --extra-vars=opentofu_state_encryption_passphrase={{ 'full-playbook-state' | hash('sha256') }}
         - --extra-vars=opentofu_postgres_superuser_password={{ 'full-playbook-superuser' | hash('sha256') }}
+        - --extra-vars=opentofu_grafana_admin_password={{ 'full-playbook-grafana' | hash('sha256') }}
+        - --extra-vars=opentofu_seaweedfs_admin_password={{ 'full-playbook-seaweedfs' | hash('sha256') }}
         - --extra-vars=opentofu_binary=${OPENTOFU_BINARY}
         # Testing installs the CAs
         - --extra-vars=workstation_trust_install=yes

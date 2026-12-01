@@ -1,0 +1,54 @@
+name: devcontainer
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/dragonbishop/data-science-cluster-devcontainer
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # image-build tags the Zot copy with the same hash
+      - name: Tag the image by its inputs
+        id: tag
+        run: echo "tag=$(bash .devcontainer/cluster/image-tag.sh)" >> "$GITHUB_OUTPUT"
+
+      - name: Log in to GHCR
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<< "$GH_TOKEN"
+
+      - name: Check whether GHCR already holds the tag
+        id: published
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          if docker manifest inspect "$IMAGE:$TAG"; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build the cluster devcontainer
+        if: ${{ steps.published.outputs.exists != 'true' }}
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          docker build --file .devcontainer/cluster/Dockerfile \
+            --build-arg "REPO_REF=$GITHUB_REF_NAME" --build-arg "REPO_SHA=$GITHUB_SHA" \
+            --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --tag "$IMAGE:$TAG" --tag "$IMAGE:latest" .
+
+      - name: Push the input tag and latest
+        if: ${{ steps.published.outputs.exists != 'true' }}
+        run: docker push --all-tags "$IMAGE"

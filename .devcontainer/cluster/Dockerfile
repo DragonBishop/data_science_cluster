@@ -5,11 +5,16 @@ FROM python:3.14.8-slim
 # Source repo; the image's clone seeds a devcontainer's empty workspace volume.
 ARG REPOSITORY=DragonBishop/data_science_cluster
 ARG REPO_REF=main
+ARG REPO_SHA=
 ENV REPOSITORY=${REPOSITORY} \
     REPO_REF=${REPO_REF}
 
+# The tekton-ci build pod reaches Debian's mirrors over HTTPS only
+RUN find /etc/apt -type f \( -name '*.sources' -o -name '*.list' \) \
+      -exec sed -i 's|http://deb.debian.org|https://deb.debian.org|g; s|http://security.debian.org|https://security.debian.org|g' {} +
+
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    git ca-certificates curl \
+    git ca-certificates curl just fzf gnupg openssl unzip bats \
  && rm -rf /var/lib/apt/lists/*
 
 ENV UV_INSTALL_DIR="/usr/local/bin" \
@@ -17,7 +22,15 @@ ENV UV_INSTALL_DIR="/usr/local/bin" \
     UV_TOOL_DIR="/usr/local/share/uv/tools" \
     LANG=C.UTF-8 \
     LC_ALL=C.UTF-8
-RUN curl -LsSf https://astral.sh/uv/install.sh | sh
+# Use the source revision being built, including its Renovate-managed pins.
+COPY infrastructure/cluster-config/versions.yaml /tmp/cluster-config/versions.yaml
+COPY infrastructure/cluster-config/devcontainer-versions.yaml /tmp/cluster-config/devcontainer-versions.yaml
+COPY clusters/local/flux-system/gotk-components.yaml /tmp/gotk-components.yaml
+RUN awk '/^  [A-Z0-9_]+: / { key = $1; sub(/:$/, "", key); value = $2; gsub(/"/, "", value); print key "=" value }' \
+      /tmp/cluster-config/versions.yaml /tmp/cluster-config/devcontainer-versions.yaml > /tmp/cluster-config.env
+
+COPY .devcontainer/install-tools.sh /tmp/install-tools.sh
+RUN chmod 0755 /tmp/install-tools.sh && /tmp/install-tools.sh cluster
 
 # VS Code CLI, for `code tunnel`.
 RUN curl -LsSfo /tmp/vscode_cli.tar.gz \
@@ -25,6 +38,9 @@ RUN curl -LsSfo /tmp/vscode_cli.tar.gz \
  && tar -xzf /tmp/vscode_cli.tar.gz -C /usr/local/bin \
  && rm /tmp/vscode_cli.tar.gz \
  && code --version
+
+# git authenticates to GitHub through gh once `gh auth login` has run
+RUN git config --system credential.https://github.com.helper '!/usr/local/bin/gh auth git-credential'
 
 RUN useradd -ms /bin/bash vscode \
  && mkdir -p /home/vscode/.vscode-server/data/Machine /home/vscode/.vscode-server/bin \
@@ -34,12 +50,11 @@ RUN useradd -ms /bin/bash vscode \
 USER vscode
 WORKDIR /home/vscode/data_science_cluster
 
-# Invalidates the cached clone when REPO_REF moves.
-ADD https://api.github.com/repos/${REPOSITORY}/commits/${REPO_REF} /tmp/repo-ref.json
 # .venv outside the workspace; the notebook group adds ipykernel for Jupyter.
 ENV UV_PROJECT_ENVIRONMENT=/home/vscode/.venv
 RUN git clone --branch "${REPO_REF}" "https://github.com/${REPOSITORY}.git" . \
- && uv sync --frozen --no-dev --group notebook
+ && if [ -n "${REPO_SHA}" ]; then git checkout --detach "${REPO_SHA}"; fi \
+ && uv sync --frozen --group notebook
 ENV UV_NO_SYNC=1
 
 RUN printf '#!/bin/sh\nset -eu\nif [ -n "${VSCODE_CLI_ACCESS_TOKEN:-}" ]; then\n  code tunnel user login --provider github\nfi\nexec code tunnel --accept-server-license-terms --name "${TUNNEL_NAME:-datasci-k8s-cluster}"\n' > /home/vscode/tunnel-entrypoint.sh \

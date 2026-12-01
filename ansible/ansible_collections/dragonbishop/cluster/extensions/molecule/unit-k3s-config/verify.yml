@@ -62,6 +62,11 @@
           - "'config=/etc/rancher/k3s/kubelet.conf' in k3s_config['kubelet-arg']"
           - kubelet_config.shutdownGracePeriod == '30s'
         fail_msg: The kubelet does not stop pods before the host shuts down.
+    - name: It should remove images unused for KUBELET_IMAGE_MAXIMUM_GC_AGE
+      ansible.builtin.assert:
+        that:
+          - kubelet_config.imageMaximumGCAge == k3s_image_maximum_gc_age
+        fail_msg: The kubelet keeps unused images until disk usage passes its threshold.
     - name: It should garbage-collect terminated pods
       ansible.builtin.assert:
         that:

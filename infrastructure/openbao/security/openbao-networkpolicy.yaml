@@ -15,9 +15,6 @@ spec:
             k8s:io.kubernetes.pod.namespace: openbao
             app.kubernetes.io/name: openbao-csi-provider
         - matchLabels:
-            k8s:io.kubernetes.pod.namespace: openbao
-            app.kubernetes.io/component: snapshot-agent
-        - matchLabels:
             k8s:io.kubernetes.pod.namespace: tekton-ci
             tekton.dev/pipeline: core-test
         - matchLabels:

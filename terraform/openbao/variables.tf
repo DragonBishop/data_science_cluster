@@ -8,21 +8,23 @@ variable "postgres_superuser_password" {
   sensitive = true
 }
 
+variable "grafana_admin_password" {
+  type        = string
+  sensitive   = true
+  ephemeral   = true
+  description = "Grafana's admin password, typed at the bootstrap prompt."
+}
+
+variable "seaweedfs_admin_password" {
+  type        = string
+  sensitive   = true
+  ephemeral   = true
+  description = "The SeaweedFS admin UI's password, typed at the bootstrap prompt."
+}
+
 variable "secrets_wo_version" {
   type        = number
-  description = "Version for write-only secrets (Postgres password, SeaweedFS admin key). Bumps only on rotation."
-}
-
-variable "seaweedfs_access_key" {
-  type        = string
-  sensitive   = true
-  description = "Access key of SeaweedFS's static admin identity, the secrets-aws plugin's root credential."
-}
-
-variable "seaweedfs_secret_key" {
-  type        = string
-  sensitive   = true
-  description = "Secret key of SeaweedFS's static admin identity."
+  description = "Version for the write-only passwords typed at the bootstrap prompts. Bumps when one of them changes."
 }
 
 variable "seaweedfs_s3_port" {
@@ -33,11 +35,6 @@ variable "seaweedfs_s3_port" {
 variable "backup_bucket" {
   type        = string
   description = "Bucket Barman's S3 logins are scoped to (cluster-config CNPG_BACKUP_BUCKET)."
-}
-
-variable "snapshot_bucket" {
-  type        = string
-  description = "Bucket OpenBao's Raft snapshots go to (cluster-config OPENBAO_SNAPSHOT_BUCKET)."
 }
 
 variable "loki_bucket" {

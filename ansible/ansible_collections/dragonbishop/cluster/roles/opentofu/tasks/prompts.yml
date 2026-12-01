@@ -1,0 +1,56 @@
+---
+- name: Prompt for the state encryption passphrase
+  ansible.builtin.pause:
+    prompt: "State encryption passphrase for terraform/openbao's state file"
+    echo: false
+  register: opentofu_state_encryption_passphrase_prompt
+  when: opentofu_state_encryption_passphrase | default('') | length == 0
+  no_log: true
+
+- name: Use the prompted state encryption passphrase
+  ansible.builtin.set_fact:
+    opentofu_state_encryption_passphrase: "{{ opentofu_state_encryption_passphrase_prompt.user_input }}"
+  when: opentofu_state_encryption_passphrase_prompt is not skipped
+  no_log: true
+
+- name: Prompt for the Postgres superuser password
+  ansible.builtin.pause:
+    prompt: "Postgres superuser password"
+    echo: false
+  register: opentofu_postgres_superuser_password_prompt
+  when: opentofu_postgres_superuser_password | default('') | length == 0
+  no_log: true
+
+- name: Use the prompted Postgres superuser password
+  ansible.builtin.set_fact:
+    opentofu_postgres_superuser_password: "{{ opentofu_postgres_superuser_password_prompt.user_input }}"
+  when: opentofu_postgres_superuser_password_prompt is not skipped
+  no_log: true
+
+- name: Prompt for Grafana's admin password
+  ansible.builtin.pause:
+    prompt: "Grafana admin password"
+    echo: false
+  register: opentofu_grafana_admin_password_prompt
+  when: opentofu_grafana_admin_password | default('') | length == 0
+  no_log: true
+
+- name: Use the prompted Grafana admin password
+  ansible.builtin.set_fact:
+    opentofu_grafana_admin_password: "{{ opentofu_grafana_admin_password_prompt.user_input }}"
+  when: opentofu_grafana_admin_password_prompt is not skipped
+  no_log: true
+
+- name: Prompt for the SeaweedFS admin UI password
+  ansible.builtin.pause:
+    prompt: "SeaweedFS admin UI password"
+    echo: false
+  register: opentofu_seaweedfs_admin_password_prompt
+  when: opentofu_seaweedfs_admin_password | default('') | length == 0
+  no_log: true
+
+- name: Use the prompted SeaweedFS admin UI password
+  ansible.builtin.set_fact:
+    opentofu_seaweedfs_admin_password: "{{ opentofu_seaweedfs_admin_password_prompt.user_input }}"
+  when: opentofu_seaweedfs_admin_password_prompt is not skipped
+  no_log: true

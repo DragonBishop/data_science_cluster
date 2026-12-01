@@ -30,9 +30,9 @@ spec:
             value:
               - https://source-controller.flux-system.svc.cluster.local./
               - https://notification-controller.flux-system.svc.cluster.local./
-              - https://seaweedfs-master.seaweedfs.svc.cluster.local:19333/
-              - https://seaweedfs-filer.seaweedfs.svc.cluster.local:18888/
-              - https://seaweedfs-volume.seaweedfs.svc.cluster.local:18080/
+              - https://seaweedfs-all-in-one.seaweedfs.svc.cluster.local:19333/
+              - https://seaweedfs-all-in-one.seaweedfs.svc.cluster.local:18888/
+              - https://seaweedfs-all-in-one.seaweedfs.svc.cluster.local:18080/
     - name: client-login
       runAfter: [flux-ready]
       taskRef:
@@ -109,7 +109,7 @@ spec:
             value:
               - openbao.openbao.svc.cluster.local:8200
               - postgres-cluster-rw.databases.svc.cluster.local:5432
-              - seaweedfs-s3.seaweedfs.svc.cluster.local:9000
+              - seaweedfs-all-in-one.seaweedfs.svc.cluster.local:9000
               - el-flux-events.tekton-triggers.svc.cluster.local:8443
               - tekton-pipelines-webhook.tekton-pipelines.svc.cluster.local:443
               - tekton-triggers-webhook.tekton-pipelines.svc.cluster.local:443
