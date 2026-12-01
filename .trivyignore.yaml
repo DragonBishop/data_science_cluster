@@ -39,6 +39,10 @@ misconfigurations:
     paths:
       - tekton-ci.yaml
     statement: Role core-test-role creates and deletes the probe pods of core-test's unauthorized-pod-denied Task
+  - id: KSV-0053
+    paths:
+      - devcontainer.yaml
+    statement: Role devcontainer-role lets the devcontainer exec into the PostgreSQL pods in databases for kubectl cnpg psql and report cluster
   - id: KSV-0125
     paths:
       - databases-objectstore.yaml

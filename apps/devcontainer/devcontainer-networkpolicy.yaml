@@ -1,0 +1,30 @@
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: devcontainer
+  namespace: devcontainer
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: devcontainer
+  egress:
+    - toFQDNs:
+        - matchName: github.com
+        - matchPattern: "*.github.com"
+        - matchName: raw.githubusercontent.com
+        - matchPattern: "*.githubusercontent.com"
+        # VS Code Remote Tunnels, its server updates and remote extensions.
+        - matchName: global.rel.tunnels.api.visualstudio.com
+        - matchName: update.code.visualstudio.com
+        - matchName: code.visualstudio.com
+        - matchName: marketplace.visualstudio.com
+        - matchPattern: "*.gallery.vsassets.io"
+        - matchPattern: "*.gallerycdn.vsassets.io"
+        - matchName: vscode.download.prss.microsoft.com
+        - matchName: vscode.dev
+        - matchPattern: "*.vscode-cdn.net"
+        - matchPattern: "*.vscode-unpkg.net"
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
