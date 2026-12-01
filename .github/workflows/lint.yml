@@ -30,7 +30,7 @@ jobs:
           persist-credentials: false
       - uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
         with:
-          tofu_version: v1.13.10
+          tofu_version: v1.13.11
           tofu_wrapper: false
       - run: tofu fmt -check -recursive -diff terraform/
   shellcheck:
@@ -49,7 +49,7 @@ jobs:
           persist-credentials: false
       - run: |
           # renovate: datasource=docker depName=renovate/renovate
-          docker run --rm -v "$PWD:/mnt:ro" -w /mnt renovate/renovate:45.4.0 \
+          docker run --rm -v "$PWD:/mnt:ro" -w /mnt renovate/renovate:45.6.4 \
             renovate-config-validator --strict renovate.json
   zizmor:
     runs-on: ubuntu-latest
