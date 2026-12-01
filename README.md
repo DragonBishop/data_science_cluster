@@ -61,8 +61,10 @@ Ansible bootstraps one k3s node, and Flux reconciles it from Git. Cilium handles
 | Ansible | `ansible` `14.5.0` (`ansible-core` `2.21.5`), from `uv.lock` | Idempotent cluster bootstrap playbook and host setup (`dragonbishop.cluster.data_cluster`). `just bootstrap` runs it through `uv run` and first installs the collections that the `dragonbishop.cluster` `galaxy.yml` depends on. |
 | Flux CLI | `flux2-cli` / `flux` (the `gotk-components.yaml` Flux Version) | Creates Flux's Git credentials during bootstrap (`flux create secret`), and inspects and reconciles Flux afterwards. |
 | GitHub CLI (`gh`) | `gh` | Fallback GitHub authentication for automated repository access if a GitHub App is not configured. |
+| DuckDB CLI | `.devcontainer/install-tools.sh` | Local analytical SQL over project data, including Parquet files. Version is grouped with the other devcontainer CLI pins in Renovate. |
 | Helm | `helm` | Installs Cilium during bootstrap, before Flux exists, and reads chart metadata for `just preflight`. |
 | OpenTofu | `tofu` (OpenTofu's package repository) | Declarative secrets, PKI engine, and Kubernetes auth management in OpenBao (`terraform/openbao/`). |
+| SeaweedFS CLI (`weed`) | Release binary at the SeaweedFS chart's `appVersion` | Deletes the old OpenBao's S3 users from the SeaweedFS storage `just uninstall` keeps. |
 | uv | `astral-sh/uv` | Builds `.venv` from `uv.lock`, Python included. `just bootstrap` and the dev recipes run through it. |
 
 ### Source Control
@@ -98,7 +100,7 @@ Ansible bootstraps one k3s node, and Flux reconciles it from Git. Cilium handles
 
 | Tool | Version / Package | Purpose |
 | --- | --- | --- |
-| pgiscluster | `0.4.0`, from `uv.lock` | Python package providing host and in-cluster connectors for ETL and ML jobs. See [database connection settings](docs/ACCESSPOLICY.md#connecting-through-pgbouncer). |
+| pgiscluster | `0.5.1`, from `uv.lock` | Python package providing host and in-cluster connectors for ETL and ML jobs. See [database connection settings](docs/ACCESSPOLICY.md#connecting-through-pgbouncer). |
 
 ### Platform
 
@@ -110,7 +112,7 @@ Ansible bootstraps one k3s node, and Flux reconciles it from Git. Cilium handles
 | k3s | `v1.37.2+k3s1` <!-- renovate: datasource=github-releases depName=k3s-io/k3s --> | Core control plane and execution environment. `just bootstrap` installs `K3S_VERSION`. An existing node upgrades through the k3s installer with `INSTALL_K3S_VERSION`. k3s also bundles the Gateway API CRDs (its `gateway-api-crd` chart). The vendored `infrastructure/gateway/crds/standard-install.yaml` follows k3s's bundled version. |
 | local-path provisioner | `v0.0.37` (bundled with k3s) | k3s's default `local-path` StorageClass. The PostgreSQL volumes use it (`POSTGRES_STORAGE_CLASS`). |
 | metrics-server | `v0.9.0` (bundled with k3s) | Serves `kubectl top` and the resource metrics API from each kubelet. |
-| Prometheus Operator CRDs | `93.3.1` (kube-prometheus-stack chart, operator `v0.95.2`, planned for 3.0) | `ServiceMonitor`, `PodMonitor` and the other Prometheus Operator CRDs. HelmRelease `prometheus-crds` installs and upgrades them from the kube-prometheus-stack chart with every component off, ahead of the cert-manager, OpenBao and Hubble monitors that use them. |
+| Prometheus Operator CRDs | `93.3.1` (kube-prometheus-stack chart, operator `v0.95.2`) | `ServiceMonitor`, `PodMonitor` and the other Prometheus Operator CRDs. HelmRelease `prometheus-crds` installs and upgrades them from the kube-prometheus-stack chart with every component off, ahead of the cert-manager, OpenBao and Hubble monitors that use them. |
 
 ### Networking
 
@@ -147,11 +149,10 @@ The Gateway API's kinds:
 | --- | --- | --- |
 | cert-manager | `v1.21.3` <!-- renovate: datasource=helm depName=cert-manager registryUrl=https://charts.jetstack.io --> | Issues every certificate in the cluster: OpenBao's own TLS from the name-constrained `openbao-local-ca`, service certificates from `openbao-pki-issuer`, and certificates workstations trust from the namespaced `openbao-desktop-issuer` Issuers. |
 | Desktop CA | Same as OpenBao | OpenBao PKI mount `pki_desktop`, an intermediate under the cluster's PKI root and the only CA a workstation is asked to trust. It may sign only `localhost` and `INTERNAL_DOMAIN` names, and only the `gateway`, `kube-system` and `tekton-pipelines` namespaces can request from it. The bootstrap asks whether to install it, with OpenBao's CA, into the machine's trust store ([Access Policy](docs/ACCESSPOLICY.md)). |
-| OpenBao (in-cluster) | `2.7.3` <!-- renovate: datasource=docker depName=openbao/openbao --> (chart `0.30.8` <!-- renovate: datasource=helm depName=openbao registryUrl=https://openbao.github.io/openbao-helm -->) | Secrets backend on Integrated Storage (Raft). It unseals itself from the static seal key in Secret `openbao-seal-key`, and Flux replaces it on an upgrade unattended. Its chart's snapshot agent saves a Raft snapshot on `OPENBAO_SNAPSHOT_SCHEDULE` to the SeaweedFS bucket `openbao-snapshots`. Hosts KV secrets, Kubernetes Auth, the PKI engine (one root with two name-constrained intermediates: the service CA and the desktop CA) and the database secrets engine. Its UI opens on the workstation at `https://localhost:8210/ui` (`just ui openbao`). |
+| OpenBao (in-cluster) | `2.7.3` <!-- renovate: datasource=docker depName=openbao/openbao --> (chart `0.30.8` <!-- renovate: datasource=helm depName=openbao registryUrl=https://openbao.github.io/openbao-helm -->) | Secrets backend on Integrated Storage (Raft). It unseals itself from the static seal key in Secret `openbao-seal-key`, and Flux replaces it on an upgrade unattended. Hosts KV secrets, Kubernetes Auth, the PKI engine (one root with two name-constrained intermediates: the service CA and the desktop CA) and the database secrets engine. Its UI opens on the workstation at `https://localhost:8210/ui` (`just ui openbao`). |
 | OpenBao CSI Provider | `2.0.3` (via OpenBao chart `0.30.8` <!-- renovate: datasource=helm depName=openbao registryUrl=https://openbao.github.io/openbao-helm -->) | DaemonSet in `openbao` that logs in to OpenBao with each mounting pod's ServiceAccount token and reads the logins its `SecretProviderClass` names. |
 | OpenBao Database & PKI Engines | Same as OpenBao | Issues Postgres login roles on demand (3h default TTL / 24h max) and issues 30-day TLS certificates via cert-manager. |
 | OpenBao secrets-aws plugin | `v0.3.3` <!-- renovate: datasource=docker depName=ghcr.io/openbao/openbao-plugin-secrets-aws --> | Mounted at `seaweedfs/`. It creates a SeaweedFS IAM user with a key pair scoped to the backup bucket for each read, with a 4-day lease. OpenBao downloads it at startup. |
-| OpenBao snapshot agent | `0.4.5` <!-- renovate: datasource=docker depName=ghcr.io/openbao/openbao-snapshot-agent --> | The OpenBao chart's CronJob: every `OPENBAO_SNAPSHOT_SCHEDULE` it saves a Raft snapshot and uploads it to the SeaweedFS bucket `openbao-snapshots`, deleting copies older than `OPENBAO_SNAPSHOT_RETENTION_DAYS`. It's for rolling back a bad upgrade. |
 | Secrets Store CSI Driver | `1.6.2` <!-- renovate: datasource=helm depName=secrets-store-csi-driver registryUrl=https://kubernetes-sigs.github.io/secrets-store-csi-driver/charts --> | DaemonSet in `kube-system` that mounts provider-fetched logins into pods, mirrors them into Kubernetes `Secret`s and reads them again every `CREDENTIAL_ROTATION_INTERVAL`. |
 | SPIRE | `1.16.0` <!-- renovate: datasource=docker depName=ghcr.io/spiffe/spire-agent --> (chart `0.31.1` <!-- renovate: datasource=helm depName=spire registryUrl=https://spiffe.github.io/helm-charts-hardened -->) | SPIFFE workload identity in `spire`, with its CA signed by OpenBao's PKI. Issues SVIDs that the Flux controllers use to authenticate each other and that Prometheus and every metrics target present to each other. The SPIFFE CSI driver (`0.2.7`) mounts the agent's Workload API socket into pods, and spire-controller-manager registers `ClusterSPIFFEID`s. |
 | trust-manager | `v0.26.0` <!-- renovate: datasource=helm depName=trust-manager registryUrl=https://charts.jetstack.io --> | Distributes `openbao-ca-bundle`, `openbao-root-ca` and `postgres-ca` into namespaces labelled `data-cluster/ca-bundles`, and `openbao-issuer-ca` into the namespaces holding a desktop Issuer. |
@@ -166,7 +167,7 @@ The Gateway API's kinds:
 | CloudNativePG (CNPG) | `0.29.2` <!-- renovate: datasource=helm depName=cloudnative-pg registryUrl=https://cloudnative-pg.github.io/charts --> | Operator managing the PostgreSQL/PostGIS lifecycle: provisioning, reconciliation, hibernation, backup orchestration. |
 | PgBouncer | Managed by CNPG | Read/write transaction pool for in-cluster applications and a session pool for Grafana. See [connecting through PgBouncer](docs/ACCESSPOLICY.md#connecting-through-pgbouncer). |
 | PostgreSQL / PostGIS image | `19.0-3.7.0-system-trixie` <!-- renovate: datasource=docker depName=ghcr.io/cloudnative-pg/postgis --> | PostgreSQL/PostGIS operand image. |
-| SeaweedFS | `4.55.0` <!-- renovate: datasource=helm depName=seaweedfs registryUrl=https://seaweedfs.github.io/seaweedfs/helm --> | In-cluster S3-compatible object store with TLS issued by `openbao-pki-issuer`. CNPG streams WAL and writes scheduled base backups to it over HTTPS (`https://seaweedfs-s3.seaweedfs.svc:9000`). Its IAM API lets OpenBao create and delete Barman's key pairs. |
+| SeaweedFS | `4.55.0` <!-- renovate: datasource=helm depName=seaweedfs registryUrl=https://seaweedfs.github.io/seaweedfs/helm --> | In-cluster all-in-one S3-compatible object store with TLS issued by `openbao-pki-issuer`. CNPG streams WAL and writes scheduled base backups to it over HTTPS (`https://seaweedfs-all-in-one.seaweedfs.svc:9000`). Its IAM API lets OpenBao create and delete Barman's key pairs. |
 | Zot | `0.1.136` <!-- renovate: datasource=helm depName=zot registryUrl=https://zotregistry.dev/helm-charts --> | OCI registry in `zot`. Stores images in the SeaweedFS bucket `zot` and serves them at `zot.${INTERNAL_DOMAIN}` through the shared Gateway. Acts as a pull-through cache for ghcr.io, docker.io, quay.io and registry.k8s.io. k3s's containerd resolves image pulls for those four registries through it. `tekton-builder` may push to `images/**` and `dev/**`. Each `images/**` repository keeps its 10 newest tags. Its web UI browses repositories and tags at the same address (`just ui zot`). S3 credentials and the push htpasswd come from the CSI driver; a `credential-watch` sidecar restarts the pod when the S3 key pair rotates. |
 
 ### Testing
@@ -175,15 +176,15 @@ The **Tekton Operator** installs **Tekton Pipelines** and **Tekton Triggers**, w
 
 | Component | Version | Description |
 | --- | --- | --- |
-| `code-quality` | `infrastructure/tekton/pipelines/code-quality/` (planned for 3.0) | GitHub e2e runs it against the provisioned cluster. It validates rendered Flux manifests with kubeconform using the live cluster's CRD schemas and scans those manifests, OpenTofu and devcontainer files with Trivy. |
+| `code-quality` | `infrastructure/tekton/pipelines/code-quality/` | GitHub e2e runs it against the provisioned cluster. It validates rendered Flux manifests with kubeconform using the live cluster's CRD schemas and scans those manifests, OpenTofu and devcontainer files with Trivy. |
 | Buildah | `v1.46.1` <!-- renovate: datasource=docker depName=quay.io/buildah/stable --> | Builds and pushes images in `image-build`, rootless. |
-| `core-test` | `infrastructure/tekton/pipelines/core-test/` (planned for 3.0) | The Pipeline that checks the live core at the end of every bootstrap, and on a pull request's commits on the workstation and in GitHub e2e: Flux, workloads, CA bundles, servers that refuse clients without a certificate, the data-science client's OpenBao and PostgreSQL login with their refusals, and network policies that drop unauthorized pods. |
-| `image-build` | `infrastructure/tekton/pipelines/image-build/` | Builds each new GitRepository artifact into Zot: `images/<name>/` folders here at `<NAME>_IMAGE_TAG`, other repositories' roots at `ref.tag`. Skips tags Zot holds, checks the Containerfile, scans the image with Trivy and pushes `zot.${INTERNAL_DOMAIN}/images/<name>:<tag>`. |
+| `core-test` | `infrastructure/tekton/pipelines/core-test/` | The Pipeline that checks the live core at the end of every bootstrap, and on a pull request's commits on the workstation and in GitHub e2e: Flux, workloads, CA bundles, servers that refuse clients without a certificate, the data-science client's OpenBao and PostgreSQL login with their refusals, and network policies that drop unauthorized pods. |
+| `image-build` | `infrastructure/tekton/pipelines/image-build/` | Builds each new GitRepository artifact into Zot: `images/<name>/` folders here at `<NAME>_IMAGE_TAG`, the cluster devcontainer at its input hash, and other repositories' roots at `ref.tag`. It verifies TLS, scans with Trivy, and pushes the tag to Zot with `latest` naming the same image. |
 | Tekton Dashboard | `v0.74.0` (bundled with the Tekton Operator) | Web view of Pipelines, runs and their logs, installed by the `TektonConfig`, where it can start, rerun and cancel runs. Reached only from the workstation at `https://localhost:12001` (`just ui tekton`), through the HTTPS container in its own pod. |
 | Tekton Operator | `v0.82.0` <!-- renovate: datasource=github-releases depName=tektoncd/operator --> | Installs Pipelines, Triggers, the Dashboard and the pruner from one `TektonConfig`. |
 | Tekton Pipelines | `v1.15.5` (via Tekton Operator `v0.82.0` <!-- renovate: datasource=github-releases depName=tektoncd/operator -->) | Cluster-native CI engine with Pipelines/Tasks/PipelineRuns from CRDs. |
-| Tekton Triggers | `v0.37.2` (via Tekton Operator `v0.82.0` <!-- renovate: datasource=github-releases depName=tektoncd/operator -->) | The `flux-events` EventListener (planned for 3.0) turns events from Flux's notification-controller into PipelineRuns. While Flux follows a pull request's branch, each commit it applies starts `core-test`. Each new GitRepository artifact starts `image-build`. |
-| ZAP | `2.17.1` (pinned in `.github/workflows/e2e.yml`) | GitHub's Ubuntu e2e job runs `.github/zap/zap-plan.yaml` last, against the cluster it built: a spider, an AJAX spider and an active scan of Grafana (logged in as admin), Zot, OpenBao, the Tekton Dashboard and Hubble UI. The step stops after 55 minutes, a High alert marks the step as failed without failing the job, and the report goes to the job summary. |
+| Tekton Triggers | `v0.37.2` (via Tekton Operator `v0.82.0` <!-- renovate: datasource=github-releases depName=tektoncd/operator -->) | The `flux-events` EventListener turns events from Flux's notification-controller into PipelineRuns. While Flux follows a pull request's branch, each commit it applies starts `core-test`. Each new GitRepository artifact starts `image-build`. |
+| ZAP | `2.17.1` (pinned in `.github/workflows/e2e.yml`) | On a manual e2e run with the `zap` input checked (`gh workflow run e2e.yml -f zap=true`), GitHub's Ubuntu job runs `.github/zap/zap-plan.yaml` last, against the cluster it built: a spider, an AJAX spider and an active scan of Grafana (logged in as admin), Zot, OpenBao, the Tekton Dashboard and Hubble UI. The step stops after 55 minutes, a High alert marks the step as failed without failing the job, and the report goes to the job summary. |
 
 ### Observability
 
@@ -191,12 +192,12 @@ The **Tekton Operator** installs **Tekton Pipelines** and **Tekton Triggers**, w
 
 | Component | Version | Description |
 | --- | --- | --- |
-| Ghostunnel | `v1.11.5` <!-- renovate: datasource=docker depName=ghostunnel/ghostunnel --> (planned for 3.0) | `metrics-tls` sidecar beside each plaintext metrics endpoint. It serves the pod's SPIRE identity and admits only Prometheus's SPIFFE ID. |
-| Grafana Alloy | `v1.22.0` (chart `1.16.0`, planned for 3.0) | DaemonSet that tails pod logs through the Kubernetes API and ships them to Loki, TaskRun pod logs included, along with Kubernetes events. |
-| kube-prometheus-stack | `93.3.1` (chart, operator `v0.95.2`, Grafana `13.3.1`, planned for 3.0) | Prometheus, Alertmanager, Grafana, kube-state-metrics and node-exporter. Prometheus and Alertmanager keep their data on host paths. Grafana keeps its state in PostgreSQL database `grafana` and is reached at `grafana.cluster.internal` through the shared Gateway. Alerts are read in Grafana. |
-| Loki | `3.6.18` (chart `7.6.0`, planned for 3.0) | Single-process log storage and queries. Logs live in the core SeaweedFS bucket `loki`, the WAL on a host path. Grafana queries it over HTTPS. |
-| spiffe-helper | `0.12.4` <!-- renovate: datasource=docker depName=ghcr.io/spiffe/spiffe-helper --> (planned for 3.0) | Sidecar in the Prometheus and kube-state-metrics pods that writes the pod's SVID and SPIRE's trust bundle to files. Prometheus presents and verifies them when it scrapes, and kube-state-metrics serves its own mTLS with them. |
-| Tetragon | `v1.8.0` (chart `1.8.0`, planned for 3.0) | eBPF runtime observation in `kube-system`. It records process executions and reads and writes of sensitive files, and Alloy ships its events to Loki. Alert `SensitiveFileAccess` fires when a process in a pod touches one of those files, and Grafana's alerting view shows it. Shares the eBPF datapath Cilium uses, and comes from the same developer. |
+| Ghostunnel | `v1.11.5` <!-- renovate: datasource=docker depName=ghostunnel/ghostunnel --> | `metrics-tls` sidecar beside each plaintext metrics endpoint. It serves the pod's SPIRE identity and admits only Prometheus's SPIFFE ID. |
+| Grafana Alloy | `v1.22.0` (chart `1.16.0`) | DaemonSet that tails pod logs through the Kubernetes API and ships them to Loki, TaskRun pod logs included, along with Kubernetes events. |
+| kube-prometheus-stack | `93.3.1` (chart, operator `v0.95.2`, Grafana `13.3.1`) | Prometheus, Alertmanager, Grafana, kube-state-metrics and node-exporter. Prometheus and Alertmanager keep their data on host paths. Grafana keeps its state in PostgreSQL database `grafana` and is reached at `grafana.cluster.internal` through the shared Gateway. Alerts are read in Grafana. |
+| Loki | `3.6.18` (chart `7.6.0`) | Single-process log storage and queries. Logs live in the core SeaweedFS bucket `loki`, the WAL on a host path. Grafana queries it over HTTPS. |
+| spiffe-helper | `0.12.4` <!-- renovate: datasource=docker depName=ghcr.io/spiffe/spiffe-helper --> | Sidecar in the Prometheus and kube-state-metrics pods that writes the pod's SVID and SPIRE's trust bundle to files. Prometheus presents and verifies them when it scrapes, and kube-state-metrics serves its own mTLS with them. |
+| Tetragon | `v1.8.0` (chart `1.8.0`) | eBPF runtime observation in `kube-system`. It records process executions and reads and writes of sensitive files, and Alloy ships its events to Loki. Alert `SensitiveFileAccess` fires when a process in a pod touches one of those files, and Grafana's alerting view shows it. Shares the eBPF datapath Cilium uses, and comes from the same developer. |
 
 ### Workstation UIs
 
@@ -211,6 +212,7 @@ Hubble UI and the Tekton Dashboard serve plain HTTP without authentication, so e
 | Hubble UI | `v0.13.6` (via Cilium) | `https://localhost:12000` (`just ui hubble`) | Service map and flow browser, through its `localhost-tls` container. |
 | OpenBao UI | Same as OpenBao | `https://localhost:8210/ui` (`just ui openbao`) | OpenBao's own UI through its existing loopback redirect, serving its own certificate from the name-constrained `openbao-local-ca`. OpenBao has its own login. |
 | Prometheus | Same as kube-prometheus-stack | `https://localhost:12002` (`just ui prometheus`) | Prometheus's own UI and HTTP API through a loopback redirect, serving its certificate from the desktop CA. Query the time series database at `https://localhost:12002/api/v1/` from any client that uses the system trust store. It does not ask for a login. |
+| SeaweedFS admin UI | Same as SeaweedFS | `https://localhost:12003` (`just ui seaweedfs`) | SeaweedFS's web admin interface for buckets, S3 users and the cluster's volumes. It serves HTTPS itself with its certificate from the desktop CA. Its login is the password you typed at the bootstrap prompt. |
 | Tekton Dashboard | `v0.74.0` | `https://localhost:12001` (`just ui tekton`) | View, start, rerun and cancel Pipelines and runs, and read their logs, through its `localhost-tls` container. |
 | Zot UI | Same as Zot | `https://zot.cluster.internal` (`just ui zot`) | Zot's own UI for browsing repositories, tags and manifests, through the shared Gateway with its certificate from the desktop CA. Reading needs no login. |
 
@@ -227,6 +229,7 @@ Hubble UI and the Tekton Dashboard serve plain HTTP without authentication, so e
 | GitHub CLI (`gh`) | [https://cli.github.com/manual/](https://cli.github.com/manual/) |
 | Helm | [https://helm.sh/docs/](https://helm.sh/docs/) |
 | OpenTofu | [https://opentofu.org/docs/](https://opentofu.org/docs/) |
+| SeaweedFS CLI (`weed`) | [https://github.com/seaweedfs/seaweedfs/wiki](https://github.com/seaweedfs/seaweedfs/wiki) |
 | uv | [https://docs.astral.sh/uv/](https://docs.astral.sh/uv/) |
 
 ### Source Control
@@ -283,7 +286,6 @@ Hubble UI and the Tekton Dashboard serve plain HTTP without authentication, so e
 | OpenBao CSI Provider | [https://openbao.org/docs/platform/k8s/csi/](https://openbao.org/docs/platform/k8s/csi/) |
 | OpenBao Database & PKI Engines | [https://openbao.org/docs/secrets/databases/](https://openbao.org/docs/secrets/databases/), [https://openbao.org/docs/secrets/pki/](https://openbao.org/docs/secrets/pki/) |
 | OpenBao secrets-aws plugin | [https://github.com/openbao/openbao-plugins/tree/main/secrets/aws](https://github.com/openbao/openbao-plugins/tree/main/secrets/aws) |
-| OpenBao snapshot agent | [https://github.com/openbao/openbao-snapshot-agent](https://github.com/openbao/openbao-snapshot-agent) |
 | Secrets Store CSI Driver | [https://secrets-store-csi-driver.sigs.k8s.io/](https://secrets-store-csi-driver.sigs.k8s.io/) |
 | SPIRE | [https://spiffe.io/docs/latest/spire-about/](https://spiffe.io/docs/latest/spire-about/) |
 | trust-manager | [https://cert-manager.io/docs/trust/trust-manager/](https://cert-manager.io/docs/trust/trust-manager/) |
