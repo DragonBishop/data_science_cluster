@@ -14,3 +14,13 @@
     - "{{ alertmanager_host_path }}"
     - "{{ alertmanager_host_path }}/alertmanager-db"
   become: true
+
+# The devcontainer runs as uid 1000, the image's vscode user
+- name: Prepare the devcontainer workspace
+  ansible.builtin.file:
+    path: "{{ devcontainer_host_path }}"
+    state: directory
+    owner: "1000"
+    group: "1000"
+    mode: "0750"
+  become: true

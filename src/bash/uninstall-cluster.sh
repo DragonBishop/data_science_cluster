@@ -26,7 +26,7 @@ select_persistent_storage() {
     local store key path answer
 
     echo "Deleting SeaweedFS removes all buckets, including database backups, Loki logs and Zot images."
-    for store in SEAWEEDFS PROMETHEUS ALERTMANAGER LOKI ALLOY; do
+    for store in SEAWEEDFS PROMETHEUS ALERTMANAGER LOKI ALLOY DEVCONTAINER; do
         key="${store}_HOST_PATH"
         # An empty local patch lets kubectl read the file without a cluster.
         if ! path=$(kubectl patch --local -f "$config" --type=merge -p '{}' -o "jsonpath={.data.$key}") ||
