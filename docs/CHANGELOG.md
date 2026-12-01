@@ -1,4 +1,4 @@
-## [3.2.0](https://github.com/DragonBishop/data_science_cluster/compare/v3.1.0...v3.2.0) - 2026-11-30
+## [2.9.0](https://github.com/DragonBishop/data_science_cluster/compare/v2.8.0...v2.9.0) - 2026-11-30
 
 ### 🚀 Features
 
@@ -38,7 +38,7 @@
 - *(e2e)* Scan the cluster's web UIs with ZAP ([bbcdf48](https://github.com/DragonBishop/data_science_cluster/commit/bbcdf4878f38bddd3a3baa56393458492ceeabe9))
 - *(e2e)* Give ZAP's passive scan more time than its active scans ([f3b6600](https://github.com/DragonBishop/data_science_cluster/commit/f3b6600a34e91ec79eb4c2e121d2024819141dc9))
 
-## [3.1.0](https://github.com/DragonBishop/data_science_cluster/compare/v3.0.0...v3.1.0) - 2026-11-22
+## [2.8.0](https://github.com/DragonBishop/data_science_cluster/compare/v2.7.0...v2.8.0) - 2026-11-22
 
 ### 🚀 Features
 
@@ -53,7 +53,7 @@
 
 - Describe the workstation_trust playbook, inotify limits and just ui grafana ([2364a1a](https://github.com/DragonBishop/data_science_cluster/commit/2364a1aaca402b1db0ba88bf2291ead95555026c))
 
-## [3.0.0](https://github.com/DragonBishop/data_science_cluster/compare/v2.6.0...v3.0.0) - 2026-11-22
+## [2.7.0](https://github.com/DragonBishop/data_science_cluster/compare/v2.6.0...v2.7.0) - 2026-11-22
 
 ### 🚀 Features
 
