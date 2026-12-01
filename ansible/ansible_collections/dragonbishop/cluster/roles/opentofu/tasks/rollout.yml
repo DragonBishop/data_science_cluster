@@ -1,49 +1,59 @@
 ---
-- name: Read the Grafana Deployment
-  kubernetes.core.k8s_info:
-    kind: Deployment
-    namespace: observability
-    name: kube-prometheus-stack-grafana
-  register: opentofu_grafana_deployment
+# On a fresh cluster Flux deploys both UIs after this role, with the typed passwords
+- name: Move Grafana to the typed admin password
   when: opentofu_grafana_admin_changed
+  block:
+    - name: Read the Grafana Deployment
+      kubernetes.core.k8s_info:
+        kind: Deployment
+        namespace: observability
+        name: kube-prometheus-stack-grafana
+      register: opentofu_grafana_deployment
 
-# Grafana applies its admin password only on first start
-- name: Set Grafana's stored admin password to the typed one
-  ansible.builtin.command:
-    argv: [kubectl, exec, -i, -n, observability, deploy/kube-prometheus-stack-grafana, -c, grafana, --,
-           grafana, cli, admin, reset-admin-password, --password-from-stdin]
-    stdin: "{{ opentofu_grafana_admin_password }}"
-  when:
-    - opentofu_grafana_admin_changed
-    - opentofu_grafana_deployment.resources | length > 0
-  changed_when: true
-  no_log: true
+    # Grafana reads its admin password from the Secret on first start
+    - name: Set Grafana's stored admin password to the typed one
+      ansible.builtin.command:
+        argv: [kubectl, exec, -i, -n, observability, deploy/kube-prometheus-stack-grafana, -c, grafana, --,
+               grafana, cli, admin, reset-admin-password, --password-from-stdin]
+        stdin: "{{ opentofu_grafana_admin_password }}"
+      when: opentofu_grafana_deployment.resources | length > 0
+      changed_when: true
+      no_log: true
 
-# A missing Deployment or StatefulSet is skipped, as on a fresh cluster
-- name: Restart Grafana so its mirrored admin Secret refreshes
-  kubernetes.core.k8s:
-    state: patched
-    kind: Deployment
-    namespace: observability
-    name: kube-prometheus-stack-grafana
-    definition:
-      spec:
-        template:
-          metadata:
-            annotations:
-              kubectl.kubernetes.io/restartedAt: "{{ now(utc=true).isoformat() }}"
-  when: opentofu_grafana_admin_changed
+    - name: Restart Grafana so its mirrored admin Secret refreshes
+      kubernetes.core.k8s:
+        state: patched
+        kind: Deployment
+        namespace: observability
+        name: kube-prometheus-stack-grafana
+        definition:
+          spec:
+            template:
+              metadata:
+                annotations:
+                  kubectl.kubernetes.io/restartedAt: "{{ now(utc=true).isoformat() }}"
+      when: opentofu_grafana_deployment.resources | length > 0
 
-- name: Restart the SeaweedFS admin UI so it starts with the typed password
-  kubernetes.core.k8s:
-    state: patched
-    kind: StatefulSet
-    namespace: seaweedfs
-    name: seaweedfs-admin
-    definition:
-      spec:
-        template:
-          metadata:
-            annotations:
-              kubectl.kubernetes.io/restartedAt: "{{ now(utc=true).isoformat() }}"
+- name: Move the SeaweedFS admin UI to the typed admin password
   when: opentofu_seaweedfs_admin_changed
+  block:
+    - name: Read the SeaweedFS admin UI StatefulSet
+      kubernetes.core.k8s_info:
+        kind: StatefulSet
+        namespace: seaweedfs
+        name: seaweedfs-admin
+      register: opentofu_seaweedfs_admin_statefulset
+
+    - name: Restart the SeaweedFS admin UI so it starts with the typed password
+      kubernetes.core.k8s:
+        state: patched
+        kind: StatefulSet
+        namespace: seaweedfs
+        name: seaweedfs-admin
+        definition:
+          spec:
+            template:
+              metadata:
+                annotations:
+                  kubectl.kubernetes.io/restartedAt: "{{ now(utc=true).isoformat() }}"
+      when: opentofu_seaweedfs_admin_statefulset.resources | length > 0
