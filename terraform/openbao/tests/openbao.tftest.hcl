@@ -10,7 +10,6 @@ variables {
   seaweedfs_secret_key        = "foo567"
   seaweedfs_s3_port           = 9000
   backup_bucket               = "foo-backups"
-  snapshot_bucket             = "foo-snapshots"
   loki_bucket                 = "foo-loki"
   zot_bucket                  = "foo-zot"
 }
@@ -52,8 +51,6 @@ run "auth_roles_bound_narrowly" {
         vault_kubernetes_auth_backend_role.cert_manager,
         vault_kubernetes_auth_backend_role.spire_server,
         vault_kubernetes_auth_backend_role.barman_s3,
-        vault_kubernetes_auth_backend_role.openbao_snapshot_s3,
-        vault_kubernetes_auth_backend_role.openbao_snapshot,
         vault_kubernetes_auth_backend_role.grafana,
         vault_kubernetes_auth_backend_role.loki_s3,
         vault_kubernetes_auth_backend_role.zot,
@@ -96,8 +93,6 @@ run "policies_read_only" {
       for policy in [
         vault_policy.databases,
         vault_policy.barman_s3,
-        vault_policy.openbao_snapshot_s3,
-        vault_policy.openbao_snapshot,
         vault_policy.grafana,
         vault_policy.loki_s3,
         vault_policy.zot,
@@ -142,14 +137,6 @@ run "csi_tokens_cover_secret_leases" {
       vault_kubernetes_auth_backend_role.barman_s3.token_max_ttl >= vault_aws_secret_backend.seaweedfs.max_lease_ttl_seconds
     )
     error_message = "Barman's CSI login token expires before its S3 lease, revoking the key before the next daily rotation."
-  }
-
-  assert {
-    condition = (
-      vault_kubernetes_auth_backend_role.openbao_snapshot_s3.token_ttl >= vault_aws_secret_backend.seaweedfs.default_lease_ttl_seconds &&
-      vault_kubernetes_auth_backend_role.openbao_snapshot_s3.token_max_ttl >= vault_aws_secret_backend.seaweedfs.max_lease_ttl_seconds
-    )
-    error_message = "The OpenBao snapshot holder's CSI login token expires before its S3 lease, revoking the key before the next daily rotation."
   }
 
   assert {
