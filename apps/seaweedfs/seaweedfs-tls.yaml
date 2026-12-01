@@ -12,10 +12,10 @@ spec:
     algorithm: ${CERT_KEY_ALGORITHM}
     size: ${CERT_KEY_SIZE}
   dnsNames:
-    - seaweedfs-s3
-    - seaweedfs-s3.seaweedfs
-    - seaweedfs-s3.seaweedfs.svc
-    - seaweedfs-s3.seaweedfs.svc.cluster.local
+    - seaweedfs-all-in-one
+    - seaweedfs-all-in-one.seaweedfs
+    - seaweedfs-all-in-one.seaweedfs.svc
+    - seaweedfs-all-in-one.seaweedfs.svc.cluster.local
     - localhost
   issuerRef:
     name: openbao-pki-issuer
