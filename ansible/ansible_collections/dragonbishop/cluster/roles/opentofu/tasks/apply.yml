@@ -6,13 +6,12 @@
     state: present
     force_init: true
   environment:
+    KUBE_CONFIG_PATH: "{{ kubeconfig_path }}"
     TF_VAR_internal_domain: "{{ cluster_config.INTERNAL_DOMAIN }}"
     TF_VAR_openbao_token: "{{ openbao_root_token }}"
     TF_VAR_state_encryption_passphrase: "{{ opentofu_state_encryption_passphrase }}"
     TF_VAR_postgres_superuser_password: "{{ opentofu_postgres_superuser_password }}"
     TF_VAR_secrets_wo_version: "{{ opentofu_secrets_wo_version }}"
-    TF_VAR_seaweedfs_access_key: "{{ opentofu_seaweedfs_credential.accessKey }}"
-    TF_VAR_seaweedfs_secret_key: "{{ opentofu_seaweedfs_credential.secretKey }}"
     TF_VAR_seaweedfs_s3_port: "{{ seaweedfs_s3_port }}"
     TF_VAR_backup_bucket: "{{ cnpg_backup_bucket }}"
     TF_VAR_loki_bucket: "{{ loki_bucket }}"
