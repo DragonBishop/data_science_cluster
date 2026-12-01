@@ -2,7 +2,7 @@ apiVersion: tekton.dev/v1
 kind: Pipeline
 metadata:
   name: code-quality
-  namespace: tekton-pipelines
+  namespace: tekton-ci
 spec:
   params:
     - name: revision

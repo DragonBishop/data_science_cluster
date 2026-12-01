@@ -9,7 +9,7 @@ spec:
   dependsOn:
     - name: cert-manager
     # openbao-root-ca verifies the OTLP push
-    - name: openbao-server
+    - name: openbao
     - name: cluster-config
   sourceRef:
     kind: GitRepository

@@ -2,7 +2,7 @@ apiVersion: tekton.dev/v1
 kind: Task
 metadata:
   name: flux-ready
-  namespace: tekton-pipelines
+  namespace: tekton-ci
 spec:
   params:
     - name: revision

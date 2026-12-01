@@ -30,3 +30,9 @@ repos:
         language: system
         pass_filenames: false
         files: ^ansible/
+    -   id: bats
+        name: bats
+        entry: bats tests/bash
+        language: system
+        pass_filenames: false
+        files: ^(src/bash|tests/bash)/

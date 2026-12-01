@@ -35,7 +35,7 @@ status *SECTIONS:
 
 # Run core-test, follow its logs, and return its result
 core-test:
-  tkn pipeline start core-test -n tekton-pipelines --serviceaccount core-test \
+  tkn pipeline start core-test -n tekton-ci --serviceaccount core-test \
     --use-param-defaults --showlog --exit-with-pipelinerun-error
 
 # Build a GitRepository's stored artifact into Zot and follow the run
@@ -46,7 +46,7 @@ image-build repository:
   cd "$(mktemp -d)"
   echo '{spec: {accessModes: [ReadWriteOnce], resources: {requests: {storage: 1Gi}}}}' > workspace.yaml
   echo '{hostUsers: false, securityContext: {fsGroup: 1000}}' > pod-template.yaml
-  tkn pipeline start image-build -n tekton-pipelines --serviceaccount image-build --param repository={{repository}} \
+  tkn pipeline start image-build -n tekton-ci --serviceaccount image-build --param repository={{repository}} \
     --workspace name=source,volumeClaimTemplateFile=workspace.yaml --pod-template pod-template.yaml \
     --showlog --exit-with-pipelinerun-error
 
@@ -121,6 +121,10 @@ install:
 # Update packages and lockfile
 update:
   uv sync -U --all-groups --all-extras --inexact
+
+# Run the bash scripts' bats tests
+test-bash:
+  bats tests/bash
 
 # set up pre-commit hooks
 git-setup:

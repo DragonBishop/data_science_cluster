@@ -1,8 +1,9 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
-  - tekton-pipelines-admission.yaml
-  - tekton-pipelines-networkpolicy.yaml
+  - tekton-ci-admission.yaml
+  - tekton-ci-networkpolicy.yaml
+  - ../tasks
   - code-quality
   - core-test
   - image-build

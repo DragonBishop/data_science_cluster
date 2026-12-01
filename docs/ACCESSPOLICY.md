@@ -17,19 +17,19 @@ Access to namespaced Kubernetes resources uses a Role and RoleBinding in the res
 
 ### Pipeline Access
 
-Each pipeline uses a ServiceAccount in `tekton-pipelines`. ClusterRoleBindings grant read access. Roles grant changes in the namespace where they happen, including token requests in an application's namespace.
+Each pipeline uses a ServiceAccount in `tekton-ci`. ClusterRoleBindings grant read access. Roles grant changes in the namespace where they happen, including token requests in an application's namespace.
 
 | ServiceAccount | Scope | RBAC grant | Permissions |
 | --- | --- | --- | --- |
 | `core-test` | Cluster-wide | `core-test-view` binds the built-in `view` ClusterRole | Read cluster state. |
-| `core-test` | `tekton-pipelines` | Role `core-test-role` | Create and delete probe pods and request a token for `core-test`. |
+| `core-test` | `tekton-ci` | Role `core-test-role` | Create and delete probe pods and request a token for `core-test`. |
 | `core-test` | `databases` | Role `core-test-role` | Request a token for `databases-openbao-auth` so `client-login` can authenticate to OpenBao as the data-science client. |
 | `code-quality` | Cluster-wide | ClusterRole `code-quality-view` | `get` GitRepositories and `get` and `list` CustomResourceDefinitions. |
 | `image-build` | Cluster-wide | ClusterRole `image-build-view` | `get` GitRepositories. |
 
-Tekton runs a PipelineRun as the named ServiceAccount without checking the creator's permissions. ValidatingAdmissionPolicy `run-serviceaccounts` ([`infrastructure/tekton/pipelines/tekton-pipelines-admission.yaml`](../infrastructure/tekton/pipelines/tekton-pipelines-admission.yaml)) restricts runs naming `core-test`, `code-quality` or `image-build` to `system:admin`, EventListener `el-flux-events` and the Tekton Pipelines controller.
+Tekton runs a PipelineRun as the named ServiceAccount without checking the creator's permissions. ValidatingAdmissionPolicy `run-serviceaccounts` ([`infrastructure/tekton/pipelines/tekton-ci-admission.yaml`](../infrastructure/tekton/pipelines/tekton-ci-admission.yaml)) restricts runs naming `core-test`, `code-quality` or `image-build` to `system:admin`, EventListener `el-flux-events`, the Tekton Pipelines controller and the Tekton Dashboard. The Dashboard has no login. Its ServiceAccount `tekton-dashboard` can create, change and delete Tekton objects in every namespace.
 
-Credentials travel in Secrets or CSI mounts. A Pipeline that can create pods in `tekton-pipelines` can mount that namespace's Secrets. `tekton-pipelines` holds only the Secrets its Pipelines use. Pipelines and Tasks come from `main` through Flux, and a run tests a branch's revision with them.
+Credentials travel in Secrets or CSI mounts. A Pipeline that can create pods in `tekton-ci` can mount that namespace's Secrets and run as any of its ServiceAccounts. `tekton-ci` holds only the Secrets and ServiceAccounts its Pipelines use. Tekton's controllers, their ServiceAccounts and their webhook keys live in `tekton-pipelines`. Pipelines and Tasks come from `main` through Flux, and a run tests a branch's revision with them.
 
 ### PostgreSQL Administration
 
@@ -61,11 +61,11 @@ Pooling helps most when the same login runs several transactions. A fresh OpenBa
 
 cert-manager authenticates `openbao-pki-issuer` to OpenBao using a short-lived Kubernetes token for ServiceAccount `cert-manager` in namespace `cert-manager`.
 
-The issuer and its grant live together in [`infrastructure/openbao/server/openbao-issuers.yaml`](../infrastructure/openbao/server/openbao-issuers.yaml). The `cert-manager-tokenrequest` Role allows `create` on `serviceaccounts/token` for `resourceNames: [cert-manager]`, following [cert-manager's named-account authentication pattern](https://cert-manager.io/docs/configuration/vault/).
+The issuer and its grant live together in [`infrastructure/openbao/security/openbao-issuers.yaml`](../infrastructure/openbao/security/openbao-issuers.yaml). The `cert-manager-tokenrequest` Role allows `create` on `serviceaccounts/token` for `resourceNames: [cert-manager]`, following [cert-manager's named-account authentication pattern](https://cert-manager.io/docs/configuration/vault/).
 
 A token-request grant names the target ServiceAccount. A new issuer using another account needs a matching grant in its namespace. Kubernetes permissions also control who may create Certificate resources or edit issuers, and the signing profile sets what a certificate may contain.
 
-Flux's `openbao-server` Kustomization applies the issuer manifest after cert-manager is available and prunes managed objects removed from that source. Ansible uses the same manifest during a fresh bootstrap.
+Flux's `openbao` Kustomization applies the issuer manifest after cert-manager is available and prunes managed objects removed from that source. Ansible uses the same manifest during a fresh bootstrap.
 
 ## Provisioning Credentials
 
@@ -175,7 +175,7 @@ Use the shared Gateway wildcard (from the desktop CA) for HTTPS routes and SPIRE
 
 ## Operations and Sources
 
-OpenBao's leaf profile and issuer authentication live in [`terraform/openbao/pki.tf`](../terraform/openbao/pki.tf) and [`kubernetes-auth.tf`](../terraform/openbao/kubernetes-auth.tf). The shared ClusterIssuer, the desktop Issuers and their RBAC grants live in [`openbao-issuers.yaml`](../infrastructure/openbao/server/openbao-issuers.yaml). The workstation's tasks live in the `workstation_trust` role. Hubble's chart issuer is configured in [`hubble-values.yaml`](../infrastructure/cilium/hubble/hubble-values.yaml).
+OpenBao's leaf profile and issuer authentication live in [`terraform/openbao/pki.tf`](../terraform/openbao/pki.tf) and [`kubernetes-auth.tf`](../terraform/openbao/kubernetes-auth.tf). The shared ClusterIssuer, the desktop Issuers and their RBAC grants live in [`openbao-issuers.yaml`](../infrastructure/openbao/security/openbao-issuers.yaml). The workstation's tasks live in the `workstation_trust` role. Hubble's chart issuer is configured in [`hubble-values.yaml`](../infrastructure/cilium/hubble/hubble-values.yaml).
 
 Apply profile changes through the OpenTofu provisioning path. cert-manager and SPIRE renew certificates automatically. After a profile change, confirm that required names still issue and consumers can connect.
 

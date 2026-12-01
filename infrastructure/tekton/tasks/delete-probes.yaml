@@ -2,7 +2,7 @@ apiVersion: tekton.dev/v1
 kind: Task
 metadata:
   name: delete-probes
-  namespace: tekton-pipelines
+  namespace: tekton-ci
 spec:
   steps:
     - name: deleted
@@ -17,6 +17,6 @@ spec:
       args:
         - delete
         - pods
-        - --namespace=tekton-pipelines
+        - --namespace=tekton-ci
         - --selector=core-test/probe
         - --wait=false
