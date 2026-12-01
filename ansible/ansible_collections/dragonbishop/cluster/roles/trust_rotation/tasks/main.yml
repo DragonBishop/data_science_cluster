@@ -1,0 +1,28 @@
+---
+- name: Read the live OpenBao roots OpenTofu published
+  kubernetes.core.k8s_info:
+    kind: Secret
+    namespace: cert-manager
+    name: openbao-root-cas
+  register: trust_rotation_root_source
+
+- name: Wait for every openbao-root-ca ConfigMap to hold exactly the live roots
+  kubernetes.core.k8s_info:
+    kind: ConfigMap
+    label_selectors:
+      - trust.cert-manager.io/bundle=openbao-root-ca
+  register: trust_rotation_root_bundles
+  until:
+    - trust_rotation_root_bundles.resources | length > 0
+    - trust_rotation_stale_bundles | length == 0
+  retries: 60
+  delay: 5
+
+# Two live roots mean a generation was added, one means the old generation was removed
+- name: Move the cluster onto the newest generation
+  ansible.builtin.include_tasks: roll_out.yml
+  when: trust_rotation_live_roots | length > 1
+
+- name: Clear the removed generation out of the cluster
+  ansible.builtin.include_tasks: retire.yml
+  when: trust_rotation_live_roots | length == 1

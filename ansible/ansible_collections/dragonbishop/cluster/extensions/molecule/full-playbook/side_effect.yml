@@ -90,3 +90,18 @@
         that:
           - openbao_status_after_restart.storage_type | default('') == 'raft'
         fail_msg: "OpenBao's storage is {{ openbao_status_after_restart.storage_type | default('unknown') }}, not raft"
+
+- name: Add a PKI generation
+  ansible.builtin.import_playbook: trust_rotation_add.yml
+
+- name: Roll the cluster out onto the new generation
+  ansible.builtin.import_playbook: dragonbishop.cluster.trust_rotation
+
+- name: Assert the rollout and remove the old generation
+  ansible.builtin.import_playbook: trust_rotation_rolled_out.yml
+
+- name: Retire the old generation
+  ansible.builtin.import_playbook: dragonbishop.cluster.trust_rotation
+
+- name: Assert the old generation is gone
+  ansible.builtin.import_playbook: trust_rotation_retired.yml

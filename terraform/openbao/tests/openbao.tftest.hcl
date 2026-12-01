@@ -1,4 +1,11 @@
-mock_provider "vault" {}
+mock_provider "vault" {
+  # OpenBao reports the imported intermediate, then the copy of its root
+  mock_resource "vault_pki_secret_backend_intermediate_set_signed" {
+    defaults = {
+      imported_issuers = ["intermediate-issuer-id", "root-issuer-id"]
+    }
+  }
+}
 mock_provider "kubernetes" {}
 
 variables {
@@ -174,7 +181,7 @@ run "desktop_ca_is_constrained" {
 
   assert {
     condition = (
-      toset(vault_pki_secret_backend_root_sign_intermediate.desktop.permitted_dns_domains) == toset([var.internal_domain, "localhost", "kube-prometheus-stack-prometheus.observability.svc.cluster.local", "prometheus-operated.observability.svc.cluster.local"]) &&
+      toset(vault_pki_secret_backend_root_sign_intermediate.desktop[local.pki_newest_generation].permitted_dns_domains) == toset([var.internal_domain, "localhost", "kube-prometheus-stack-prometheus.observability.svc.cluster.local", "prometheus-operated.observability.svc.cluster.local"]) &&
       toset(vault_pki_secret_backend_role.desktop.allowed_domains) == toset([var.internal_domain, "localhost", "kube-prometheus-stack-prometheus.observability.svc.cluster.local", "prometheus-operated.observability.svc.cluster.local"]) &&
       !vault_pki_secret_backend_role.desktop.allow_ip_sans &&
       !vault_pki_secret_backend_role.desktop.client_flag
@@ -194,5 +201,44 @@ run "image_build_cert_role_is_scoped" {
       length(regexall("path", vault_policy.image_build.policy)) == 1
     )
     error_message = "The image-build cert role must trust only image-build's SPIFFE ID and read only secret/zot-push."
+  }
+}
+
+run "newest_generation_is_default" {
+  command = apply
+
+  assert {
+    condition = (
+      vault_pki_secret_backend_config_issuers.pki.default == vault_pki_secret_backend_root_cert.root[local.pki_newest_generation].issuer_id &&
+      vault_pki_secret_backend_config_issuers.pki_int.default == vault_pki_secret_backend_issuer.int[local.pki_newest_generation].issuer_id &&
+      vault_pki_secret_backend_config_issuers.pki_desktop.default == vault_pki_secret_backend_issuer.desktop[local.pki_newest_generation].issuer_id
+    )
+    error_message = "Each PKI mount must issue from the newest generation, or SPIRE and cert-manager stay on the old root."
+  }
+}
+
+run "each_generation_signs_its_own_intermediates" {
+  command = apply
+
+  assert {
+    condition = alltrue(flatten([
+      for generation in local.pki_generations : [
+        vault_pki_secret_backend_root_sign_intermediate.int_signed[generation].issuer_ref == vault_pki_secret_backend_root_cert.root[generation].issuer_id,
+        vault_pki_secret_backend_root_sign_intermediate.desktop[generation].issuer_ref == vault_pki_secret_backend_root_cert.root[generation].issuer_id,
+      ]
+    ]))
+    error_message = "A generation's intermediates must be signed by its own root, not by the mount's default."
+  }
+}
+
+run "bundle_carries_every_live_root" {
+  command = apply
+
+  assert {
+    condition = alltrue([
+      for generation in local.pki_generations :
+      strcontains(kubernetes_secret_v1.openbao_root_cas.data["ca.crt"], vault_pki_secret_backend_root_cert.root[generation].certificate)
+    ])
+    error_message = "Secret openbao-root-cas must carry every live root, or certificates from an older generation stop verifying before they are reissued."
   }
 }

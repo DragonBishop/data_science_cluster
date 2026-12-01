@@ -1,0 +1,12 @@
+---
+- name: Activate a SPIRE CA from the newest root
+  ansible.builtin.import_tasks: spire_activate.yml
+
+- name: Reissue every certificate an OpenBao issuer signed
+  ansible.builtin.import_tasks: reissue_certificates.yml
+
+- name: Restart the workloads so they load the new certificates
+  ansible.builtin.import_tasks: restart_workloads.yml
+
+- name: Restart PostgreSQL so its Barman sidecars load the new certificates
+  ansible.builtin.import_tasks: restart_postgres.yml
