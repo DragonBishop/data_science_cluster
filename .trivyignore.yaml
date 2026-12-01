@@ -60,4 +60,4 @@ misconfigurations:
     paths:
       - cluster/Dockerfile
       - host/Dockerfile
-    statement: Devcontainers run interactively in VS Code, which reads no HEALTHCHECK
+    statement: Devcontainers run interactively in VS Code without any HEALTHCHECK
