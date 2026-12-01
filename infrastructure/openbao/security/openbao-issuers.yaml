@@ -250,6 +250,58 @@ spec:
         serviceAccountRef:
           name: openbao-desktop-issuer
 ---
+# Desktop CA Issuer; logs in as desktop-issuer-seaweedfs-role
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: openbao-desktop-issuer
+  namespace: seaweedfs
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: openbao-desktop-issuer-tokenrequest
+  namespace: seaweedfs
+rules:
+  - apiGroups: [""]
+    resources: ["serviceaccounts/token"]
+    resourceNames: ["openbao-desktop-issuer"]
+    verbs: ["create"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: openbao-desktop-issuer-tokenrequest
+  namespace: seaweedfs
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: openbao-desktop-issuer-tokenrequest
+subjects:
+  - kind: ServiceAccount
+    name: cert-manager
+    namespace: cert-manager
+---
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: openbao-desktop-issuer
+  namespace: seaweedfs
+spec:
+  vault:
+    server: https://openbao.openbao.svc.cluster.local:8200
+    path: pki_desktop/sign/desktop
+    # Synced by Bundle openbao-issuer-ca
+    caBundleSecretRef:
+      name: openbao-issuer-ca
+      key: ca.crt
+    auth:
+      kubernetes:
+        role: desktop-issuer-seaweedfs-role
+        mountPath: /v1/auth/kubernetes
+        serviceAccountRef:
+          name: openbao-desktop-issuer
+---
 # Desktop CA Issuer; logs in as desktop-issuer-tekton-pipelines-role
 apiVersion: v1
 kind: ServiceAccount
