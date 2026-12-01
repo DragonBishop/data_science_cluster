@@ -58,6 +58,11 @@ image-build repository:
 stop *ARGS:
   ./src/bash/stop-cluster.sh {{ARGS}}
 
+# Replace OpenBao and every certificate it signed, then move the cluster onto the new roots
+trust-rebuild *ARGS:
+  uv run ansible-galaxy collection install --upgrade -p ansible ansible/ansible_collections/dragonbishop/cluster
+  uv run ansible-playbook dragonbishop.cluster.trust_rebuild --ask-become-pass {{ARGS}}
+
 # Uninstall k3s and clear stale local cluster state (sudo required)
 uninstall:
   ./src/bash/uninstall-cluster.sh

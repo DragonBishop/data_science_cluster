@@ -1,0 +1,16 @@
+---
+- name: Read SPIRE's tainted authorities
+  kubernetes.core.k8s_exec:
+    namespace: spire
+    pod: spire-server-0
+    container: spire-server
+    command: /opt/spire/bin/spire-server localauthority x509 show -output json
+  register: trust_rebuild_spire_show
+  changed_when: false
+
+- name: Remove the old OpenBao root from SPIRE's bundle
+  kubernetes.core.k8s_exec:
+    namespace: spire
+    pod: spire-server-0
+    container: spire-server
+    command: /opt/spire/bin/spire-server upstreamauthority revoke -subjectKeyID {{ trust_rebuild_spire_authorities.old.upstream_authority_subject_key_id }}

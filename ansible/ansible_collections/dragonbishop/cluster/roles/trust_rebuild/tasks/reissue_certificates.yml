@@ -1,0 +1,37 @@
+---
+- name: List the cert-manager issuers
+  kubernetes.core.k8s_info:
+    api_version: cert-manager.io/v1
+    kind: "{{ item }}"
+  loop: [ClusterIssuer, Issuer]
+  register: trust_rebuild_issuers
+
+- name: List every Certificate
+  kubernetes.core.k8s_info:
+    api_version: cert-manager.io/v1
+    kind: Certificate
+  register: trust_rebuild_certificates
+
+# cert-manager issues a new certificate and key when its Secret is gone
+- name: Delete the Secret of each certificate from the issuers of type {{ trust_rebuild_issuer_type }}
+  kubernetes.core.k8s:
+    state: absent
+    kind: Secret
+    namespace: "{{ item.metadata.namespace }}"
+    name: "{{ item.spec.secretName }}"
+    wait: true
+  loop: "{{ trust_rebuild_issued_certificates }}"
+  loop_control:
+    label: "{{ item.metadata.namespace }}/{{ item.spec.secretName }}"
+
+- name: Wait for cert-manager to issue each new certificate
+  kubernetes.core.k8s_info:
+    kind: Secret
+    namespace: "{{ item.metadata.namespace }}"
+    name: "{{ item.spec.secretName }}"
+    wait: true
+    wait_timeout: 300
+  loop: "{{ trust_rebuild_issued_certificates }}"
+  loop_control:
+    label: "{{ item.metadata.namespace }}/{{ item.spec.secretName }}"
+  no_log: true

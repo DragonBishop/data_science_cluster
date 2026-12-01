@@ -29,6 +29,7 @@ The playbook runs them in this order.
 | `opentofu` | Prompts for the secrets it writes, writes the Postgres superuser Secret, then applies `terraform/openbao`, which sets up OpenBao's secrets engines, PKI and Kubernetes authentication, SeaweedFS's admin identity, and the Grafana and SeaweedFS admin logins you typed. When a typed admin password differs from the current one, it resets Grafana's stored password and restarts Grafana and the SeaweedFS admin UI. A changed password gets a new write-only version. OpenTofu sends it to OpenBao on the same run. |
 | `spire` | Installs SPIRE, whose CA OpenBao's PKI root signs. The Flux controllers then have identities when they start. |
 | `flux` | Installs Flux, its Git credentials and the network policy Flux needs to fetch its first source. |
+| `trust_rebuild` | Two entry points the `trust_rebuild` playbook runs around `openbao` and `opentofu`. `retire_old_trust` confirms the rebuild, optionally reissues the self-signed CAs, and deletes the old OpenBao's data and S3 users. `roll_out_new_trust` moves SPIRE onto the new root, reissues every certificate OpenBao signed by deleting its Secret, restarts every workload and revokes the old roots. |
 
 The separate `workstation_trust` playbook runs the `workstation_trust` role, which trusts the cluster's desktop and OpenBao CAs in the system trust store, VS Code and Flatpak Firefox, and points each HTTPRoute hostname at `GATEWAY_IP` in `/etc/hosts`.
 
@@ -66,6 +67,12 @@ uv run ansible-playbook dragonbishop.cluster.workstation_trust --ask-become-pass
 
 `just workstation-trust` runs the optional workstation playbook the same way.
 
+```bash
+uv run ansible-playbook dragonbishop.cluster.trust_rebuild --ask-become-pass
+```
+
+`just trust-rebuild` replaces OpenBao and every certificate it signed while the cluster runs, for lost OpenBao data or a compromised CA. It runs the `openbao` and `opentofu` roles on the empty OpenBao, then `core-test` and the `workstation_trust` role.
+
 Each role has its own tag. `opentofu` also carries `openbao`:
 
 ```bash
@@ -82,6 +89,8 @@ The `opentofu` role prompts for the state-encryption passphrase and the Postgres
 | `opentofu_grafana_admin_password` | `opentofu` prompt, or `-e` | Grafana's admin password, which OpenTofu writes to OpenBao |
 | `opentofu_seaweedfs_admin_password` | `opentofu` prompt, or `-e` | The SeaweedFS admin UI's password, which OpenTofu writes to OpenBao |
 | `openbao_root_token` | prompt, or `OPENBAO_ROOT_TOKEN` | Logging in to an initialized OpenBao |
+| `trust_rebuild_confirmation` | `trust_rebuild` prompt, or `-e trust_rebuild_confirmation=rebuild` | Confirming the rebuild. Anything but `rebuild` stops it before it changes anything |
+| `trust_rebuild_self_signed` | `trust_rebuild` prompt (default `no`), or `-e trust_rebuild_self_signed=yes` | Also reissuing the self-signed CAs cert-manager makes outside OpenBao |
 | `workstation_trust_install` | `workstation_trust` prompt (default `yes`), or `-e workstation_trust_install=yes` | Installing (`yes`) or removing (`no`) the desktop and OpenBao CAs in the system trust store, VS Code and Flatpak Firefox |
 | `GITHUB_APP_ID`, `GITHUB_APP_INSTALLATION_ID`, `GITHUB_APP_PRIVATE_KEY_PATH` | environment | Flux's Git credentials from a GitHub App. Without them, the `flux` role uses `gh auth token`. |
 | `FLUX_GIT_BRANCH` | environment | Points the `flux-system` GitRepository at another branch |
@@ -132,8 +141,9 @@ At the end of provisioning, an `always` block prints the generated seal key and 
 | `unit-k3s-stale-cilium-interface` | With a `cilium_host` interface and no `/run/cilium`, the install refuses, naming `/sys/class/net/cilium_host` |
 | `unit-openbao-seal-key` | Malformed keys are rejected, fresh installs generate a valid key, and generation refuses existing storage or an initialized server |
 | `unit-openbao-values` | The pinned OpenBao chart renders with the values the role renders, and its schema accepts them |
+| `unit-trust-rebuild-confirmation` | A confirmation other than `rebuild` stops the trust rebuild before it reads or changes the cluster |
 | `unit-trust-manager-values` | The pinned trust-manager chart renders with the values the role renders, and its schema accepts them |
-| `full-playbook` | The whole playbook on a fresh host: converge and idempotence, then it verifies seal-key recovery |
+| `full-playbook` | The whole playbook on a fresh host: converge and idempotence, then it verifies seal-key recovery and runs the trust rebuild. It asserts that OpenBao, its issued certificates, self-signed CAs, trust bundles, SPIRE authority, S3 users and Grafana login move to the new trust |
 
 The unit scenarios share one podman container, which `default` creates and destroys. From the collection's directory:
 
@@ -167,6 +177,7 @@ uv run ansible-lint --offline ansible/ansible_collections/dragonbishop/cluster
 ├── meta/runtime.yml
 ├── playbooks/
 │   ├── data_cluster.yml
+│   ├── trust_rebuild.yml
 │   ├── workstation_trust.yml
 │   ├── group_vars/
 │   │   └── all/
@@ -190,6 +201,7 @@ uv run ansible-lint --offline ansible/ansible_collections/dragonbishop/cluster
     ├── opentofu/
     ├── spire/
     ├── trust_manager/
+    ├── trust_rebuild/
     └── workstation_trust/
 ```
 
@@ -197,21 +209,33 @@ uv run ansible-lint --offline ansible/ansible_collections/dragonbishop/cluster
 
 * **`galaxy.yml`**: Collection metadata. Declares `ansible.posix`, `kubernetes.core` and `cloud.terraform` as Galaxy dependencies and links `README.md`, `.ansible-lint`, `LICENSE` and `CHANGELOG.md` as collection-level files.
 * **`playbooks/data_cluster.yml`**: The bootstrap playbook, run as `ansible-playbook dragonbishop.cluster.data_cluster` on the implicit localhost. Runs roles in order: `k3s` → `cilium` → `cert_manager` → `trust_manager` → `openbao` → `opentofu` → `spire` → `flux`. Each role installs a release before Flux exists; Flux adopts it on first reconcile. A run that provisions Flux (untagged or `--tags flux`) ends with a `core-test` PipelineRun and fails when the run fails. The credentials print last, even after a failure. On a pull request branch, Ansible waits for the Trigger's `core-test-<sha>` run when it started first.
+* **`playbooks/trust_rebuild.yml`**: The trust rebuild (`just trust-rebuild`) in six steps: `trust_rebuild`'s `retire_old_trust`, the `openbao` and `opentofu` roles, `trust_rebuild`'s `roll_out_new_trust`, `core-test`, then the `workstation_trust` role. An `always` block prints the new root token and recovery keys, as the bootstrap playbook does ([Operations](https://github.com/DragonBishop/data_science_cluster/blob/main/docs/OPERATIONS.md#rebuild-the-trust-foundation)).
 * **`playbooks/workstation_trust.yml`**: The optional workstation playbook (`just workstation-trust`). It runs the `workstation_trust` role.
 * **`playbooks/tasks/`**: Task files the bootstrap playbook imports.
   * **`openbao_credentials.yml`**: Prints a generated seal key, root token and recovery keys.
   * **`grafana_credentials.yml`**: Prints Grafana's address and admin username from Secret `observability/grafana-admin`.
 * **`playbooks/group_vars/all/`**: Variables Ansible loads beside the playbook. One file per `infrastructure/cluster-config/` fragment (`certificates.yml`, `cpu_memory.yml`, `networking.yml`, `replicas.yml`, `storage.yml`, `versions.yml`) lists the keys Ansible uses from it, lowercased. `ansible.yml` holds Ansible-only values and merges the fragments.
-* **`roles/`**: The nine roles. Each role's `tasks/main.yml` imports named task files. Each role that installs a chart renders its values with `flux envsubst --strict` in `tasks/render.yml`.
+* **`roles/`**: The ten roles. Each role's `tasks/main.yml` imports named task files, except `trust_rebuild`, which has two entry files the playbook runs on either side of `openbao` and `opentofu`. Each role that installs a chart renders its values with `flux envsubst --strict` in `tasks/render.yml`.
   * **`k3s/tasks/registries.yml`** (tagged `flux`): Runs after Flux deploys Zot. Configures k3s's containerd to mirror docker.io, ghcr.io, quay.io and registry.k8s.io through `zot.${INTERNAL_DOMAIN}`, and to pull images named `zot.${INTERNAL_DOMAIN}/...`, such as `images/**`, trusting the Gateway's CA.
   * **`k3s/tasks/inotify.yml`**: Raises the host's inotify limits, which k3s and its pods share.
-  * **`workstation_trust/`**: Run by `workstation_trust.yml`.
+  * **`trust_rebuild/`**: Run only by `trust_rebuild.yml`.
+    * **`vars/main.yml`**: The selections the steps read when they run: the S3 users OpenBao created (named `vault-*`), the issuers of a type and the Certificates they signed, SPIRE's authorities, and the values in the `openbao-root-ca` Bundle ConfigMaps.
+    * **`tasks/retire_old_trust.yml`**: Entry before the new OpenBao. Runs `confirm.yml`, then, if asked, `reissue_certificates.yml` for `selfSigned` and `ca` issuers and `restart_workloads.yml`, then `openbao_data.yml`.
+    * **`tasks/roll_out_new_trust.yml`**: Entry after the new OpenBao. Runs `spire.yml`, `reissue_certificates.yml` for `vault` issuers, `root_bundle.yml`, `restart_workloads.yml` and `spire_revoke.yml`.
+    * **`tasks/confirm.yml`**: Stops unless the operator typed `rebuild`, and unless Secret `openbao-seal-key` exists.
+    * **`tasks/reissue_certificates.yml`**: Deletes the Secret of every Certificate an issuer of type `trust_rebuild_issuer_type` (`vault`, `selfSigned` or `ca`) signed, and waits for cert-manager to issue each new one.
+    * **`tasks/restart_workloads.yml`**: Restarts every Deployment, StatefulSet and DaemonSet with the annotation `kubectl rollout restart` sets, then waits for each rollout.
+    * **`tasks/openbao_data.yml`**: Stops OpenBao, deletes the old OpenBao's S3 users with `weed shell` and checks none remain, deletes OpenBao's storage, `terraform/openbao`'s state and the `seaweedfs-credentials` Secret OpenTofu wrote, and starts OpenBao on empty storage.
+    * **`tasks/spire.yml`**: Restarts the SPIRE server, prepares and activates a CA from the new root, and taints the old OpenBao root.
+    * **`tasks/root_bundle.yml`**: Waits until every `openbao-root-ca` Bundle ConfigMap holds the new root.
+    * **`tasks/spire_revoke.yml`**: Revokes the old OpenBao root from SPIRE's bundle.
+  * **`workstation_trust/`**: Run by `workstation_trust.yml` and as the last step of `trust_rebuild.yml`.
     * **`tasks/cas.yml`**: Reads the desktop CA from OpenBao and `openbao-local-ca` from ConfigMap `openbao-ca-bundle`.
     * **`tasks/system_trust.yml`**: Installs or removes both CAs as system anchors.
     * **`tasks/vscode_trust.yml`**: Installs or removes both CAs in the NSS database VS Code reads.
     * **`tasks/firefox.yml`**: Writes or removes the Flatpak Firefox policy.
     * **`tasks/gateway_hosts.yml`**: Waits for every Flux Kustomization, then points each HTTPRoute hostname at `GATEWAY_IP` in one `/etc/hosts` block.
-* **`extensions/molecule/`**: The Molecule scenarios. `config.yml` holds shared settings. `default/` creates and destroys the shared podman container. `molecule test --all --exclude full-playbook` runs the unit scenarios. `full-playbook/` runs the whole playbook for `e2e.yml`; its `verify.yml` checks Ansible variables against cluster-config, the PKI chain, cert-manager token grants, WAL archiving and Gateway routing. Its `side_effect.yml` verifies seal-key recovery.
+* **`extensions/molecule/`**: The Molecule scenarios. `config.yml` holds shared settings. `default/` creates and destroys the shared podman container. `molecule test --all --exclude full-playbook` runs the unit scenarios. `full-playbook/` runs the whole playbook for `e2e.yml`; its `verify.yml` checks Ansible variables against cluster-config, the PKI chain, cert-manager token grants, WAL archiving and Gateway routing. Its `side_effect.yml` rebuilds trust and verifies the resulting root, certificates, bundles, SPIRE authority, S3 identities and Grafana login.
 
 ## License
 

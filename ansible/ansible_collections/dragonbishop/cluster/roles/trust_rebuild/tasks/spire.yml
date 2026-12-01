@@ -1,0 +1,56 @@
+---
+- name: Restart SPIRE so it logs in to the new OpenBao
+  kubernetes.core.k8s:
+    state: patched
+    api_version: apps/v1
+    kind: StatefulSet
+    namespace: spire
+    name: spire-server
+    definition:
+      spec:
+        template:
+          metadata:
+            annotations:
+              kubectl.kubernetes.io/restartedAt: "{{ now(utc=true).isoformat() }}"
+    wait: true
+    wait_timeout: 300
+
+- name: Prepare a SPIRE CA from the new root
+  kubernetes.core.k8s_exec:
+    namespace: spire
+    pod: spire-server-0
+    container: spire-server
+    command: /opt/spire/bin/spire-server localauthority x509 prepare
+
+- name: Read SPIRE's authorities with the prepared CA
+  kubernetes.core.k8s_exec:
+    namespace: spire
+    pod: spire-server-0
+    container: spire-server
+    command: /opt/spire/bin/spire-server localauthority x509 show -output json
+  register: trust_rebuild_spire_show
+  changed_when: false
+
+- name: Activate the prepared CA
+  kubernetes.core.k8s_exec:
+    namespace: spire
+    pod: spire-server-0
+    container: spire-server
+    command: /opt/spire/bin/spire-server localauthority x509 activate -authorityID {{ trust_rebuild_spire_authorities.prepared.authority_id }}
+
+- name: Read SPIRE's authorities with the old CA set aside
+  kubernetes.core.k8s_exec:
+    namespace: spire
+    pod: spire-server-0
+    container: spire-server
+    command: /opt/spire/bin/spire-server localauthority x509 show -output json
+  register: trust_rebuild_spire_show
+  changed_when: false
+
+# Agents replace every SVID chained to the tainted root
+- name: Taint the old OpenBao root in SPIRE's bundle
+  kubernetes.core.k8s_exec:
+    namespace: spire
+    pod: spire-server-0
+    container: spire-server
+    command: /opt/spire/bin/spire-server upstreamauthority taint -subjectKeyID {{ trust_rebuild_spire_authorities.old.upstream_authority_subject_key_id }}

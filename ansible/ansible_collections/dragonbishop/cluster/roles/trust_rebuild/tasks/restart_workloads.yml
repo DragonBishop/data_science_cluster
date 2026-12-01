@@ -1,0 +1,33 @@
+---
+- name: List every workload
+  kubernetes.core.k8s_info:
+    api_version: apps/v1
+    kind: "{{ item }}"
+  loop: [Deployment, StatefulSet, DaemonSet]
+  register: trust_rebuild_workloads
+
+# The same annotation kubectl rollout restart sets
+- name: Restart each workload so it loads the new CAs, certificates and credentials
+  kubernetes.core.k8s:
+    state: patched
+    api_version: apps/v1
+    kind: "{{ item.0.item }}"
+    namespace: "{{ item.1.metadata.namespace }}"
+    name: "{{ item.1.metadata.name }}"
+    definition:
+      spec:
+        template:
+          metadata:
+            annotations:
+              kubectl.kubernetes.io/restartedAt: "{{ now(utc=true).isoformat() }}"
+  loop: "{{ trust_rebuild_workloads.results | subelements('resources') }}"
+  loop_control:
+    label: "{{ item.0.item }} {{ item.1.metadata.namespace }}/{{ item.1.metadata.name }}"
+
+- name: Wait for every workload to roll out
+  kubernetes.core.k8s_info:
+    api_version: apps/v1
+    kind: "{{ item }}"
+    wait: true
+    wait_timeout: 300
+  loop: [Deployment, StatefulSet, DaemonSet]

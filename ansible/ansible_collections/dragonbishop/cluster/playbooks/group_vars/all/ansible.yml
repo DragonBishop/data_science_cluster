@@ -3,6 +3,8 @@ ansible_remote_tmp: "{{ lookup('ansible.builtin.config', 'ANSIBLE_HOME') }}/tmp"
 repo_root: "{{ lookup('ansible.builtin.pipe', 'git rev-parse --show-toplevel') }}"
 kubeconfig_path: "{{ ansible_facts.env.HOME }}/.kube/config"
 flux_ci_managed_tests: "{{ lookup('ansible.builtin.env', 'FLUX_CI_MANAGED_TESTS', default='false') | bool }}"
+# Opt in with -e flux_run_core_test=true; CI runs core-test itself
+flux_run_core_test: false
 
 openbao_namespace: openbao
 openbao_pod: openbao-0

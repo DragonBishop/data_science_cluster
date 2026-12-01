@@ -1,0 +1,22 @@
+---
+- name: A trust rebuild without the typed confirmation
+  hosts: molecule
+  gather_facts: false
+  tasks:
+    - name: Refuse a confirmation other than rebuild
+      block:
+        - name: Check the confirmation yes
+          ansible.builtin.include_role:
+            name: dragonbishop.cluster.trust_rebuild
+            tasks_from: confirm
+          vars:
+            trust_rebuild_confirmation: "yes"
+
+        - name: Fail if the rebuild went past the confirmation
+          ansible.builtin.fail:
+            msg: The rebuild went on without the typed confirmation
+      rescue:
+        - name: Verify the confirmation failure
+          ansible.builtin.assert:
+            that:
+              - "'Type rebuild to replace OpenBao' in ansible_failed_result.msg"

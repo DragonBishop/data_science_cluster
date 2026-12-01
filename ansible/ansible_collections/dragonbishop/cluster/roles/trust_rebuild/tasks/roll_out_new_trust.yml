@@ -1,0 +1,68 @@
+---
+- name: Move SPIRE onto the new root
+  ansible.builtin.import_tasks: spire.yml
+
+- name: Reissue every certificate OpenBao signed
+  ansible.builtin.include_tasks: reissue_certificates.yml
+  vars:
+    trust_rebuild_issuer_type: vault
+
+- name: Wait for the new root in every namespace
+  ansible.builtin.import_tasks: root_bundle.yml
+
+- name: Restart every workload so it loads the new trust
+  ansible.builtin.import_tasks: restart_workloads.yml
+
+- name: Restart the PostgreSQL cluster so its Barman sidecars load the new trust
+  ansible.builtin.command:
+    cmd: kubectl cnpg restart postgres-cluster -n databases
+  environment:
+    KUBECONFIG: "{{ kubeconfig_path }}"
+  changed_when: true
+
+- name: Read the restart time kubectl cnpg restart set on the PostgreSQL cluster
+  kubernetes.core.k8s_info:
+    api_version: postgresql.cnpg.io/v1
+    kind: Cluster
+    namespace: databases
+    name: postgres-cluster
+  register: trust_rebuild_postgres_cluster
+
+# CNPG copies the Cluster's restart time onto each instance pod it restarts
+- name: Wait for CNPG to restart every PostgreSQL instance
+  vars:
+    trust_rebuild_postgres_restarted_at: "{{ trust_rebuild_postgres_cluster.resources[0].metadata.annotations['kubectl.kubernetes.io/restartedAt'] }}"
+  ansible.builtin.command:
+    argv:
+      - kubectl
+      - get
+      - pods
+      - --namespace=databases
+      - --selector=cnpg.io/cluster=postgres-cluster,cnpg.io/podRole=instance
+      - -o
+      - jsonpath={.items[*].metadata.annotations.kubectl\.kubernetes\.io/restartedAt}
+  environment:
+    KUBECONFIG: "{{ kubeconfig_path }}"
+  register: trust_rebuild_postgres_instance_restarts
+  changed_when: false
+  until: >-
+    trust_rebuild_postgres_instance_restarts.stdout.split()
+    | select('equalto', trust_rebuild_postgres_restarted_at) | list | length
+    == trust_rebuild_postgres_cluster.resources[0].spec.instances
+  retries: 60
+  delay: 10
+
+- name: Wait for the PostgreSQL cluster to be ready after the restart
+  kubernetes.core.k8s_info:
+    api_version: postgresql.cnpg.io/v1
+    kind: Cluster
+    namespace: databases
+    name: postgres-cluster
+    wait: true
+    wait_condition:
+      type: Ready
+      status: "True"
+    wait_timeout: 600
+
+- name: Remove the old CAs from SPIRE's bundle
+  ansible.builtin.import_tasks: spire_revoke.yml

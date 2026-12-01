@@ -9,6 +9,8 @@ ansible:
         - --extra-vars=opentofu_grafana_admin_password={{ 'full-playbook-grafana' | hash('sha256') }}
         - --extra-vars=opentofu_seaweedfs_admin_password={{ 'full-playbook-seaweedfs' | hash('sha256') }}
         - --extra-vars=opentofu_binary=${OPENTOFU_BINARY}
+        - --extra-vars=trust_rebuild_confirmation=rebuild
+        - --extra-vars=trust_rebuild_self_signed=yes
         # Testing installs the CAs
         - --extra-vars=workstation_trust_install=yes
 

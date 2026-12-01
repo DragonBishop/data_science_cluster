@@ -1,0 +1,72 @@
+---
+- name: Replace OpenBao and every certificate it signed
+  hosts: "{{ target_host | default('localhost') }}"
+  become: false
+
+  vars_prompt:
+    - name: trust_rebuild_confirmation
+      prompt: "This deletes OpenBao's data and replaces every certificate it signed. Type rebuild to continue"
+      private: false
+    - name: trust_rebuild_self_signed
+      prompt: "Also reissue the self-signed CAs cert-manager makes outside OpenBao? (yes/no)"
+      private: false
+      default: "no"
+    - name: workstation_trust_install
+      prompt: "Trust the new desktop and OpenBao CAs in the system trust store, VS Code and Flatpak Firefox? (yes/no)"
+      private: false
+      default: "yes"
+
+  tasks:
+    - name: Rebuild the trust foundation and report the new credentials
+      block:
+        - name: Check the confirmation and the seal key
+          ansible.builtin.import_role:
+            name: dragonbishop.cluster.trust_rebuild
+            tasks_from: confirm
+
+        - name: Ask for the secrets OpenTofu writes before anything is deleted
+          ansible.builtin.import_role:
+            name: dragonbishop.cluster.opentofu
+            tasks_from: prompts
+
+        - name: Retire the old trust
+          ansible.builtin.import_role:
+            name: dragonbishop.cluster.trust_rebuild
+            tasks_from: retire_old_trust
+
+        - name: Initialize the new OpenBao
+          ansible.builtin.import_role:
+            name: dragonbishop.cluster.openbao
+
+        - name: Configure the new OpenBao with OpenTofu
+          ansible.builtin.import_role:
+            name: dragonbishop.cluster.opentofu
+
+        - name: Roll out the new trust
+          ansible.builtin.import_role:
+            name: dragonbishop.cluster.trust_rebuild
+            tasks_from: roll_out_new_trust
+
+        - name: Point k3s at the new CA of Zot's Gateway certificate
+          ansible.builtin.import_role:
+            name: dragonbishop.cluster.k3s
+            tasks_from: registries
+
+        - name: Run core-test on the new trust
+          ansible.builtin.include_role:
+            name: dragonbishop.cluster.flux
+            tasks_from: core_test
+          vars:
+            flux_core_test_on_main: true
+          when: flux_run_core_test | bool
+
+        - name: Trust the new CAs on this workstation
+          ansible.builtin.import_role:
+            name: dragonbishop.cluster.workstation_trust
+      # Prints last, even when the rebuild fails
+      always:
+        - name: Report the new OpenBao credentials
+          ansible.builtin.import_tasks: tasks/openbao_credentials.yml
+
+        - name: Report the new Grafana admin login
+          ansible.builtin.import_tasks: tasks/grafana_credentials.yml

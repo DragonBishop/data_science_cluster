@@ -1,0 +1,143 @@
+---
+- name: Assert the trust after it is rebuilt
+  hosts: localhost
+  gather_facts: false
+  vars_files:
+    - ../../../roles/trust_rebuild/vars/main.yml
+  vars:
+    trust_rebuild_issuer_type: vault
+  tasks:
+    - name: Read the new OpenBao root
+      kubernetes.core.k8s_info:
+        kind: Secret
+        name: openbao-root-ca-source
+        namespace: cert-manager
+      register: trust_rebuild_new_root_secret
+      no_log: true
+
+    - name: It should replace the OpenBao root
+      ansible.builtin.assert:
+        that:
+          - trust_rebuild_new_root_secret.resources[0].data['ca.crt'] | b64decode | trim != trust_rebuild_old_root
+
+    - name: Read the cert-manager issuers after the rebuild
+      kubernetes.core.k8s_info:
+        api_version: cert-manager.io/v1
+        kind: "{{ item }}"
+      loop: [ClusterIssuer, Issuer]
+      register: trust_rebuild_issuers
+
+    - name: List Certificates from OpenBao issuers
+      kubernetes.core.k8s_info:
+        api_version: cert-manager.io/v1
+        kind: Certificate
+      register: trust_rebuild_certificates
+
+    - name: Select Certificates from OpenBao issuers
+      ansible.builtin.set_fact:
+        trust_rebuild_new_vault_certificates: >-
+          {{ trust_rebuild_issued_certificates }}
+
+    - name: It should have OpenBao-issued certificates to rebuild
+      ansible.builtin.assert:
+        that:
+          - trust_rebuild_new_vault_certificates | length > 0
+
+    - name: Read the new OpenBao-issued certificate Secrets
+      kubernetes.core.k8s_info:
+        kind: Secret
+        namespace: "{{ item.metadata.namespace }}"
+        name: "{{ item.spec.secretName }}"
+      loop: "{{ trust_rebuild_new_vault_certificates }}"
+      register: trust_rebuild_new_vault_secrets
+      no_log: true
+
+    - name: It should issue every OpenBao certificate from the new root
+      ansible.builtin.assert:
+        that:
+          - item.resources[0].data['ca.crt'] | b64decode | trim == trust_rebuild_new_root_secret.resources[0].data['ca.crt'] | b64decode | trim
+      loop: "{{ trust_rebuild_new_vault_secrets.results }}"
+      loop_control:
+        label: "{{ item.item.metadata.namespace }}/{{ item.item.spec.secretName }}"
+
+    - name: Read each self-signed certificate after the rebuild
+      kubernetes.core.k8s_info:
+        kind: Secret
+        namespace: "{{ item.0.metadata.namespace }}"
+        name: "{{ item.0.spec.secretName }}"
+      loop: "{{ trust_rebuild_old_self_signed_records }}"
+      register: trust_rebuild_new_self_signed_secrets
+      no_log: true
+
+    - name: It should replace every self-signed certificate
+      ansible.builtin.assert:
+        that:
+          - item.resources[0].data['tls.crt'] != item.item.1
+      loop: "{{ trust_rebuild_new_self_signed_secrets.results }}"
+      loop_control:
+        label: "{{ item.item.0.metadata.namespace }}/{{ item.item.0.spec.secretName }}"
+
+    - name: Read SPIRE's new authorities
+      kubernetes.core.k8s_exec:
+        namespace: spire
+        pod: spire-server-0
+        container: spire-server
+        command: /opt/spire/bin/spire-server localauthority x509 show -output json
+      register: trust_rebuild_new_spire_authorities
+      changed_when: false
+
+    - name: Read SPIRE's bundle
+      kubernetes.core.k8s_exec:
+        namespace: spire
+        pod: spire-server-0
+        container: spire-server
+        command: /opt/spire/bin/spire-server bundle show
+      register: trust_rebuild_new_spire_bundle
+      changed_when: false
+
+    - name: It should remove the old OpenBao root from SPIRE's bundle
+      ansible.builtin.assert:
+        that:
+          - trust_rebuild_old_root not in trust_rebuild_new_spire_bundle.stdout
+
+    - name: It should activate a new SPIRE authority
+      ansible.builtin.assert:
+        that:
+          - >-
+            (trust_rebuild_new_spire_authorities.stdout | from_json).active.upstream_authority_subject_key_id
+            != trust_rebuild_old_spire_authority.upstream_authority_subject_key_id
+
+    - name: List SeaweedFS S3 users after the rebuild
+      ansible.builtin.command:
+        argv: [kubectl, exec, -i, -n, seaweedfs, deploy/seaweedfs-all-in-one, -c, seaweedfs, --, weed, shell]
+        stdin: s3.user.list
+      register: trust_rebuild_new_s3_user_list
+      changed_when: false
+      no_log: true
+
+    - name: Record SeaweedFS S3 user names after the rebuild
+      ansible.builtin.set_fact:
+        trust_rebuild_new_s3_user_names: "{{ trust_rebuild_new_s3_user_list.stdout | from_json | map(attribute='name') | list }}"
+
+    - name: It should preserve SeaweedFS's static OpenBao identity
+      ansible.builtin.assert:
+        that:
+          - "'openbao' in trust_rebuild_new_s3_user_names"
+
+    - name: Read the live internal domain
+      kubernetes.core.k8s_info:
+        kind: ConfigMap
+        namespace: flux-system
+        name: cluster-config
+      register: trust_rebuild_cluster_config
+
+    - name: It should accept Grafana's new login using the workstation trust store
+      ansible.builtin.uri:
+        url: "https://grafana.{{ trust_rebuild_cluster_config.resources[0].data.INTERNAL_DOMAIN }}/api/user"
+        method: GET
+        url_username: admin
+        url_password: "{{ opentofu_grafana_admin_password }}"
+        force_basic_auth: true
+        status_code: 200
+        validate_certs: true
+      no_log: true

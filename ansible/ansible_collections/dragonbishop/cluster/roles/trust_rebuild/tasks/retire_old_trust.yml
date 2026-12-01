@@ -1,0 +1,19 @@
+---
+- name: Reissue the self-signed CAs and everything they signed
+  when: trust_rebuild_self_signed | bool
+  block:
+    - name: Reissue the self-signed CAs
+      ansible.builtin.include_tasks: reissue_certificates.yml
+      vars:
+        trust_rebuild_issuer_type: selfSigned
+
+    - name: Reissue the certificates the self-signed CAs signed
+      ansible.builtin.include_tasks: reissue_certificates.yml
+      vars:
+        trust_rebuild_issuer_type: ca
+
+    - name: Restart every workload so it loads the new self-signed CAs
+      ansible.builtin.import_tasks: restart_workloads.yml
+
+- name: Delete the old OpenBao's data and S3 users
+  ansible.builtin.import_tasks: openbao_data.yml

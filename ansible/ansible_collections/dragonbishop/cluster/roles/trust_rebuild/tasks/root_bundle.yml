@@ -1,0 +1,17 @@
+---
+- name: Read the new OpenBao root
+  kubernetes.core.k8s_info:
+    kind: Secret
+    namespace: cert-manager
+    name: openbao-root-ca-source
+  register: trust_rebuild_root_source
+
+- name: Wait for trust-manager to copy the new root into every namespace
+  kubernetes.core.k8s_info:
+    kind: ConfigMap
+    label_selectors:
+      - trust.cert-manager.io/bundle=openbao-root-ca
+  register: trust_rebuild_root_bundles
+  until: trust_rebuild_root_bundle_values == [trust_rebuild_root_source.resources[0].data['ca.crt'] | b64decode | trim]
+  retries: 60
+  delay: 5

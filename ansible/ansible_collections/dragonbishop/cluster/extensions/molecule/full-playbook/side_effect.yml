@@ -90,3 +90,12 @@
         that:
           - openbao_status_after_restart.storage_type | default('') == 'raft'
         fail_msg: "OpenBao's storage is {{ openbao_status_after_restart.storage_type | default('unknown') }}, not raft"
+
+- name: Record the trust before it is rebuilt
+  ansible.builtin.import_playbook: trust_rebuild_before.yml
+
+- name: Rebuild the trust foundation
+  ansible.builtin.import_playbook: ../../../playbooks/trust_rebuild.yml
+
+- name: Assert the trust after it is rebuilt
+  ansible.builtin.import_playbook: trust_rebuild_after.yml

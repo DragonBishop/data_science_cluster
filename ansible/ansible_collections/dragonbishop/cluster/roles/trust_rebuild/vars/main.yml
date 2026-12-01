@@ -1,0 +1,23 @@
+---
+# Each value is read when a task uses it, from the result that task's step registered
+
+# OpenBao's AWS secrets engine names every user it creates vault-*
+trust_rebuild_old_s3_users: >-
+  {{ trust_rebuild_s3_user_list.stdout | from_json
+     | map(attribute='name') | select('match', 'vault-') | list }}
+
+trust_rebuild_issuer_names: >-
+  {{ trust_rebuild_issuers.results | map(attribute='resources') | flatten
+     | selectattr('spec', 'contains', trust_rebuild_issuer_type)
+     | map(attribute='metadata.name') | unique }}
+
+trust_rebuild_issued_certificates: >-
+  {{ trust_rebuild_certificates.resources
+     | selectattr('spec.issuerRef.name', 'in', trust_rebuild_issuer_names) | list }}
+
+# States: active, prepared and old
+trust_rebuild_spire_authorities: "{{ trust_rebuild_spire_show.stdout | from_json }}"
+
+trust_rebuild_root_bundle_values: >-
+  {{ trust_rebuild_root_bundles.resources | map(attribute='data') | map('dict2items') | flatten
+     | map(attribute='value') | map('trim') | unique }}

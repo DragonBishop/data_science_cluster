@@ -1,0 +1,73 @@
+---
+- name: Record the trust before it is rebuilt
+  hosts: localhost
+  gather_facts: false
+  vars_files:
+    - ../../../roles/trust_rebuild/vars/main.yml
+  vars:
+    trust_rebuild_issuer_type: selfSigned
+  tasks:
+    - name: Read the old OpenBao root
+      kubernetes.core.k8s_info:
+        kind: Secret
+        name: openbao-root-ca-source
+        namespace: cert-manager
+      register: trust_rebuild_old_root_secret
+      no_log: true
+
+    - name: Record the old OpenBao root
+      ansible.builtin.set_fact:
+        trust_rebuild_old_root: "{{ trust_rebuild_old_root_secret.resources[0].data['ca.crt'] | b64decode | trim }}"
+
+    - name: Read SPIRE's old active authority
+      kubernetes.core.k8s_exec:
+        namespace: spire
+        pod: spire-server-0
+        container: spire-server
+        command: /opt/spire/bin/spire-server localauthority x509 show -output json
+      register: trust_rebuild_old_spire_authorities
+      changed_when: false
+
+    - name: Record SPIRE's old active authority
+      ansible.builtin.set_fact:
+        trust_rebuild_old_spire_authority: "{{ (trust_rebuild_old_spire_authorities.stdout | from_json).active }}"
+
+    - name: List the cert-manager issuers before the rebuild
+      kubernetes.core.k8s_info:
+        api_version: cert-manager.io/v1
+        kind: "{{ item }}"
+      loop: [ClusterIssuer, Issuer]
+      register: trust_rebuild_issuers
+
+    - name: List Certificates from self-signed issuers
+      kubernetes.core.k8s_info:
+        api_version: cert-manager.io/v1
+        kind: Certificate
+      register: trust_rebuild_certificates
+
+    - name: Select Certificates from self-signed issuers
+      ansible.builtin.set_fact:
+        trust_rebuild_old_self_signed_certificates: >-
+          {{ trust_rebuild_issued_certificates }}
+
+    - name: It should have self-signed certificates to rebuild
+      ansible.builtin.assert:
+        that:
+          - trust_rebuild_old_self_signed_certificates | length > 0
+
+    - name: Read the old self-signed certificate Secrets
+      kubernetes.core.k8s_info:
+        kind: Secret
+        namespace: "{{ item.metadata.namespace }}"
+        name: "{{ item.spec.secretName }}"
+      loop: "{{ trust_rebuild_old_self_signed_certificates }}"
+      register: trust_rebuild_old_self_signed_secrets
+      no_log: true
+
+    - name: Record each old self-signed certificate
+      ansible.builtin.set_fact:
+        trust_rebuild_old_self_signed_records: >-
+          {{ trust_rebuild_old_self_signed_records | default([])
+             + [[item.item, item.resources[0].data['tls.crt']]] }}
+      loop: "{{ trust_rebuild_old_self_signed_secrets.results }}"
+      no_log: true

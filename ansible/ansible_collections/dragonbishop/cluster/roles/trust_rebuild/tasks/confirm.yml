@@ -1,0 +1,22 @@
+---
+- name: Refuse to rebuild without the typed confirmation
+  ansible.builtin.assert:
+    that:
+      - trust_rebuild_confirmation == 'rebuild'
+    fail_msg: Nothing changed. Type rebuild to replace OpenBao and every certificate it signed.
+    quiet: true
+
+- name: Read the seal key Secret the rebuilt OpenBao unseals with
+  kubernetes.core.k8s_info:
+    kind: Secret
+    namespace: "{{ openbao_namespace }}"
+    name: openbao-seal-key
+  register: trust_rebuild_seal_key
+  no_log: true
+
+- name: Refuse to rebuild without the seal key
+  ansible.builtin.assert:
+    that:
+      - trust_rebuild_seal_key.resources | length == 1
+    fail_msg: Secret openbao-seal-key is missing. The rebuilt OpenBao unseals with it.
+    quiet: true

@@ -69,7 +69,7 @@
             tasks_from: core_test
             apply:
               tags: [flux]
-          when: not flux_ci_managed_tests
+          when: flux_run_core_test | bool
           tags: [flux]
       # Prints last, even when provisioning fails
       always:

@@ -50,6 +50,7 @@ Start and stop the cluster each work session, check its health, and inspect or r
 | `just status [flux] [alerts] [targets] [resources] [database]` | Print a cluster snapshot | Any time. Runs all sections by default or only the sections named below |
 | `just core-test` | Run the core integration test | After a change, or when `just status` shows a problem. Starts a `core-test` PipelineRun at the revision Flux has applied, follows its logs with `tkn`, and fails when the run fails |
 | `just stop` (`just stop --force` stops k3s even when hibernation isn't confirmed) | Stop the cluster | Each work session. Gracefully hibernates CNPG PostgreSQL, drains the node, then shuts down k3s |
+| `just trust-rebuild` | Replace OpenBao and every certificate it signed | When OpenBao loses its data or a CA is compromised. See [Rebuild the Trust Foundation](#rebuild-the-trust-foundation) |
 | `just uninstall` | Uninstall k3s and clear stale local state | Reinstalling from scratch. Runs `k3s-uninstall.sh` and clears `.local/openbao`, orphaned `terraform/openbao` state, Cilium's persistent host files, the Gateway hostnames in `/etc/hosts`, the inotify limits and the cluster's CAs in the system trust store, VS Code and Firefox. Reboot before the next `just bootstrap` |
 | `just fuzzypods` | Interactively inspect a pod | Ad hoc troubleshooting. Fuzzy-selects a pod from all namespaces and describes it |
 | `just hubble` (runs `hubble status`) / `just hubble observe --follow` | Run the Hubble CLI inside the Cilium agent | Hubble status, or real-time network and security flow inspection |
@@ -74,6 +75,24 @@ bao read seaweedfs/creds/loki        # S3 key pair scoped to Loki's bucket
 ```
 
 If your token can list roles, use `bao list database/roles` or `bao list seaweedfs/roles` to find the role you need.
+
+### Rebuild the Trust Foundation
+
+`just trust-rebuild` runs the `dragonbishop.cluster.trust_rebuild` playbook, which replaces OpenBao and every certificate it signed while the rest of the cluster keeps running. Use it when OpenBao loses its data, when an upgrade damages it, or when one of its CAs is compromised. No old root stays trusted afterwards.
+
+The playbook asks you to type `rebuild`, whether to also reissue the self-signed CAs cert-manager makes outside OpenBao, for the new state passphrase and the Postgres superuser, Grafana admin and SeaweedFS admin passwords, and whether to trust the new CAs on this workstation. It then:
+
+1. Reissues the self-signed CAs and the certificates they signed, if you asked for that, and restarts every workload.
+2. Stops OpenBao and deletes the SeaweedFS S3 users the old OpenBao created.
+3. Deletes OpenBao's storage, `terraform/openbao`'s state and Secret `seaweedfs-credentials`, keeping Secret `openbao-seal-key`.
+4. Runs the `openbao` and `opentofu` roles, which initialize OpenBao, create a new PKI root, roles and credentials, and set Grafana's stored admin password to the one you typed.
+5. Restarts SPIRE so it logs in to the new OpenBao, has it mint its CA from the new root, and taints the old OpenBao root so every SVID is replaced.
+6. Reissues every certificate an OpenBao issuer signed, by deleting its Secret, and waits for trust-manager to copy the new root into every namespace.
+7. Restarts every Deployment, StatefulSet and DaemonSet, so each loads the new CAs, certificates and credentials. CloudNativePG reloads its certificates itself.
+8. Removes the old OpenBao root from SPIRE's trust bundle.
+9. Runs `core-test`, trusts the new CAs on this workstation if you answered yes, and prints the new root token and recovery keys.
+
+Store the new root token and recovery keys the run prints. `--extra-vars` answers any prompt, for example `just trust-rebuild -e trust_rebuild_self_signed=yes`.
 
 ## Images
 

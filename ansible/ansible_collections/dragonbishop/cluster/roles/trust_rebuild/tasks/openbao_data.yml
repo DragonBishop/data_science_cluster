@@ -1,0 +1,70 @@
+---
+- name: Stop OpenBao
+  kubernetes.core.k8s_scale:
+    api_version: apps/v1
+    kind: StatefulSet
+    namespace: "{{ openbao_namespace }}"
+    name: openbao
+    replicas: 0
+    wait: true
+    wait_timeout: 300
+
+- name: List SeaweedFS's S3 users
+  ansible.builtin.command:
+    argv: [kubectl, exec, -i, -n, seaweedfs, deploy/seaweedfs-all-in-one, -c, seaweedfs, --, weed, shell]
+    stdin: s3.user.list
+  register: trust_rebuild_s3_user_list
+  changed_when: false
+
+- name: Delete the S3 users the old OpenBao created
+  ansible.builtin.command:
+    argv: [kubectl, exec, -i, -n, seaweedfs, deploy/seaweedfs-all-in-one, -c, seaweedfs, --, weed, shell]
+    stdin: "{{ trust_rebuild_old_s3_users | map('regex_replace', '^', 's3.user.delete -name ') | join('\n') }}"
+  when: trust_rebuild_old_s3_users | length > 0
+  changed_when: true
+
+- name: List SeaweedFS's S3 users again
+  ansible.builtin.command:
+    argv: [kubectl, exec, -i, -n, seaweedfs, deploy/seaweedfs-all-in-one, -c, seaweedfs, --, weed, shell]
+    stdin: s3.user.list
+  register: trust_rebuild_s3_user_list
+  changed_when: false
+
+- name: Check that no S3 user from the old OpenBao remains
+  ansible.builtin.assert:
+    that:
+      - trust_rebuild_old_s3_users | length == 0
+    fail_msg: "SeaweedFS still has S3 users from the old OpenBao: {{ trust_rebuild_old_s3_users | join(', ') }}"
+    quiet: true
+
+- name: Delete OpenBao's storage
+  kubernetes.core.k8s:
+    state: absent
+    kind: PersistentVolumeClaim
+    namespace: "{{ openbao_namespace }}"
+    name: data-openbao-0
+    wait: true
+    wait_timeout: 300
+
+- name: Delete terraform/openbao's state for the old OpenBao
+  ansible.builtin.file:
+    path: "{{ repo_root }}/terraform/openbao/{{ item }}"
+    state: absent
+  loop: [terraform.tfstate, terraform.tfstate.backup]
+
+- name: Delete the SeaweedFS admin identity OpenTofu wrote for the old OpenBao
+  kubernetes.core.k8s:
+    state: absent
+    kind: Secret
+    namespace: seaweedfs
+    name: seaweedfs-credentials
+
+# The openbao role waits for the pod and initializes it
+- name: Start OpenBao on empty storage
+  kubernetes.core.k8s_scale:
+    api_version: apps/v1
+    kind: StatefulSet
+    namespace: "{{ openbao_namespace }}"
+    name: openbao
+    replicas: 1
+    wait: false

@@ -5,7 +5,7 @@ The cluster supports two backup paths:
 * **Logical exports:** `pg_dump --format=custom` writes a compressed archive of one database to a location the administrator chooses. Restore it with `pg_restore`.
 * **Physical recovery:** CNPG archives WAL continuously and writes scheduled base backups to SeaweedFS through the Barman Cloud Plugin. A new CNPG Cluster can recover all databases and roles from a base backup and its archived WAL.
 
-OpenBao keeps no backup. OpenTofu creates everything in it: mounts, auth roles, policies, KV secrets and the PKI.
+OpenBao keeps no backup. OpenTofu creates everything in it: mounts, auth roles, policies, KV secrets and the PKI. When OpenBao loses its data or a CA is compromised, `just trust-rebuild` replaces OpenBao and every certificate it signed, and moves the cluster onto the new roots without a reinstall ([Operations](OPERATIONS.md#rebuild-the-trust-foundation)).
 
 Grafana's dashboards and settings live in database `grafana` in the same CNPG Cluster, so physical recovery restores them with the data-science database. Prometheus and Alertmanager default to `/var/lib/data-cluster/prometheus` and `/var/lib/data-cluster/alertmanager`. Their data persists on the host filesystem across pod replacements. The cluster's backup jobs exclude these directories.
 
