@@ -11,6 +11,8 @@
     TF_VAR_openbao_token: "{{ openbao_root_token }}"
     TF_VAR_state_encryption_passphrase: "{{ opentofu_state_encryption_passphrase }}"
     TF_VAR_postgres_superuser_password: "{{ opentofu_postgres_superuser_password }}"
+    TF_VAR_grafana_admin_password: "{{ opentofu_grafana_admin_password }}"
+    TF_VAR_seaweedfs_admin_password: "{{ opentofu_seaweedfs_admin_password }}"
     TF_VAR_secrets_wo_version: "{{ opentofu_secrets_wo_version }}"
     TF_VAR_seaweedfs_s3_port: "{{ seaweedfs_s3_port }}"
     TF_VAR_backup_bucket: "{{ cnpg_backup_bucket }}"

@@ -3,16 +3,6 @@
   hosts: "{{ target_host | default('localhost') }}"
   become: false
 
-  vars_prompt:
-    - name: opentofu_state_encryption_passphrase
-      prompt: "State encryption passphrase for terraform/openbao's state file"
-      private: true
-      default: ""
-    - name: opentofu_postgres_superuser_password
-      prompt: "Postgres superuser password"
-      private: true
-      default: ""
-
   pre_tasks:
     - name: Prompt for the OpenBao root token if OpenBao is already initialized
       tags: [opentofu, openbao]

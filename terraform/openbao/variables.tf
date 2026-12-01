@@ -8,9 +8,23 @@ variable "postgres_superuser_password" {
   sensitive = true
 }
 
+variable "grafana_admin_password" {
+  type        = string
+  sensitive   = true
+  ephemeral   = true
+  description = "Grafana's admin password, typed at the bootstrap prompt."
+}
+
+variable "seaweedfs_admin_password" {
+  type        = string
+  sensitive   = true
+  ephemeral   = true
+  description = "The SeaweedFS admin UI's password, typed at the bootstrap prompt."
+}
+
 variable "secrets_wo_version" {
   type        = number
-  description = "Version for the Postgres superuser password's write-only copies. Bumps only on rotation."
+  description = "Version for the write-only passwords typed at the bootstrap prompts. Bumps when one of them changes."
 }
 
 variable "seaweedfs_s3_port" {
