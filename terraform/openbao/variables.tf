@@ -10,19 +10,7 @@ variable "postgres_superuser_password" {
 
 variable "secrets_wo_version" {
   type        = number
-  description = "Version for write-only secrets (Postgres password, SeaweedFS admin key). Bumps only on rotation."
-}
-
-variable "seaweedfs_access_key" {
-  type        = string
-  sensitive   = true
-  description = "Access key of SeaweedFS's static admin identity, the secrets-aws plugin's root credential."
-}
-
-variable "seaweedfs_secret_key" {
-  type        = string
-  sensitive   = true
-  description = "Secret key of SeaweedFS's static admin identity."
+  description = "Version for the Postgres superuser password's write-only copies. Bumps only on rotation."
 }
 
 variable "seaweedfs_s3_port" {

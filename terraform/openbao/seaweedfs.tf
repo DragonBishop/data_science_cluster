@@ -1,12 +1,44 @@
 locals {
   seaweedfs_s3_url = "https://seaweedfs-all-in-one.seaweedfs.svc:${var.seaweedfs_s3_port}"
+  # Raise this to rotate SeaweedFS's admin key pair
+  seaweedfs_admin_key_revision = 1
+}
+
+resource "random_id" "seaweedfs_admin_access_key" {
+  byte_length = 10
+}
+
+ephemeral "random_password" "seaweedfs_admin_secret_key" {
+  length  = 40
+  special = false
+}
+
+# SeaweedFS's static identity, the admin the secrets-aws plugin creates IAM users with
+resource "kubernetes_secret_v1" "seaweedfs_credentials" {
+  metadata {
+    name      = "seaweedfs-credentials"
+    namespace = "seaweedfs"
+  }
+  data_wo = {
+    config = jsonencode({
+      identities = [{
+        name = "openbao"
+        credentials = [{
+          accessKey = random_id.seaweedfs_admin_access_key.hex
+          secretKey = ephemeral.random_password.seaweedfs_admin_secret_key.result
+        }]
+        actions = ["Admin", "Read", "Write", "List", "Tagging"]
+      }]
+    })
+  }
+  data_wo_revision = local.seaweedfs_admin_key_revision
 }
 
 resource "vault_aws_secret_backend" "seaweedfs" {
   path                      = "seaweedfs"
-  access_key                = var.seaweedfs_access_key
-  secret_key_wo             = var.seaweedfs_secret_key
-  secret_key_wo_version     = var.secrets_wo_version
+  access_key                = random_id.seaweedfs_admin_access_key.hex
+  secret_key_wo             = ephemeral.random_password.seaweedfs_admin_secret_key.result
+  secret_key_wo_version     = local.seaweedfs_admin_key_revision
   region                    = "us-east-1"
   iam_endpoint              = local.seaweedfs_s3_url
   sts_endpoint              = local.seaweedfs_s3_url
