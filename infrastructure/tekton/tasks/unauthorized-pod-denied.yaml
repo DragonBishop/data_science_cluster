@@ -2,11 +2,11 @@ apiVersion: tekton.dev/v1
 kind: Task
 metadata:
   name: unauthorized-pod-denied
-  namespace: tekton-pipelines
+  namespace: tekton-ci
 spec:
   params:
     - name: target
-      description: A host:port that must refuse a tekton-pipelines pod its network policy does not allow
+      description: A host:port that must refuse a tekton-ci pod its network policy does not allow
       type: string
   stepTemplate:
     image: alpine/k8s:${ALPINE_K8S_VERSION}
@@ -24,16 +24,16 @@ spec:
       script: |
         #!/usr/bin/env bash
         set -eu
-        kubectl run "$PROBE" --namespace tekton-pipelines --restart=Never \
+        kubectl run "$PROBE" --namespace tekton-ci --restart=Never \
           --image=alpine/k8s:${ALPINE_K8S_VERSION} --labels=core-test/probe=unauthorized-pod-denied \
           --command -- curl --silent --show-error --max-time 5 "telnet://$TARGET"
-        kubectl wait "pod/$PROBE" --namespace tekton-pipelines \
+        kubectl wait "pod/$PROBE" --namespace tekton-ci \
           --for=jsonpath='{.status.containerStatuses[0].state.terminated}' --timeout=2m
     - name: connection-timed-out
       script: |
         #!/usr/bin/env bash
         set -eu
-        curl_exit_code=$(kubectl get "pod/$PROBE" --namespace tekton-pipelines \
+        curl_exit_code=$(kubectl get "pod/$PROBE" --namespace tekton-ci \
           --output=jsonpath='{.status.containerStatuses[0].state.terminated.exitCode}')
         echo "curl exited with $curl_exit_code; a dropped connection times out with 28"
         [[ $curl_exit_code == 28 ]]

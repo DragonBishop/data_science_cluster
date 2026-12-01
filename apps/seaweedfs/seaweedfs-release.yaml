@@ -183,7 +183,7 @@ spec:
                 # core-test checks the S3 certificate
                 - namespaceSelector:
                     matchLabels:
-                      kubernetes.io/metadata.name: tekton-pipelines
+                      kubernetes.io/metadata.name: tekton-ci
                   podSelector:
                     matchLabels:
                       tekton.dev/pipeline: core-test
@@ -198,7 +198,7 @@ spec:
             - from:
                 - namespaceSelector:
                     matchLabels:
-                      kubernetes.io/metadata.name: tekton-pipelines
+                      kubernetes.io/metadata.name: tekton-ci
                   podSelector:
                     matchLabels:
                       tekton.dev/pipeline: core-test
@@ -213,7 +213,7 @@ spec:
             - from:
                 - namespaceSelector:
                     matchLabels:
-                      kubernetes.io/metadata.name: tekton-pipelines
+                      kubernetes.io/metadata.name: tekton-ci
                   podSelector:
                     matchLabels:
                       tekton.dev/pipeline: core-test
@@ -228,7 +228,7 @@ spec:
             - from:
                 - namespaceSelector:
                     matchLabels:
-                      kubernetes.io/metadata.name: tekton-pipelines
+                      kubernetes.io/metadata.name: tekton-ci
                   podSelector:
                     matchLabels:
                       tekton.dev/pipeline: core-test

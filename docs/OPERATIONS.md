@@ -15,6 +15,7 @@ Organized to match the justfile's own section layout (`just --list --unsorted` s
 | `just install` | Install every dependency group and extra from the lockfile |
 | `just update` | Update packages and the lockfile |
 | `just git-setup` | Install the pre-commit hooks with `prek` |
+| `just test-bash` | Run the bash scripts' bats tests in `tests/bash/` |
 | `flux build kustomization <name> --path ./<path> --kustomization-file ./clusters/local/<name>.yaml` | Render a Kustomization the way Flux applies it, with cluster-config values from the running cluster |
 | `flux build kustomization <name> --path ./<path> --kustomization-file ./clusters/local/<name>.yaml --dry-run` | Render a Kustomization before the cluster has it, leaving `${VAR}` placeholders in place |
 
@@ -37,7 +38,7 @@ A `just bootstrap` run that provisions Flux (untagged or `--tags flux`) ends wit
 
 Flux follows `main`. To test a pull request on the workstation, point Flux at its branch with `FLUX_GIT_BRANCH=<branch> just bootstrap --tags flux`. Each commit Flux then applies from that branch starts `core-test-<sha>` through Trigger `pull-request`. Run `just bootstrap --tags flux` without `FLUX_GIT_BRANCH` to return Flux to `main`.
 
-GitHub e2e runs `code-quality` after provisioning. To run it manually with `tkn pipeline start`, use namespace `tekton-pipelines`, service account `code-quality`, the Flux source revision as the `revision` parameter and a PVC-backed workspace named `source`.
+GitHub e2e runs `code-quality` after provisioning. To run it manually with `tkn pipeline start`, use namespace `tekton-ci`, service account `code-quality`, the Flux source revision as the `revision` parameter and a PVC-backed workspace named `source`.
 
 ## Cluster Lifecycle
 
@@ -45,7 +46,7 @@ Start and stop the cluster each work session, check its health, and inspect or r
 
 | Command | Operation | When |
 | --- | --- | --- |
-| `just start` | Start the cluster | Each work session. Starts k3s, uncordons the node so the pods `just stop` drained are replaced, checks that OpenBao unsealed itself, wakes `postgres-cluster` from hibernation, resumes its scheduled backups, and checks the kubectl and cnpg plugin versions |
+| `just start` | Start the cluster | Each work session. Starts k3s, uncordons the node so the pods `just stop` drained are replaced, checks that OpenBao unsealed itself, wakes `postgres-cluster` from hibernation, waits up to 20 minutes for it to become Ready before resuming scheduled backups, and checks the kubectl and cnpg plugin versions |
 | `just status [flux] [alerts] [targets] [resources] [database]` | Print a cluster snapshot | Any time. Runs all sections by default or only the sections named below |
 | `just core-test` | Run the core integration test | After a change, or when `just status` shows a problem. Starts a `core-test` PipelineRun at the revision Flux has applied, follows its logs with `tkn`, and fails when the run fails |
 | `just stop` (`just stop --force` stops k3s even when hibernation isn't confirmed) | Stop the cluster | Each work session. Gracefully hibernates CNPG PostgreSQL, drains the node, then shuts down k3s |

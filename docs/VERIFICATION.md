@@ -169,7 +169,7 @@ After `just workstation-trust`, each of these opens without a certificate warnin
 | UI | Command | Expected result |
 | --- | --- | --- |
 | Hubble UI | `just ui hubble` | The namespace list and a live service map |
-| Tekton Dashboard | `just ui tekton` | PipelineRuns in `tekton-pipelines`, read-only |
+| Tekton Dashboard | `just ui tekton` | PipelineRuns in `tekton-ci` |
 | OpenBao UI | `just ui openbao` | OpenBao's sign-in page |
 | Grafana | `https://grafana.<INTERNAL_DOMAIN>` | Grafana's sign-in page |
 | Zot UI | `just ui zot` | The repository list, browsable without a login |
@@ -198,7 +198,7 @@ kubectl get tracingpolicy sensitive-files
 kubectl get httproute,backendtlspolicy -n observability
 ```
 
-The four `kube-prometheus-stack-*` Kustomizations, `loki`, `alloy`, `tetragon-server` and `tetragon-config` should be Ready and every pod Running. The HTTPRoute and BackendTLSPolicy should report `Accepted=True`.
+The four `kube-prometheus-stack-*` Kustomizations, `loki`, `alloy`, `tetragon-server` and `tetragon-policies` should be Ready and every pod Running. The HTTPRoute and BackendTLSPolicy should report `Accepted=True`.
 
 Sign in to Grafana at `https://grafana.<INTERNAL_DOMAIN>` as `admin`. Run `just bao-shell --login` with a token that can read `secret/grafana/admin`, then read the password:
 

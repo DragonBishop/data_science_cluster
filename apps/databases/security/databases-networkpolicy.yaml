@@ -85,7 +85,7 @@ spec:
     # core-test checks the server certificate and logins
     - fromEndpoints:
         - matchLabels:
-            k8s:io.kubernetes.pod.namespace: tekton-pipelines
+            k8s:io.kubernetes.pod.namespace: tekton-ci
             tekton.dev/pipeline: core-test
       toPorts:
         - ports:
@@ -109,7 +109,7 @@ spec:
             - key: k8s:io.kubernetes.pod.namespace
               operator: Exists
         - matchLabels:
-            k8s:io.kubernetes.pod.namespace: tekton-pipelines
+            k8s:io.kubernetes.pod.namespace: tekton-ci
             tekton.dev/pipeline: core-test
       toPorts:
         - ports:

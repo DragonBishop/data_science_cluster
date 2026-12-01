@@ -2,7 +2,7 @@ apiVersion: tekton.dev/v1
 kind: Pipeline
 metadata:
   name: core-test
-  namespace: tekton-pipelines
+  namespace: tekton-ci
 spec:
   params:
     - name: revision
@@ -51,7 +51,7 @@ spec:
         name: loki-logs
       params:
         - name: query
-          value: '{namespace="tekton-pipelines"} | pod="$(tasks.flux-ready.results.pod-name)"'
+          value: '{namespace="tekton-ci"} | pod="$(tasks.flux-ready.results.pod-name)"'
     - name: tetragon-events
       runAfter: [flux-ready]
       taskRef:
@@ -111,9 +111,9 @@ spec:
               - postgres-cluster-rw.databases.svc.cluster.local:5432
               - seaweedfs-s3.seaweedfs.svc.cluster.local:9000
               - el-flux-events.tekton-triggers.svc.cluster.local:8443
-              - tekton-pipelines-webhook.tekton.svc.cluster.local:443
-              - tekton-triggers-webhook.tekton.svc.cluster.local:443
-              - tekton-triggers-core-interceptors.tekton.svc.cluster.local:8443
+              - tekton-pipelines-webhook.tekton-pipelines.svc.cluster.local:443
+              - tekton-triggers-webhook.tekton-pipelines.svc.cluster.local:443
+              - tekton-triggers-core-interceptors.tekton-pipelines.svc.cluster.local:8443
               - kube-prometheus-stack-grafana.observability.svc.cluster.local:3000
               - kube-prometheus-stack-prometheus.observability.svc.cluster.local:9090
               - kube-prometheus-stack-alertmanager.observability.svc.cluster.local:9093

@@ -7,7 +7,7 @@ spec:
   interval: 1h
   retryInterval: 1m
   dependsOn:
-    - name: openbao-server
+    - name: openbao
     - name: seaweedfs
     - name: secrets-store-csi-driver
     - name: cluster-config

@@ -2,7 +2,7 @@ apiVersion: v1
 kind: ConfigMap
 metadata:
   name: image-build-config
-  namespace: tekton-pipelines
+  namespace: tekton-ci
 data:
   # One-shot SVID for source-controller and OpenBao
   spiffe-helper.conf: |

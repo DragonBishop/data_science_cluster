@@ -59,7 +59,7 @@
 │       ├── lint.yml                     # Ruff, ansible-lint, tofu fmt, ShellCheck, Renovate config, zizmor
 │       ├── release.yml                  # PR-title lint + release-please + git-cliff changelog
 │       ├── semgrep.yml                  # Semgrep SAST and supply-chain scan
-│       └── tests.yml                    # pytest, Molecule unit scenarios, tofu test
+│       └── tests.yml                    # pytest, bats, Molecule unit scenarios, tofu test
 ├── ansible/
 │   └── ansible_collections/
 │       └── dragonbishop/cluster/        # The bootstrap playbook, its roles and their Molecule scenarios
@@ -159,17 +159,16 @@
 │       ├── kube-prometheus-stack-state.yaml    # Kustomization → infrastructure/kube-prometheus-stack/state/
 │       ├── loki.yaml                    # Kustomization → infrastructure/loki/
 │       ├── namespaces.yaml              # Kustomization → infrastructure/namespaces/
-│       ├── openbao-server.yaml          # Kustomization → infrastructure/openbao/server/
+│       ├── openbao.yaml                 # Kustomization → infrastructure/openbao/
 │       ├── openbao-snapshot.yaml        # Kustomization → infrastructure/openbao/snapshot/
 │       ├── seaweedfs.yaml               # Kustomization → apps/seaweedfs/
 │       ├── secrets-store-csi-driver.yaml # Kustomization → infrastructure/secrets-store-csi-driver/
 │       ├── spire.yaml                   # Kustomization → infrastructure/spire/
+│       ├── tekton-ci.yaml               # Kustomization → infrastructure/tekton/pipelines/
 │       ├── tekton-config.yaml           # Kustomization → infrastructure/tekton/config/
 │       ├── tekton-operator.yaml         # Kustomization → infrastructure/tekton/operator/
-│       ├── tekton-pipelines.yaml        # Kustomization → infrastructure/tekton/pipelines/
-│       ├── tekton-tasks.yaml            # Kustomization → infrastructure/tekton/tasks/
 │       ├── tekton-triggers.yaml         # Kustomization → infrastructure/tekton/triggers/
-│       ├── tetragon-config.yaml         # Kustomization → infrastructure/tetragon/config/
+│       ├── tetragon-policies.yaml       # Kustomization → infrastructure/tetragon/policies/
 │       ├── tetragon-server.yaml         # Kustomization → infrastructure/tetragon/server/
 │       ├── trust-manager.yaml           # Kustomization → infrastructure/trust-manager/
 │       └── zot.yaml                     # Kustomization → infrastructure/zot/
@@ -277,11 +276,14 @@
 │   │   ├── kustomization.yaml
 │   │   └── namespaces.yaml
 │   ├── openbao/
-│   │   ├── server/
+│   │   ├── kustomization.yaml
+│   │   ├── security/
 │   │   │   ├── kustomization.yaml
 │   │   │   ├── openbao-issuers.yaml
+│   │   │   └── openbao-networkpolicy.yaml
+│   │   ├── server/
+│   │   │   ├── kustomization.yaml
 │   │   │   ├── openbao-localhost.yaml
-│   │   │   ├── openbao-networkpolicy.yaml
 │   │   │   ├── openbao-release.yaml
 │   │   │   ├── openbao-tls.yaml
 │   │   │   └── openbao-values.yaml
@@ -307,22 +309,20 @@
 │   │       ├── kustomization.yaml
 │   │       ├── spire-release.yaml
 │   │       └── spire-values.yaml
-│   ├── tekton/                          # Tekton, one Kustomization per subdirectory
+│   ├── tekton/                          # Tekton, one Kustomization per subdirectory except tasks/
 │   │   ├── config/
 │   │   │   ├── kustomization.yaml
 │   │   │   ├── tekton-config.yaml
-│   │   │   └── tekton-networkpolicy.yaml
-│   │   ├── dashboard/                   # upstream read-only Tekton Dashboard release
-│   │   │   ├── kustomization.yaml
 │   │   │   ├── tekton-dashboard-localhost.yaml
-│   │   │   └── tekton-dashboard-tls.yaml
+│   │   │   ├── tekton-dashboard-tls.yaml
+│   │   │   └── tekton-pipelines-networkpolicy.yaml
 │   │   ├── operator/
 │   │   │   ├── kustomization.yaml
 │   │   │   └── tekton-operator-release.yaml
-│   │   ├── pipelines/                   # one folder per Pipeline, with its ServiceAccount and RBAC
+│   │   ├── pipelines/                   # namespace tekton-ci: its policy files and one folder per Pipeline
 │   │   │   ├── kustomization.yaml
-│   │   │   ├── tekton-pipelines-admission.yaml
-│   │   │   ├── tekton-pipelines-networkpolicy.yaml
+│   │   │   ├── tekton-ci-admission.yaml
+│   │   │   ├── tekton-ci-networkpolicy.yaml
 │   │   │   ├── code-quality/
 │   │   │   │   ├── code-quality-pipeline.yaml
 │   │   │   │   ├── code-quality-rbac.yaml
@@ -336,7 +336,7 @@
 │   │   │       ├── image-build-pipeline.yaml
 │   │   │       ├── image-build-rbac.yaml
 │   │   │       └── kustomization.yaml
-│   │   ├── tasks/                       # reusable Task definitions
+│   │   ├── tasks/                       # reusable Task definitions, applied with pipelines/
 │   │   │   ├── ca-bundles.yaml
 │   │   │   ├── client-login.yaml
 │   │   │   ├── delete-probes.yaml
@@ -366,12 +366,12 @@
 │   │       ├── trigger-image-build.yaml
 │   │       └── trigger-pull-request.yaml
 │   ├── tetragon/                        # Runtime observation, one Kustomization per subdirectory
-│   │   ├── config/
+│   │   ├── policies/
 │   │   │   ├── kustomization.yaml
-│   │   │   └── tetragon-config.yaml
+│   │   │   ├── tetragon-monitors.yaml
+│   │   │   └── tetragon-policies.yaml
 │   │   └── server/
 │   │       ├── kustomization.yaml
-│   │       ├── tetragon-monitors.yaml
 │   │       ├── tetragon-release.yaml
 │   │       └── tetragon-values.yaml
 │   ├── trust-manager/
@@ -411,13 +411,19 @@
 │       └── versions.tf
 ├── tests/
 │   ├── __init__.py
+│   ├── bash/                            # bats tests of src/bash/
+│   │   ├── preflight.bats               # Exercises preflight behavior with fake host commands
+│   │   ├── setup-firewall.bats          # Checks firewall setup and read-only checks
+│   │   ├── start-cluster.bats           # Checks start, resume and sealed-OpenBao behavior
+│   │   ├── stop-cluster.bats            # Checks hibernation, drain, force and stop behavior
+│   │   └── test_helper.bash             # Isolates PATH and creates fake host commands
 │   ├── conftest.py
 │   ├── test_network_policy.py
 │   └── test_openbao_credential_output.py
 ├── .copier-answers.yml                  # Records copier template + answers, for future `copier update`
 ├── .gitattributes
 ├── .gitignore
-├── .pre-commit-config.yaml              # pre-commit/prek hooks, ansible-lint included
+├── .pre-commit-config.yaml              # pre-commit/prek hooks, ansible-lint and bats included
 ├── .python-version
 ├── .release-please-manifest.json        # The cluster's current release version
 ├── .trivyignore.yaml                    # Trivy findings accepted by design, with their reasons
@@ -449,10 +455,10 @@
 * **`.github/`**
   * **`ISSUE_TEMPLATE/`**: Issue templates for bug reports, documentation updates, feature proposals, and technical-debt resolution.
   * **`workflows/e2e.yml`**: On manual runs and pull requests that touch the cluster, this workflow, devcontainer files or `.trivyignore.yaml`, runs the `full-playbook` Molecule scenario on Ubuntu 26.04 and in Fedora 44 and Arch Lima VMs. Flux follows the tested branch. After Molecule finishes, the workflow uses the pinned `tkn` release to run `core-test` and `code-quality` at the Flux source revision. It streams the PipelineRun logs and fails the job if a run fails. Uses the Flux GitHub App through the `FLUX_GITHUB_APP_*` repository secrets.
-  * **`workflows/lint.yml`**: On pull requests, runs Ruff, ansible-lint, `tofu fmt -check` on `terraform/`, ShellCheck on `src/bash/*.sh`, and `renovate-config-validator --strict`. Zizmor audits `.github/workflows/` offline. The local pre-commit hooks also check Markdown, YAML and whitespace.
+  * **`workflows/lint.yml`**: On pull requests, runs Ruff, ansible-lint, `tofu fmt -check` on `terraform/`, ShellCheck on `src/bash/*.sh`, and `renovate-config-validator --strict`. Zizmor audits `.github/workflows/` offline. The local pre-commit hooks also check Markdown, YAML and whitespace, and run the bats tests when `src/bash/` or `tests/bash/` changes.
   * **`workflows/release.yml`**: On pull requests, lints the PR title against Conventional Commits (`amannn/action-semantic-pull-request`). On push to `main`, `release-please` opens or updates a release PR, and `git-cliff` commits `docs/CHANGELOG.md`, plus the collection's own `CHANGELOG.md` (the commits that touched `ansible/`, back to the roles' playbook days), onto that PR's branch.
   * **`workflows/semgrep.yml`**: On pull requests and pushes to `main`, runs `semgrep ci` in the pinned `semgrep/semgrep` image as the `semgrep/ci` job, reporting to semgrep.dev through `SEMGREP_APP_TOKEN`.
-  * **`workflows/tests.yml`**: On pull requests, via `astral-sh/setup-uv`, runs `pytest` and every Molecule unit scenario against root's podman (`molecule test --all --exclude full-playbook`), and `tofu validate` and `tofu test` in `terraform/openbao`.
+  * **`workflows/tests.yml`**: On pull requests, via `astral-sh/setup-uv`, runs `pytest`, installs Bats on Ubuntu and runs the script behavior tests in `tests/bash/`, every Molecule unit scenario against root's podman (`molecule test --all --exclude full-playbook`), and `tofu validate` and `tofu test` in `terraform/openbao`.
 
 ### Ansible
 
@@ -523,18 +529,16 @@
   * **`kube-prometheus-stack-state.yaml`**: Kustomization → `infrastructure/kube-prometheus-stack/state/`
   * **`loki.yaml`**: Kustomization → `infrastructure/loki/`
   * **`namespaces.yaml`**: Kustomization → `infrastructure/namespaces/`
-  * **`openbao-server.yaml`**: Kustomization → `infrastructure/openbao/server/`
+  * **`openbao.yaml`**: Kustomization → `infrastructure/openbao/`
   * **`openbao-snapshot.yaml`**: Kustomization → `infrastructure/openbao/snapshot/`
   * **`seaweedfs.yaml`**: Kustomization → `apps/seaweedfs/`
   * **`secrets-store-csi-driver.yaml`**: Kustomization → `infrastructure/secrets-store-csi-driver/`
   * **`spire.yaml`**: Kustomization → `infrastructure/spire/`
+  * **`tekton-ci.yaml`**: Kustomization → `infrastructure/tekton/pipelines/`
   * **`tekton-config.yaml`**: Kustomization → `infrastructure/tekton/config/`
-  * **`tekton-dashboard.yaml`**: Kustomization → `infrastructure/tekton/dashboard/`
   * **`tekton-operator.yaml`**: Kustomization → `infrastructure/tekton/operator/`
-  * **`tekton-pipelines.yaml`**: Kustomization → `infrastructure/tekton/pipelines/`
-  * **`tekton-tasks.yaml`**: Kustomization → `infrastructure/tekton/tasks/`
   * **`tekton-triggers.yaml`**: Kustomization → `infrastructure/tekton/triggers/`
-  * **`tetragon-config.yaml`**: Kustomization → `infrastructure/tetragon/config/`
+  * **`tetragon-policies.yaml`**: Kustomization → `infrastructure/tetragon/policies/`
   * **`tetragon-server.yaml`**: Kustomization → `infrastructure/tetragon/server/`
   * **`trust-manager.yaml`**: Kustomization → `infrastructure/trust-manager/`
   * **`zot.yaml`**: Kustomization → `infrastructure/zot/`
@@ -592,11 +596,12 @@
 * **`cert-manager/`**: `cert-manager-release.yaml`, `cert-manager-values.yaml` (the Helm values the `cert_manager` role and the HelmRelease share, through ConfigMap `cert-manager-values`), `kustomization.yaml`
   * **`cert-manager-networkpolicy.yaml`**: `cert-manager`'s policy file. It admits Prometheus to cert-manager's metrics on 9402, and Prometheus to trust-manager's Ghostunnel sidecar on 9445. It denies every source, the host included, on trust-manager's plaintext metrics port 9402.
 * **`trust-manager/`**: trust-manager in `cert-manager`. Copies CA certificates from Secrets in `cert-manager` into ConfigMaps and Secrets in every namespace labelled `data-cluster/ca-bundles`. Values shared with the Ansible role through ConfigMap `trust-manager-values`.
-* **`openbao/`**: In-cluster OpenBao, in two Flux Kustomizations, one per subfolder. `openbao-snapshot` depends on `seaweedfs` and `secrets-store-csi-driver`, which depend on `openbao-server`, so the two can't be one Kustomization.
-  * **`server/`**: The Flux `Kustomization` `openbao-server` (`clusters/local/openbao-server.yaml`). The `openbao` Ansible role applies the same files before Flux exists.
+* **`openbao/`**: In-cluster OpenBao. The Flux `Kustomization` `openbao` (`clusters/local/openbao.yaml`) applies `security/` and `server/`, and the `openbao` Ansible role applies the same files before Flux exists. `openbao-snapshot` depends on `seaweedfs` and `secrets-store-csi-driver`, which depend on `openbao`, so `snapshot/` has its own Kustomization.
+  * **`security/`**: OpenBao's issuers and their RBAC, and its network policy.
     * **`openbao-issuers.yaml`**: The OpenBao ClusterIssuers, the namespaced Role/RoleBinding allowing cert-manager to request only its own account's token, and the local CA `openbao-local-ca`, name-constrained to `openbao-server-cert`'s names and `127.0.0.1`. It also holds the desktop CA's Issuer `openbao-desktop-issuer` in `gateway`, `kube-system`, `observability` and `tekton-pipelines`, each with ServiceAccount `openbao-desktop-issuer` and a Role/RoleBinding letting cert-manager request that account's token. Each Issuer logs in as its own OpenBao role `desktop-issuer-<namespace>-role`.
-    * **`openbao-localhost.yaml`**: CiliumLocalRedirectPolicy `openbao-localhost`, which serves OpenBao to the host on `127.0.0.1`.
     * **`openbao-networkpolicy.yaml`**: `openbao`'s policy file.
+  * **`server/`**: The OpenBao HelmRelease, its values, certificates and Bundles, and its localhost redirect.
+    * **`openbao-localhost.yaml`**: CiliumLocalRedirectPolicy `openbao-localhost`, which serves OpenBao to the host on `127.0.0.1`.
     * **`openbao-release.yaml`**: HelmRepository and HelmRelease `openbao`, which reads `openbao-values.yaml` through ConfigMap `openbao-values`. Its Flux-only values turn the chart's ServiceMonitor on, and a post-renderer points it at container port `metrics` (8204), which the `openbao-internal` Service doesn't list.
     * **`openbao-tls.yaml`**: OpenBao's server certificate, the `openbao-ca-bundle` Bundle, Bundle `openbao-issuer-ca` (OpenBao's CA as a Secret in `gateway`, `kube-system`, `observability` and `tekton-pipelines`, for their desktop Issuers), and the `openbao-root-ca` Bundle.
     * **`openbao-values.yaml`**: The chart's values. API on 8200, metrics-only listener on 8204. Downloads the secrets-aws plugin at startup. Integrated Storage (Raft), `static` seal from Secret `openbao-seal-key`, snapshot agent on `OPENBAO_SNAPSHOT_SCHEDULE`.
@@ -621,7 +626,7 @@
 #### Observability
 
 * **`kube-prometheus-stack/`**: Prometheus, Alertmanager, Grafana, kube-state-metrics and node-exporter in `observability` (node-exporter in `node-exporter`), in four Flux Kustomizations, one per subdirectory, listed in the order Flux applies them.
-  * **`crds/`**: The Flux `Kustomization` `kube-prometheus-stack-crds` (`clusters/local/kube-prometheus-stack-crds.yaml`). `cert-manager`, `trust-manager`, `cilium-hubble` and `openbao-server` depend on it before they turn their chart monitors on.
+  * **`crds/`**: The Flux `Kustomization` `kube-prometheus-stack-crds` (`clusters/local/kube-prometheus-stack-crds.yaml`). `cert-manager`, `trust-manager`, `cilium-hubble` and `openbao` depend on it before they turn their chart monitors on.
     * **`prometheus-crds-release.yaml`**: HelmRepository `prometheus-community` and HelmRelease `prometheus-crds`, the kube-prometheus-stack chart with every component off, which installs and upgrades only the Prometheus Operator CRDs.
   * **`security/`**: The Flux `Kustomization` `kube-prometheus-stack-security` (`clusters/local/kube-prometheus-stack-security.yaml`). It holds the stack's certificates and the namespace's network policy.
     * **`kube-prometheus-stack-tls.yaml`**: Certificate `prometheus-web-tls` from `observability`'s `openbao-desktop-issuer`, and `alertmanager-web-tls` and `grafana-tls` from `openbao-pki-issuer`, which Prometheus, Alertmanager and Grafana serve HTTPS with, and BackendTLSPolicy `grafana`, which has the shared Gateway verify Grafana against `openbao-root-ca`.
@@ -650,51 +655,50 @@
   * **`alloy-tls.yaml`**: Certificate `alloy-tls` from `openbao-pki-issuer`, which Alloy's HTTP server serves.
   * **`alloy-values.yaml`**: The chart's values and Alloy's configuration. Alloy collects pod logs and Kubernetes events (kept only an hour by Kubernetes), labels them and pushes them to Loki over verified HTTPS.
   * **`kustomization.yaml`**: Lists the files and generates ConfigMap `alloy-values` from `alloy-values.yaml`.
-* **`tetragon/`**: Tetragon in `kube-system`, in two Flux Kustomizations, one per subdirectory. The operator registers the TracingPolicy CRD at runtime, so the policy applies after the release.
-  * **`server/`**: The Flux `Kustomization` `tetragon-server` (`clusters/local/tetragon-server.yaml`).
+* **`tetragon/`**: Tetragon in `kube-system`, in two Flux Kustomizations, one per subdirectory. The operator registers the TracingPolicy CRD at runtime, so the policies apply after the release.
+  * **`policies/`**: The Flux `Kustomization` `tetragon-policies` (`clusters/local/tetragon-policies.yaml`), applied after `tetragon-server`. It holds the TracingPolicies and the alerts about them.
     * **`tetragon-monitors.yaml`**: PrometheusRule `tetragon`, with two alerts:
       * `TetragonPolicyNotLoaded` fires when a TracingPolicy isn't enabled on a node.
       * `SensitiveFileAccess` fires when a process in a pod reads or writes a file that TracingPolicy `sensitive-files` watches. The alert names the namespace, pod and binary. Host processes are left out.
+    * **`tetragon-policies.yaml`**: TracingPolicy `sensitive-files`, which observes reads and writes of `/etc/shadow`, `/etc/gshadow`, `/etc/sudoers` and `/root/.ssh/` and blocks nothing.
+  * **`server/`**: The Flux `Kustomization` `tetragon-server` (`clusters/local/tetragon-server.yaml`).
     * **`tetragon-release.yaml`**: HelmRelease `tetragon`. Post-renderer adds Ghostunnel sidecars to the agent and operator and points ServiceMonitors at them.
     * **`tetragon-values.yaml`**: The chart's values. Metrics bind to `127.0.0.1`, the health gRPC listener is off and the probes use `tetra status` over the agent's unix socket. Events go to stdout, which Alloy ships to Loki.
-  * **`config/`**: The Flux `Kustomization` `tetragon-config` (`clusters/local/tetragon-config.yaml`).
-    * **`tetragon-config.yaml`**: TracingPolicy `sensitive-files`, which observes reads and writes of `/etc/shadow`, `/etc/gshadow`, `/etc/sudoers` and `/root/.ssh/` and blocks nothing.
 
 #### CI
 
-* **`tekton/`**: Tekton, in six Flux Kustomizations, one per subdirectory. The `TektonConfig` installs Pipelines and Triggers into `tekton`. Tasks, Pipelines and their runs go in `tekton-pipelines`.
-  * **`dashboard/`**: The Flux `Kustomization` `tekton-dashboard` (`clusters/local/tekton-dashboard.yaml`), applied after `tekton-config` and `openbao-server`. The Dashboard runs in `tekton-pipelines`.
-    * **`kustomization.yaml`**: The upstream read-only Tekton Dashboard release. Renovate bumps its URL version. One patch points it at the `tekton` namespace; another adds `localhost-tls` (Ghostunnel forwarding to the Dashboard).
-    * **`tekton-dashboard-localhost.yaml`**: CiliumLocalRedirectPolicy `tekton-dashboard-localhost`, which sends the workstation's `127.0.0.1:12001` to the Dashboard's `localhost-tls` container on 8443.
-    * **`tekton-dashboard-tls.yaml`**: Certificate `tekton-dashboard-localhost-tls` for `localhost` from the `tekton-pipelines` namespace's `openbao-desktop-issuer`.
+* **`tekton/`**: Tekton, in four Flux Kustomizations, one per subdirectory except `tasks/`, which `pipelines/` applies. The `TektonConfig` installs Pipelines and Triggers into `tekton-pipelines`, where the Dashboard also runs. Tasks, Pipelines and their runs go in `tekton-ci`.
   * **`operator/`**: The Flux `Kustomization` `tekton-operator` (`clusters/local/tekton-operator.yaml`). It is its own Kustomization so the `TektonConfig` CRD exists before `tekton-config` applies one.
     * **`tekton-operator-release.yaml`**: The Tekton Operator in the `tekton-operator` namespace. Its post-renderer sets `tekton-operator-observability` to push OTLP to Prometheus's receiver and mounts `openbao-root-ca`, which the operator and its webhook verify Prometheus against.
-  * **`config/`**: The Flux `Kustomization` `tekton-config` (`clusters/local/tekton-config.yaml`).
-    * **`tekton-config.yaml`**: The `TektonConfig` for Pipelines, Triggers and the run pruner, with Pipelines-as-Code off. Tekton's deployments and the EventListener push OTLP metrics to Prometheus, verified against `openbao-root-ca`.
-    * **`tekton-networkpolicy.yaml`**: `tekton`'s policy file, which lets the remote resolvers reach their source hosts and EventListener `flux-events` reach the Triggers core interceptors.
-  * **`pipelines/`**: The Flux `Kustomization` `tekton-pipelines` (`clusters/local/tekton-pipelines.yaml`). It holds the namespace's admission and network policy files and one folder per Pipeline, each with its ServiceAccount and RBAC.
-    * **`tekton-pipelines-admission.yaml`**: ValidatingAdmissionPolicy `run-serviceaccounts` and its binding to `tekton-pipelines`. A PipelineRun or TaskRun that names ServiceAccount `core-test`, `code-quality` or `image-build` is admitted only from `system:admin`, EventListener `flux-events`'s ServiceAccount or the Tekton Pipelines controller.
-    * **`tekton-pipelines-networkpolicy.yaml`**: `tekton-pipelines`' policy file, which lets TaskRun pods reach their source hosts (the Tekton Dashboard release host included, for `manifests`' kustomize build) and `image-build`'s build pod reach PyPI.
+  * **`config/`**: The Flux `Kustomization` `tekton-config` (`clusters/local/tekton-config.yaml`), applied after `openbao`, whose `openbao-desktop-issuer` signs the Dashboard's certificate.
+    * **`tekton-config.yaml`**: The `TektonConfig` for Pipelines, Triggers, the Dashboard and the run pruner, with Pipelines-as-Code off. Profile `all` installs the Dashboard, which can start, rerun and cancel runs. Its options set the Dashboard's resources and add `localhost-tls` (Ghostunnel forwarding to the Dashboard). Tekton's deployments and the EventListener push OTLP metrics to Prometheus, verified against `openbao-root-ca`.
+    * **`tekton-dashboard-localhost.yaml`**: CiliumLocalRedirectPolicy `tekton-dashboard-localhost`, which sends the workstation's `127.0.0.1:12001` to the Dashboard's `localhost-tls` container on 8443.
+    * **`tekton-dashboard-tls.yaml`**: Certificate `tekton-dashboard-localhost-tls` for `localhost` from the `tekton-pipelines` namespace's `openbao-desktop-issuer`.
+    * **`tekton-pipelines-networkpolicy.yaml`**: `tekton-pipelines`' policy file, which lets the remote resolvers reach their source hosts and EventListener `flux-events` reach the Triggers core interceptors.
+  * **`pipelines/`**: The Flux `Kustomization` `tekton-ci` (`clusters/local/tekton-ci.yaml`). It applies `tekton-ci`'s admission and network policy files, one folder per Pipeline, each with its ServiceAccount and RBAC, and the Tasks in `../tasks`.
+    * **`kustomization.yaml`**: Lists the policy files, the Pipeline folders and `../tasks`, which puts the Tasks in the same Flux Kustomization.
+    * **`tekton-ci-admission.yaml`**: ValidatingAdmissionPolicy `run-serviceaccounts` and its binding to `tekton-ci`. A PipelineRun or TaskRun that names ServiceAccount `core-test`, `code-quality` or `image-build` is admitted only from `system:admin`, EventListener `flux-events`'s ServiceAccount, the Tekton Pipelines controller or the Tekton Dashboard.
+    * **`tekton-ci-networkpolicy.yaml`**: `tekton-ci`'s policy file, which lets TaskRun pods reach their source hosts and `image-build`'s build pod reach PyPI.
     * **`code-quality/`**: The `code-quality` Pipeline and its RBAC.
       * **`code-quality-pipeline.yaml`**: Clones the tested commit with `fetch-source`, then runs `manifests`.
       * **`code-quality-rbac.yaml`**: ServiceAccount `code-quality` can read GitRepositories and CRDs for `fetch-source` and `manifests`.
     * **`core-test/`**: The `core-test` Pipeline and its RBAC.
       * **`core-test-pipeline.yaml`**: The `core-test` Pipeline, which checks the live core at the Flux revision in its `revision` param, or the GitRepository's stored revision when the param is empty.
-      * **`core-test-rbac.yaml`**: ServiceAccount `core-test`, ClusterRoleBinding `core-test-view`, Role and RoleBinding `core-test-role` in `tekton-pipelines` (probe pods + self-token) and in `databases` (token for `databases-openbao-auth`).
+      * **`core-test-rbac.yaml`**: ServiceAccount `core-test`, ClusterRoleBinding `core-test-view`, Role and RoleBinding `core-test-role` in `tekton-ci` (probe pods + self-token) and in `databases` (token for `databases-openbao-auth`).
     * **`image-build/`**: The `image-build` Pipeline, its RBAC and Buildah's configuration.
       * **`image-build-config.yaml`**: ConfigMap `image-build-config`: spiffe-helper's one-shot config, and Buildah's `storage.conf` (the `vfs` driver) and `registries.conf` (base images through Zot's pull-through cache).
       * **`image-build-pipeline.yaml`**: Downloads the GitRepository's artifact with `fetch-artifact`, plans which images Zot lacks (each `images/<name>/` at `<NAME>_IMAGE_TAG` for `flux-system`, the repository root at `ref.tag` otherwise), and runs the `image-build` Task once per planned image.
       * **`image-build-rbac.yaml`**: ServiceAccount `image-build` and ClusterRole `image-build-view`, which lets `fetch-artifact` and the plan read GitRepositories.
-  * **`tasks/`**: The Tasks that Pipelines share, applied by the Flux `Kustomization` `tekton-tasks` (`clusters/local/tekton-tasks.yaml`).
+  * **`tasks/`**: The Tasks that Pipelines share, applied into `tekton-ci` by the `pipelines/` kustomization.
     * **`ca-bundles.yaml`**: Checks every labelled namespace's CA ConfigMaps and the OpenBao, SeaweedFS and Postgres certificates against them, one check per step.
     * **`client-login.yaml`**: Logs in the way the data-science client does. It issues a token for ServiceAccount `databases-openbao-auth`, logs in to OpenBao's Kubernetes auth as `databases-role`, reads one PostgreSQL login from `database/creds/ds-app-role` and connects with it over `verify-full`. It checks that OpenBao refuses the same login from ServiceAccount `core-test` and that PostgreSQL refuses a connection without TLS, even for `postgres`.
-    * **`delete-probes.yaml`**: Deletes every `core-test/probe` pod in `tekton-pipelines`.
+    * **`delete-probes.yaml`**: Deletes every `core-test/probe` pod in `tekton-ci`.
     * **`fetch-artifact.yaml`**: Downloads a GitRepository's stored artifact from source-controller over SPIFFE mTLS with the pod's SVID, checks the server's `flux-system.metrics.spiffe` name and the artifact's digest, and unpacks it into the `source` workspace.
     * **`fetch-source.yaml`**: Reads a GitRepository's URL and the given Flux revision (or the GitRepository's stored one when none is given) and clones that commit into the `source` workspace with the `git-clone` StepAction, which the git resolver fetches from `tektoncd-catalog/git-clone`. It returns the revision.
     * **`flux-ready.yaml`**: Waits until every Kustomization in `flux-system` has applied a given Flux revision, or GitRepository `flux-system`'s stored revision when none is given, and is Ready.
     * **`image-build.yaml`**: Builds one planned image, one action per step, in a pod with its own user namespace (`hostUsers: false`). It logs in to OpenBao's `cert` auth with its SVID and to Zot as `tekton-builder`, checks the Containerfile with Trivy, builds with rootless Buildah, scans the image with Trivy (failing on a fixable CRITICAL vulnerability or a secret), pushes `images/<name>:<tag>` and returns the image and its digest.
     * **`gateway-tls.yaml`**: Requests an HTTPRoute hostname through Gateway `internal-gateway`, verifying the edge certificate against `openbao-root-ca`, which the desktop intermediate chains to.
-    * **`loki-logs.yaml`**: Checks that Loki returns log lines from a given `tekton-pipelines` pod within 2 minutes, querying over HTTPS verified against `openbao-root-ca`.
+    * **`loki-logs.yaml`**: Checks that Loki returns log lines from a given `tekton-ci` pod within 2 minutes, querying over HTTPS verified against `openbao-root-ca`.
     * **`manifests.yaml`**: Builds every Flux Kustomization with kustomize and substitutes `cluster-config` with `flux envsubst --strict`. It validates the result with kubeconform using Kubernetes schemas and the live cluster's CRD schemas. Trivy scans the rendered manifests, `terraform/openbao/` and `.devcontainer/` using `.trivyignore.yaml`.
     * **`mtls-required.yaml`**: Checks that the server at a given URL refuses a client without a certificate.
     * **`postgres-database-applied.yaml`**: Waits until CNPG reports that a given Database is applied, with its database, schemas and extensions created.
@@ -707,7 +711,7 @@
     * **`alert-image-build.yaml`**: Alert `image-build` in `flux-system`, which sends Provider `el-flux-events` the events of every GitRepository.
     * **`alert-pull-request.yaml`**: Alert `pull-request` in `flux-system`, which sends Provider `el-flux-events` each Kustomization apply event that changed objects.
     * **`tekton-triggers-listener.yaml`**: EventListener `flux-events`, which serves HTTPS with `el-flux-events-cert` on Service `el-flux-events` port 8443 and runs Triggers `pull-request` and `image-build`; Secret `el-flux-events-otel`, which holds the path of the CA file that `el-flux-events` verifies Prometheus with, read through `OTEL_EXPORTER_OTLP_CERTIFICATE` because an EventListener's env accepts only Secret references; and Provider `el-flux-events` in `flux-system`, which POSTs Alert `pull-request`'s events to it and verifies its certificate with the `openbao-root-ca` Secret.
-    * **`tekton-triggers-rbac.yaml`**: ServiceAccount `el-flux-events`, ClusterRoleBinding `el-flux-events-view` to the built-in `view` ClusterRole for its reads of Triggers objects, and Role and RoleBinding `el-flux-events-role` in `tekton-pipelines`, which let it create PipelineRuns.
+    * **`tekton-triggers-rbac.yaml`**: ServiceAccount `el-flux-events`, ClusterRoleBinding `el-flux-events-view` to the built-in `view` ClusterRole for its reads of Triggers objects, and Role and RoleBinding `el-flux-events-role` in `tekton-ci`, which let it create PipelineRuns.
     * **`trigger-image-build.yaml`**: Trigger `image-build`. For a GitRepository's `NewArtifact` event, sent once per new commit, it starts PipelineRun `image-build-<name>-<sha12>`.
     * **`trigger-pull-request.yaml`**: Trigger `pull-request`. For a Kustomization event at a revision on a branch other than `main`, which Flux follows only while a pull request is tested, it starts a `core-test-<sha>` PipelineRun at that revision. Later events for the same commit find that name taken and start nothing.
     * **`tekton-triggers-networkpolicy.yaml`**: `tekton-triggers`' policy file, which admits notification-controller to the EventListener's pod port.
@@ -742,5 +746,10 @@
 ### Tests
 
 * **`tests/`**
+  * **`bash/test_helper.bash`**: Restricts each script's `PATH` to test fakes and harmless system tools, then records each fake command call.
+  * **`bash/stop-cluster.bats`**: Checks hibernation, backup suspension, node draining, forced stop, and the already-inactive path.
+  * **`bash/start-cluster.bats`**: Checks starting and resuming a hibernated cluster, including reporting a sealed OpenBao.
+  * **`bash/preflight.bats`**: Checks missing-tool reporting and a successful preflight with matching pinned versions.
+  * **`bash/setup-firewall.bats`**: Checks Fedora firewalld setup, Ubuntu ufw setup and read-only failure reporting.
   * **`conftest.py`**: Stops the session before collection if `kubectl`, `ansible` or `ansible-playbook` is missing.
   * **`test_network_policy.py`**: Checks rendered manifests for the host-only baseline, Gateway namespace approval and the database's published-port permission. Each guards a failure no live check sees: the global Gateway grant returning (commit `049583d`), and LAN access to PostgreSQL breaking silently.

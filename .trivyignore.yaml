@@ -3,19 +3,19 @@ misconfigurations:
     paths:
       - cilium.yaml
       - cilium-hubble.yaml
-      - openbao-server.yaml
+      - openbao.yaml
       - secrets-store-csi-driver.yaml
     statement: Cilium, CoreDNS's LAN Service, Hubble UI's certificate and redirect, its namespaced desktop Issuer, and the CSI driver serve kube-system workloads.
   - id: KSV-0109
     paths:
       - cluster-config.yaml
       - databases-objectstore.yaml
-      - openbao-server.yaml
+      - openbao.yaml
     statement: These ConfigMaps store configuration and Secret references.
   - id: KSV-01010
     paths:
       - cluster-config.yaml
-      - openbao-server.yaml
+      - openbao.yaml
     statement: The matched fields describe certificate key sizes and the seal key file path.
   - id: KSV-0109
     paths:
@@ -35,17 +35,13 @@ misconfigurations:
     statement: The chart values include the key name for Hubble's CA bundle.
   - id: KSV-0048
     paths:
-      - tekton-pipelines.yaml
+      - tekton-ci.yaml
     statement: Role core-test-role creates and deletes the probe pods of core-test's unauthorized-pod-denied Task
   - id: KSV-0125
     paths:
       - databases-objectstore.yaml
       - openbao-snapshot.yaml
     statement: The cluster's images come from registry.k8s.io, ghcr.io, quay.io and Docker Hub, which the check's default trusted list does not name
-  - id: KSV-0125
-    paths:
-      - tekton-dashboard.yaml
-    statement: The Dashboard uses Tekton's digest-pinned GHCR release and Ghostunnel's pinned Docker Hub release.
   - id: KSV-01010
     paths:
       - loki.yaml
@@ -57,7 +53,8 @@ misconfigurations:
   - id: KSV-0037
     paths:
       - tetragon-server.yaml
-    statement: Tetragon's Helm release, repository and alert rule live with its privileged node agent in kube-system.
+      - tetragon-policies.yaml
+    statement: Tetragon's Helm release, repository and alert rule live in kube-system with its privileged node agent.
   - id: DS-0026
     paths:
       - cluster/Dockerfile
