@@ -17,24 +17,35 @@ locals {
   ]
 }
 
+# Add a generation to rotate the PKI, and remove the oldest once the cluster runs on the newest
+locals {
+  pki_generations       = ["1"]
+  pki_newest_generation = local.pki_generations[length(local.pki_generations) - 1]
+}
+
 resource "vault_mount" "pki_root" {
   path                  = "pki"
   type                  = "pki"
   max_lease_ttl_seconds = 315360000 #10y
 }
 
-resource "vault_pki_secret_backend_root_cert" "root" {
-  backend     = vault_mount.pki_root.path
-  type        = "internal"
-  common_name = "data-science-cluster Root CA"
-  ttl         = "315360000"
-  key_type    = "ec"
-  key_bits    = 256
-  issuer_name = "root"
+resource "vault_pki_secret_backend_key" "root" {
+  for_each = toset(local.pki_generations)
+  backend  = vault_mount.pki_root.path
+  type     = "internal"
+  key_name = "root-g${each.key}"
+  key_type = "ec"
+  key_bits = 256
+}
 
-  lifecycle {
-    prevent_destroy = true
-  }
+resource "vault_pki_secret_backend_root_cert" "root" {
+  for_each    = toset(local.pki_generations)
+  backend     = vault_mount.pki_root.path
+  type        = "existing"
+  key_ref     = vault_pki_secret_backend_key.root[each.key].key_id
+  common_name = "data-science-cluster Root CA G${each.key}"
+  ttl         = "315360000"
+  issuer_name = "root-g${each.key}"
 }
 
 resource "vault_mount" "pki_int" {
@@ -43,25 +54,53 @@ resource "vault_mount" "pki_int" {
   max_lease_ttl_seconds = 63072000 # 2y
 }
 
+resource "vault_pki_secret_backend_key" "int" {
+  for_each = toset(local.pki_generations)
+  backend  = vault_mount.pki_int.path
+  type     = "internal"
+  key_name = "int-g${each.key}"
+  key_type = "ec"
+  key_bits = 256
+}
+
 resource "vault_pki_secret_backend_intermediate_cert_request" "int" {
+  for_each    = toset(local.pki_generations)
   backend     = vault_mount.pki_int.path
-  type        = "internal"
-  common_name = "data-science-cluster Intermediate CA"
-  key_type    = "ec"
-  key_bits    = 256
+  type        = "existing"
+  key_ref     = vault_pki_secret_backend_key.int[each.key].key_id
+  common_name = "data-science-cluster Intermediate CA G${each.key}"
 }
 
 resource "vault_pki_secret_backend_root_sign_intermediate" "int_signed" {
+  for_each              = toset(local.pki_generations)
   backend               = vault_mount.pki_root.path
-  csr                   = vault_pki_secret_backend_intermediate_cert_request.int.csr
-  common_name           = "data-science-cluster Intermediate CA"
+  issuer_ref            = vault_pki_secret_backend_root_cert.root[each.key].issuer_id
+  csr                   = vault_pki_secret_backend_intermediate_cert_request.int[each.key].csr
+  common_name           = "data-science-cluster Intermediate CA G${each.key}"
   ttl                   = "63072000"
   permitted_dns_domains = local.ca_permitted_dns_domains
 }
 
+# Imports the intermediate, then a copy of its root
 resource "vault_pki_secret_backend_intermediate_set_signed" "int" {
+  for_each    = toset(local.pki_generations)
   backend     = vault_mount.pki_int.path
-  certificate = vault_pki_secret_backend_root_sign_intermediate.int_signed.certificate_bundle
+  certificate = vault_pki_secret_backend_root_sign_intermediate.int_signed[each.key].certificate_bundle
+}
+
+# Removing a generation deletes the issuers it imported
+resource "vault_pki_secret_backend_issuer" "int" {
+  for_each    = toset(local.pki_generations)
+  backend     = vault_mount.pki_int.path
+  issuer_ref  = vault_pki_secret_backend_intermediate_set_signed.int[each.key].imported_issuers[0]
+  issuer_name = "int-g${each.key}"
+}
+
+resource "vault_pki_secret_backend_issuer" "int_root" {
+  for_each    = toset(local.pki_generations)
+  backend     = vault_mount.pki_int.path
+  issuer_ref  = vault_pki_secret_backend_intermediate_set_signed.int[each.key].imported_issuers[1]
+  issuer_name = "root-g${each.key}"
 }
 
 resource "vault_pki_secret_backend_role" "internal_server" {
@@ -97,25 +136,53 @@ resource "vault_mount" "pki_desktop" {
   max_lease_ttl_seconds = 63072000 # 2y
 }
 
+resource "vault_pki_secret_backend_key" "desktop" {
+  for_each = toset(local.pki_generations)
+  backend  = vault_mount.pki_desktop.path
+  type     = "internal"
+  key_name = "desktop-g${each.key}"
+  key_type = "ec"
+  key_bits = 256
+}
+
 resource "vault_pki_secret_backend_intermediate_cert_request" "desktop" {
+  for_each    = toset(local.pki_generations)
   backend     = vault_mount.pki_desktop.path
-  type        = "internal"
-  common_name = "data-science-cluster Desktop CA"
-  key_type    = "ec"
-  key_bits    = 256
+  type        = "existing"
+  key_ref     = vault_pki_secret_backend_key.desktop[each.key].key_id
+  common_name = "data-science-cluster Desktop CA G${each.key}"
 }
 
 resource "vault_pki_secret_backend_root_sign_intermediate" "desktop" {
+  for_each              = toset(local.pki_generations)
   backend               = vault_mount.pki_root.path
-  csr                   = vault_pki_secret_backend_intermediate_cert_request.desktop.csr
-  common_name           = "data-science-cluster Desktop CA"
+  issuer_ref            = vault_pki_secret_backend_root_cert.root[each.key].issuer_id
+  csr                   = vault_pki_secret_backend_intermediate_cert_request.desktop[each.key].csr
+  common_name           = "data-science-cluster Desktop CA G${each.key}"
   ttl                   = "63072000"
   permitted_dns_domains = local.desktop_pki_domains
 }
 
+# Imports the intermediate, then a copy of its root
 resource "vault_pki_secret_backend_intermediate_set_signed" "desktop" {
+  for_each    = toset(local.pki_generations)
   backend     = vault_mount.pki_desktop.path
-  certificate = vault_pki_secret_backend_root_sign_intermediate.desktop.certificate_bundle
+  certificate = vault_pki_secret_backend_root_sign_intermediate.desktop[each.key].certificate_bundle
+}
+
+# Removing a generation deletes the issuers it imported
+resource "vault_pki_secret_backend_issuer" "desktop" {
+  for_each    = toset(local.pki_generations)
+  backend     = vault_mount.pki_desktop.path
+  issuer_ref  = vault_pki_secret_backend_intermediate_set_signed.desktop[each.key].imported_issuers[0]
+  issuer_name = "desktop-g${each.key}"
+}
+
+resource "vault_pki_secret_backend_issuer" "desktop_root" {
+  for_each    = toset(local.pki_generations)
+  backend     = vault_mount.pki_desktop.path
+  issuer_ref  = vault_pki_secret_backend_intermediate_set_signed.desktop[each.key].imported_issuers[1]
+  issuer_name = "root-g${each.key}"
 }
 
 resource "vault_pki_secret_backend_role" "desktop" {
@@ -138,5 +205,32 @@ resource "vault_pki_secret_backend_role" "desktop" {
 
 # The desktop intermediate for the workstation's trust store
 output "desktop_ca" {
-  value = vault_pki_secret_backend_root_sign_intermediate.desktop.certificate
+  value = vault_pki_secret_backend_root_sign_intermediate.desktop[local.pki_newest_generation].certificate
+}
+
+# The newest generation signs SPIRE's CA, cert-manager's certificates and the desktop certificates
+resource "vault_pki_secret_backend_config_issuers" "pki" {
+  backend = vault_mount.pki_root.path
+  default = vault_pki_secret_backend_root_cert.root[local.pki_newest_generation].issuer_id
+}
+
+resource "vault_pki_secret_backend_config_issuers" "pki_int" {
+  backend = vault_mount.pki_int.path
+  default = vault_pki_secret_backend_issuer.int[local.pki_newest_generation].issuer_id
+}
+
+resource "vault_pki_secret_backend_config_issuers" "pki_desktop" {
+  backend = vault_mount.pki_desktop.path
+  default = vault_pki_secret_backend_issuer.desktop[local.pki_newest_generation].issuer_id
+}
+
+# trust-manager copies every live root into the cluster's openbao-root-ca Bundle
+resource "kubernetes_secret_v1" "openbao_root_cas" {
+  metadata {
+    name      = "openbao-root-cas"
+    namespace = "cert-manager"
+  }
+  data = {
+    "ca.crt" = join("\n", [for generation in local.pki_generations : vault_pki_secret_backend_root_cert.root[generation].certificate])
+  }
 }
