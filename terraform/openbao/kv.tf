@@ -5,18 +5,24 @@ resource "vault_mount" "kv" {
   description = "Static application and superuser credentials"
 }
 
-ephemeral "random_password" "grafana_admin" {
-  length = 32
-}
-
 resource "vault_kv_secret_v2" "grafana_admin" {
   mount = vault_mount.kv.path
   name  = "grafana/admin"
   data_json_wo = jsonencode({
     admin-user     = "admin"
-    admin-password = ephemeral.random_password.grafana_admin.result
+    admin-password = var.grafana_admin_password
   })
-  data_json_wo_version = 1
+  data_json_wo_version = var.secrets_wo_version
+}
+
+resource "vault_kv_secret_v2" "seaweedfs_admin" {
+  mount = vault_mount.kv.path
+  name  = "seaweedfs/admin"
+  data_json_wo = jsonencode({
+    admin-user     = "admin"
+    admin-password = var.seaweedfs_admin_password
+  })
+  data_json_wo_version = var.secrets_wo_version
 }
 
 ephemeral "random_password" "zot_push" {
