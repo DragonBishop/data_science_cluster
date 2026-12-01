@@ -1,0 +1,3 @@
+---
+# --- cluster-config/retention.yaml ---
+k3s_image_maximum_gc_age: "{{ cluster_config.KUBELET_IMAGE_MAXIMUM_GC_AGE }}"
