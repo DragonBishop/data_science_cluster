@@ -1,8 +1,8 @@
 locals {
   ca_permitted_dns_domains = [
     "localhost",
-    "seaweedfs-s3", "seaweedfs-s3.seaweedfs", "seaweedfs-s3.seaweedfs.svc",
-    "seaweedfs-s3.seaweedfs.svc.cluster.local",
+    "seaweedfs-all-in-one", "seaweedfs-all-in-one.seaweedfs",
+    "seaweedfs-all-in-one.seaweedfs.svc", "seaweedfs-all-in-one.seaweedfs.svc.cluster.local",
     "kube-prometheus-stack-operator", "kube-prometheus-stack-operator.observability.svc",
     "internal", "cilium.io", "cluster.local", "hubble-relay",
   ]
@@ -10,7 +10,8 @@ locals {
     var.internal_domain,
     "svc.cluster.local",
     "hubble-grpc.cilium.io", "hubble-relay.cilium.io", "hubble-metrics.cilium.io", "hubble-ui.cilium.io",
-    "seaweedfs-s3", "seaweedfs-s3.seaweedfs", "seaweedfs-s3.seaweedfs.svc",
+    "seaweedfs-all-in-one", "seaweedfs-all-in-one.seaweedfs",
+    "seaweedfs-all-in-one.seaweedfs.svc", "seaweedfs-all-in-one.seaweedfs.svc.cluster.local",
     "kube-prometheus-stack-operator", "kube-prometheus-stack-operator.observability.svc",
     "localhost",
   ]

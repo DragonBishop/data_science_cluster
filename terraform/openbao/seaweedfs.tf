@@ -1,5 +1,5 @@
 locals {
-  seaweedfs_s3_url = "https://seaweedfs-s3.seaweedfs.svc:${var.seaweedfs_s3_port}"
+  seaweedfs_s3_url = "https://seaweedfs-all-in-one.seaweedfs.svc:${var.seaweedfs_s3_port}"
 }
 
 resource "vault_aws_secret_backend" "seaweedfs" {

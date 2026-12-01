@@ -23,7 +23,7 @@ loki:
       ruler: ${LOKI_BUCKET}
       admin: ${LOKI_BUCKET}
     s3:
-      endpoint: https://seaweedfs-s3.seaweedfs.svc:${SEAWEEDFS_S3_PORT}
+      endpoint: https://seaweedfs-all-in-one.seaweedfs.svc:${SEAWEEDFS_S3_PORT}
       region: us-east-1
       s3ForcePathStyle: true
       http_config:
