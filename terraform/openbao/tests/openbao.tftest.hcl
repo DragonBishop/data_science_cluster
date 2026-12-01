@@ -55,9 +55,11 @@ run "auth_roles_bound_narrowly" {
         vault_kubernetes_auth_backend_role.grafana,
         vault_kubernetes_auth_backend_role.loki_s3,
         vault_kubernetes_auth_backend_role.zot,
+        vault_kubernetes_auth_backend_role.seaweedfs_admin,
         vault_kubernetes_auth_backend_role.desktop_issuer["gateway"],
         vault_kubernetes_auth_backend_role.desktop_issuer["kube-system"],
         vault_kubernetes_auth_backend_role.desktop_issuer["observability"],
+        vault_kubernetes_auth_backend_role.desktop_issuer["seaweedfs"],
         vault_kubernetes_auth_backend_role.desktop_issuer["tekton-pipelines"],
       ] : length(role.bound_service_account_names) == 1 && length(role.bound_service_account_namespaces) == 1
     ])
@@ -97,6 +99,7 @@ run "policies_read_only" {
         vault_policy.grafana,
         vault_policy.loki_s3,
         vault_policy.zot,
+        vault_policy.seaweedfs_admin,
         vault_policy.image_build,
       ] : length(regexall("capabilities\\s*=\\s*\\[\"read\"\\]", policy.policy)) == length(regexall("capabilities", policy.policy))
     ])
