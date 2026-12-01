@@ -77,9 +77,10 @@ ui NAME:
     tekton) url="https://localhost:12001/" ;;
     openbao) url="https://localhost:8210/ui/" ;;
     prometheus) url="https://localhost:12002/" ;;
+    seaweedfs) url="https://localhost:12003/" ;;
     grafana) url="https://grafana.$(kubectl get configmap cluster-config -n flux-system -o jsonpath='{.data.INTERNAL_DOMAIN}')/" ;;
     zot) url="https://zot.$(kubectl get configmap cluster-config -n flux-system -o jsonpath='{.data.INTERNAL_DOMAIN}')/" ;;
-    *) echo "Unknown UI {{NAME}}: use hubble, tekton, openbao, prometheus, grafana or zot." >&2; exit 2 ;;
+    *) echo "Unknown UI {{NAME}}: use hubble, tekton, openbao, prometheus, seaweedfs, grafana or zot." >&2; exit 2 ;;
   esac
   echo "$url"
   if command -v xdg-open >/dev/null; then
