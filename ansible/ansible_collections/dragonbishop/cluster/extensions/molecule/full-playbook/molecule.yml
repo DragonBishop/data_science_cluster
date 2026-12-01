@@ -20,5 +20,6 @@ scenario:
     - idempotence
     - side_effect
     - verify
+    - cleanup
 
 shared_state: false

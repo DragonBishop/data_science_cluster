@@ -1,0 +1,96 @@
+---
+- name: Assert the cluster runs on the new generation, then remove the old one
+  hosts: localhost
+  gather_facts: false
+  vars_files:
+    - ../../../roles/trust_rotation/vars/main.yml
+  tasks:
+    - name: Read the live OpenBao roots after the rollout
+      kubernetes.core.k8s_info:
+        kind: Secret
+        namespace: cert-manager
+        name: openbao-root-cas
+      register: trust_rotation_root_source
+
+    - name: It should publish two live roots
+      ansible.builtin.assert:
+        that: trust_rotation_live_roots | length == 2
+
+    - name: It should keep the old root live during the rollout
+      ansible.builtin.assert:
+        that: trust_rotation_roots_before[0] in trust_rotation_live_roots
+
+    - name: Record the new root
+      ansible.builtin.set_fact:
+        trust_rotation_new_root: "{{ trust_rotation_live_roots | difference(trust_rotation_roots_before) | first }}"
+
+    - name: List the cert-manager issuers
+      kubernetes.core.k8s_info:
+        api_version: cert-manager.io/v1
+        kind: "{{ item }}"
+      loop: [ClusterIssuer, Issuer]
+      register: trust_rotation_issuers
+
+    - name: List every Certificate
+      kubernetes.core.k8s_info:
+        api_version: cert-manager.io/v1
+        kind: Certificate
+      register: trust_rotation_certificates
+
+    - name: Read each certificate an OpenBao issuer signed
+      kubernetes.core.k8s_info:
+        kind: Secret
+        namespace: "{{ item.metadata.namespace }}"
+        name: "{{ item.spec.secretName }}"
+      loop: "{{ trust_rotation_vault_certificates }}"
+      loop_control:
+        label: "{{ item.metadata.namespace }}/{{ item.spec.secretName }}"
+      register: trust_rotation_vault_secrets
+      no_log: true
+
+    - name: It should issue every OpenBao certificate from the new root
+      ansible.builtin.assert:
+        that: item.resources[0].data['ca.crt'] | b64decode | trim == trust_rotation_new_root
+      loop: "{{ trust_rotation_vault_secrets.results }}"
+      loop_control:
+        label: "{{ item.item.metadata.namespace }}/{{ item.item.spec.secretName }}"
+
+    - name: Read SPIRE's authorities after the rollout
+      kubernetes.core.k8s_exec:
+        namespace: spire
+        pod: spire-server-0
+        container: spire-server
+        command: /opt/spire/bin/spire-server localauthority x509 show -output json
+      register: trust_rotation_spire_show
+      changed_when: false
+
+    - name: It should activate a SPIRE authority from the new root
+      ansible.builtin.assert:
+        that: >-
+          trust_rotation_spire_authorities.active.upstream_authority_subject_key_id
+          != trust_rotation_spire_before.upstream_authority_subject_key_id
+
+    - name: List every pod after the rollout
+      kubernetes.core.k8s_info:
+        kind: Pod
+      register: trust_rotation_pods
+
+    - name: It should restart every workload pod during the rollout
+      vars:
+        trust_rotation_pods_from_before: >-
+          {{ trust_rotation_workload_pods
+             | selectattr('metadata.creationTimestamp', 'le', trust_rotation_run_started)
+             | map(attribute='metadata.name') | list }}
+      ansible.builtin.assert:
+        that: trust_rotation_pods_from_before | length == 0
+        fail_msg: "These pods started before the rollout began at {{ trust_rotation_run_started }}: {{ trust_rotation_pods_from_before }}"
+
+    - name: Keep only the new generation, as a commit would
+      ansible.builtin.replace:
+        path: "{{ trust_rotation_pki_file }}"
+        regexp: "{{ trust_rotation_generations_line }}"
+        replace: '\g<1>{{ [trust_rotation_next_generation] | to_json }}'
+
+    - name: Record when the retirement starts
+      ansible.builtin.set_fact:
+        trust_rotation_run_started: "{{ now(utc=true).strftime('%Y-%m-%dT%H:%M:%SZ') }}"

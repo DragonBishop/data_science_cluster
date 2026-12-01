@@ -50,6 +50,7 @@ Start and stop the cluster each work session, check its health, and inspect or r
 | `just status [flux] [alerts] [targets] [resources] [database]` | Print a cluster snapshot | Any time. Runs all sections by default or only the sections named below |
 | `just core-test` | Run the core integration test | After a change, or when `just status` shows a problem. Starts a `core-test` PipelineRun at the revision Flux has applied, follows its logs with `tkn`, and fails when the run fails |
 | `just stop` (`just stop --force` stops k3s even when hibernation isn't confirmed) | Stop the cluster | Each work session. Gracefully hibernates CNPG PostgreSQL, drains the node, then shuts down k3s |
+| `just trust-rotate` | Move the cluster onto the PKI generations `terraform/openbao` declares | After adding a generation to `pki_generations` in `terraform/openbao/pki.tf`, and again after removing the old one. See [Rotate the PKI](#rotate-the-pki) |
 | `just uninstall` | Uninstall k3s and clear stale local state | Reinstalling from scratch. Runs `k3s-uninstall.sh` and clears `.local/openbao`, orphaned `terraform/openbao` state, Cilium's persistent host files, the Gateway hostnames in `/etc/hosts`, the inotify limits and the cluster's CAs in the system trust store, VS Code and Firefox. Reboot before the next `just bootstrap` |
 | `just fuzzypods` | Interactively inspect a pod | Ad hoc troubleshooting. Fuzzy-selects a pod from all namespaces and describes it |
 | `just hubble` (runs `hubble status`) / `just hubble observe --follow` | Run the Hubble CLI inside the Cilium agent | Hubble status, or real-time network and security flow inspection |
@@ -74,6 +75,17 @@ bao read seaweedfs/creds/loki        # S3 key pair scoped to Loki's bucket
 ```
 
 If your token can list roles, use `bao list database/roles` or `bao list seaweedfs/roles` to find the role you need.
+
+### Rotate the PKI
+
+Each entry in `pki_generations` in `terraform/openbao/pki.tf` is one PKI generation: a root in `pki` with its own service intermediate in `pki_int` and desktop intermediate in `pki_desktop`. The newest generation issues every certificate and SPIRE's CA. Secret `cert-manager/openbao-root-cas` holds the root of every live generation, and trust-manager copies it into the `openbao-root-ca` ConfigMaps and Secrets.
+
+A rotation happens in two steps. Each step changes `pki_generations` and then runs `just trust-rotate`.
+
+1. **Add a generation.** Set `pki_generations` to `["1", "2"]` and run `just trust-rotate`. OpenTofu creates the new root and intermediates and makes them the default on all three mounts. Both roots stay trusted while the playbook activates a SPIRE CA from the new root, reissues every certificate an OpenBao issuer signed, restarts every workload and PostgreSQL, rewrites k3s's Zot CA, runs `core-test` and trusts the new desktop CA on this workstation.
+2. **Retire the old generation.** Set `pki_generations` to `["2"]` and run `just trust-rotate` again. OpenTofu deletes the old root, its intermediates and their keys. The playbook revokes the old root in SPIRE's bundle and restarts every workload and PostgreSQL again.
+
+`just trust-rotate` asks for the OpenBao root token and the secrets the `opentofu` role writes. cert-manager's self-signed CAs live outside OpenBao and keep their certificates.
 
 ## Images
 
