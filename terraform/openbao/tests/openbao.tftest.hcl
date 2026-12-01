@@ -6,6 +6,8 @@ variables {
   state_encryption_passphrase = "foo123"
   openbao_token               = "foo234"
   postgres_superuser_password = "foo345"
+  grafana_admin_password      = "foo346"
+  seaweedfs_admin_password    = "foo347"
   secrets_wo_version          = "1"
   seaweedfs_s3_port           = 9000
   backup_bucket               = "foo-backups"
