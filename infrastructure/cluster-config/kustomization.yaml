@@ -4,6 +4,7 @@ resources:
   - cluster-config.yaml
 patches:
   - path: versions.yaml
+  - path: devcontainer-versions.yaml
   - path: networking.yaml
   - path: cpu-memory.yaml
   - path: storage.yaml
