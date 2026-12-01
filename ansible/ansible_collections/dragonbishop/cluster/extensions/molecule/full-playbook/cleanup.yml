@@ -1,0 +1,16 @@
+---
+- name: Restore pki.tf after the rotation
+  hosts: localhost
+  gather_facts: false
+  tasks:
+    - name: Check for the pki.tf the side effect kept
+      ansible.builtin.stat:
+        path: "{{ molecule_ephemeral_directory }}/pki.tf.original"
+      register: trust_rotation_kept_pki
+
+    - name: Put the kept pki.tf back
+      ansible.builtin.copy:
+        src: "{{ molecule_ephemeral_directory }}/pki.tf.original"
+        dest: "{{ repo_root }}/terraform/openbao/pki.tf"
+        mode: "0644"
+      when: trust_rotation_kept_pki.stat.exists
