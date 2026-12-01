@@ -1,0 +1,62 @@
+---
+- name: Assert the old generation is gone
+  hosts: localhost
+  gather_facts: false
+  vars_files:
+    - ../../../roles/trust_rotation/vars/main.yml
+  tasks:
+    - name: Read the live OpenBao roots after the retirement
+      kubernetes.core.k8s_info:
+        kind: Secret
+        namespace: cert-manager
+        name: openbao-root-cas
+      register: trust_rotation_root_source
+
+    - name: It should leave only the new root live
+      ansible.builtin.assert:
+        that: trust_rotation_live_roots == [trust_rotation_new_root]
+
+    # LIST on a PKI mount's issuers needs no token
+    - name: List the issuers each PKI mount keeps
+      ansible.builtin.uri:
+        url: "https://localhost:8210/v1/{{ item.key }}/issuers?list=true"
+        ca_path: "{{ openbao_local_dir }}/certs/openbao-internal-ca.crt"
+        use_proxy: false
+      loop: "{{ {'pki': 1, 'pki_int': 2, 'pki_desktop': 2} | dict2items }}"
+      register: trust_rotation_issuer_lists
+
+    # The intermediate mounts keep the new intermediate and the copy of its root
+    - name: It should delete the old generation's issuers from each PKI mount
+      ansible.builtin.assert:
+        that: item.json.data['keys'] | length == item.item.value
+      loop: "{{ trust_rotation_issuer_lists.results }}"
+      loop_control:
+        label: "{{ item.item.key }}"
+
+    - name: Read SPIRE's bundle
+      kubernetes.core.k8s_exec:
+        namespace: spire
+        pod: spire-server-0
+        container: spire-server
+        command: /opt/spire/bin/spire-server bundle show
+      register: trust_rotation_spire_bundle
+      changed_when: false
+
+    - name: It should remove the old root from SPIRE's bundle
+      ansible.builtin.assert:
+        that: trust_rotation_roots_before[0] not in trust_rotation_spire_bundle.stdout
+
+    - name: List every pod after the retirement
+      kubernetes.core.k8s_info:
+        kind: Pod
+      register: trust_rotation_pods
+
+    - name: It should restart every workload pod during the retirement
+      vars:
+        trust_rotation_pods_from_before: >-
+          {{ trust_rotation_workload_pods
+             | selectattr('metadata.creationTimestamp', 'le', trust_rotation_run_started)
+             | map(attribute='metadata.name') | list }}
+      ansible.builtin.assert:
+        that: trust_rotation_pods_from_before | length == 0
+        fail_msg: "These pods started before the retirement began at {{ trust_rotation_run_started }}: {{ trust_rotation_pods_from_before }}"
