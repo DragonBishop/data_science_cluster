@@ -11,6 +11,9 @@ resolution-markers = [
 exclude-newer = "0001-01-01T00:00:00Z" # This has no effect and is included for backwards compatibility when using relative exclude-newer values.
 exclude-newer-span = "P7D"
 
+[options.exclude-newer-package]
+pgiscluster = false
+
 [[package]]
 name = "aiohappyeyeballs"
 version = "2.7.1"
@@ -647,7 +650,7 @@ requires-dist = [
     { name = "hvac", specifier = ">=2.4.0" },
     { name = "kubernetes", specifier = ">=36.0.3" },
     { name = "pandas", specifier = ">=3.0.5" },
-    { name = "pgiscluster", specifier = ">=0.2.0" },
+    { name = "pgiscluster", specifier = ">=0.5.1" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.3.5" },
     { name = "sqlalchemy", specifier = ">=2.0.52" },
 ]
@@ -1392,7 +1395,7 @@ wheels = [
 
 [[package]]
 name = "pgiscluster"
-version = "0.4.0"
+version = "0.5.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "geopandas" },
@@ -1402,9 +1405,9 @@ dependencies = [
     { name = "psycopg", extra = ["binary"] },
     { name = "sqlalchemy" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/f2/cf/9df6095ecd562747b035f8f7b3a8e6772d4f6a5a8a59fad2d81d71bff489/pgiscluster-0.4.0.tar.gz", hash = "sha256:73d9dd1cb92b168f2f3ca915c0fcae96f3d864111c99edf66996f5ebf69ae0ca", size = 25212, upload-time = "2026-11-05T00:11:22.873Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/3f/68/6675fc6aa5cc742e2c3915be9d1be2841424a71f4af2c568b69dd300f07b/pgiscluster-0.5.1.tar.gz", hash = "sha256:7bf5bf19818bb250635eb74b099d50146b5268f9048e4ecc60b4093a855917df", size = 25974, upload-time = "2026-11-29T22:41:45.398Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/5f/c8/ce61e76e2bbc4df8ad3d294a04a28b0d78598dead27708218f89d0381577/pgiscluster-0.4.0-py3-none-any.whl", hash = "sha256:6e38d4c5dd86d711d6cf04f99d80a9c3c0d093ce2cda89ead06f2d339b7e07fb", size = 10023, upload-time = "2026-11-05T00:11:21.319Z" },
+    { url = "https://files.pythonhosted.org/packages/35/7f/94c66520ff61a4dbc2819612e688dc5cf2b98edb9a255dec8c4921f268d9/pgiscluster-0.5.1-py3-none-any.whl", hash = "sha256:a57fa34a82d0417b19f8f56c162a5a6cd43587352e542927e2497b0a813880cf", size = 10244, upload-time = "2026-11-29T22:41:44.424Z" },
 ]
 
 [[package]]
