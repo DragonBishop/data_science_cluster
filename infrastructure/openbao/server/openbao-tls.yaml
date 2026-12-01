@@ -44,34 +44,15 @@ spec:
       matchLabels:
         data-cluster/ca-bundles: "true"
 ---
-# Its ca.crt feeds Bundle openbao-root-ca
-apiVersion: cert-manager.io/v1
-kind: Certificate
-metadata:
-  name: openbao-root-ca-source
-  namespace: cert-manager
-spec:
-  secretName: openbao-root-ca-source
-  commonName: openbao-root-ca-source.cert-manager.svc.cluster.local
-  dnsNames:
-    - openbao-root-ca-source.cert-manager.svc.cluster.local
-  duration: ${OPENBAO_PKI_CERT_DURATION}
-  renewBefore: ${OPENBAO_PKI_CERT_RENEW_BEFORE}
-  privateKey:
-    algorithm: ${CERT_KEY_ALGORITHM}
-    size: ${CERT_KEY_SIZE}
-  issuerRef:
-    name: openbao-pki-issuer
-    kind: ClusterIssuer
----
 apiVersion: trust.cert-manager.io/v1alpha1
 kind: Bundle
 metadata:
   name: openbao-root-ca             # Target ConfigMaps use this name
 spec:
   sources:
+    # OpenTofu writes every live PKI root here
     - secret:
-        name: openbao-root-ca-source
+        name: openbao-root-cas
         key: ca.crt
   target:
     configMap:
