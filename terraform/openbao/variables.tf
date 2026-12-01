@@ -35,11 +35,6 @@ variable "backup_bucket" {
   description = "Bucket Barman's S3 logins are scoped to (cluster-config CNPG_BACKUP_BUCKET)."
 }
 
-variable "snapshot_bucket" {
-  type        = string
-  description = "Bucket OpenBao's Raft snapshots go to (cluster-config OPENBAO_SNAPSHOT_BUCKET)."
-}
-
 variable "loki_bucket" {
   type        = string
   description = "Bucket Loki's S3 logins are scoped to (cluster-config LOKI_BUCKET)."

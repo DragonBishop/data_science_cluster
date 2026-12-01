@@ -40,7 +40,6 @@ misconfigurations:
   - id: KSV-0125
     paths:
       - databases-objectstore.yaml
-      - openbao-snapshot.yaml
     statement: The cluster's images come from registry.k8s.io, ghcr.io, quay.io and Docker Hub, which the check's default trusted list does not name
   - id: KSV-01010
     paths:

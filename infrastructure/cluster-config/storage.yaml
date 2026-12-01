@@ -15,7 +15,6 @@ data:
   LOKI_HOST_PATH: "/mnt/vault13/loki"
   LOKI_STORAGE_SIZE: "10Gi"
   OPENBAO_DATA_STORAGE_SIZE: "10Gi"
-  OPENBAO_SNAPSHOT_BUCKET: "openbao-snapshots"
   POSTGRES_STORAGE_CLASS: "local-path"
   POSTGRES_STORAGE_SIZE: "100Gi"
   PROMETHEUS_HOST_PATH: "/var/lib/data-cluster/prometheus"
