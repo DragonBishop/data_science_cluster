@@ -1,0 +1,9 @@
+---
+- name: Remove the old root from SPIRE's bundle
+  ansible.builtin.import_tasks: spire_revoke.yml
+
+- name: Restart the workloads so they drop the old root
+  ansible.builtin.import_tasks: restart_workloads.yml
+
+- name: Restart PostgreSQL so its Barman sidecars drop the old root
+  ansible.builtin.import_tasks: restart_postgres.yml

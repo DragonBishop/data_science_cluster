@@ -1,0 +1,37 @@
+---
+- name: List the cert-manager issuers
+  kubernetes.core.k8s_info:
+    api_version: cert-manager.io/v1
+    kind: "{{ item }}"
+  loop: [ClusterIssuer, Issuer]
+  register: trust_rotation_issuers
+
+- name: List every Certificate
+  kubernetes.core.k8s_info:
+    api_version: cert-manager.io/v1
+    kind: Certificate
+  register: trust_rotation_certificates
+
+# cert-manager issues a new certificate from the newest generation when its Secret is gone
+- name: Delete the Secret of each certificate an OpenBao issuer signed
+  kubernetes.core.k8s:
+    state: absent
+    kind: Secret
+    namespace: "{{ item.metadata.namespace }}"
+    name: "{{ item.spec.secretName }}"
+    wait: true
+  loop: "{{ trust_rotation_vault_certificates }}"
+  loop_control:
+    label: "{{ item.metadata.namespace }}/{{ item.spec.secretName }}"
+
+- name: Wait for cert-manager to issue each new certificate
+  kubernetes.core.k8s_info:
+    kind: Secret
+    namespace: "{{ item.metadata.namespace }}"
+    name: "{{ item.spec.secretName }}"
+    wait: true
+    wait_timeout: 300
+  loop: "{{ trust_rotation_vault_certificates }}"
+  loop_control:
+    label: "{{ item.metadata.namespace }}/{{ item.spec.secretName }}"
+  no_log: true

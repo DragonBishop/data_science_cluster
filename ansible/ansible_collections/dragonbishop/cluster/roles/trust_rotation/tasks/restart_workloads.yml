@@ -1,0 +1,61 @@
+---
+- name: Record when the restart starts
+  ansible.builtin.set_fact:
+    trust_rotation_restart_started: "{{ now(utc=true).strftime('%Y-%m-%dT%H:%M:%SZ') }}"
+
+- name: List every workload
+  kubernetes.core.k8s_info:
+    api_version: apps/v1
+    kind: "{{ item }}"
+  loop: [Deployment, StatefulSet, DaemonSet]
+  register: trust_rotation_workloads
+
+- name: Restart each workload with the annotation kubectl rollout restart sets
+  kubernetes.core.k8s:
+    state: patched
+    api_version: apps/v1
+    kind: "{{ item.0.item }}"
+    namespace: "{{ item.1.metadata.namespace }}"
+    name: "{{ item.1.metadata.name }}"
+    definition:
+      spec:
+        template:
+          metadata:
+            annotations:
+              kubectl.kubernetes.io/restartedAt: "{{ trust_rotation_restart_started }}"
+  loop: "{{ trust_rotation_workloads.results | subelements('resources') }}"
+  loop_control:
+    label: "{{ item.0.item }} {{ item.1.metadata.namespace }}/{{ item.1.metadata.name }}"
+
+- name: Wait for every workload to roll out
+  kubernetes.core.k8s_info:
+    api_version: apps/v1
+    kind: "{{ item }}"
+    wait: true
+    wait_timeout: 300
+  loop: [Deployment, StatefulSet, DaemonSet]
+
+- name: List every pod after the rollout
+  kubernetes.core.k8s_info:
+    kind: Pod
+  register: trust_rotation_pods
+
+# The Tekton operator and Triggers rewrite their Deployments' pod templates, which removes the restart annotation
+- name: Delete each workload pod the rollout left running so its controller replaces it
+  kubernetes.core.k8s:
+    state: absent
+    kind: Pod
+    namespace: "{{ item.metadata.namespace }}"
+    name: "{{ item.metadata.name }}"
+    wait: true
+  loop: "{{ trust_rotation_unrestarted_pods }}"
+  loop_control:
+    label: "{{ item.metadata.namespace }}/{{ item.metadata.name }}"
+
+- name: Wait for every workload to roll out after the deletions
+  kubernetes.core.k8s_info:
+    api_version: apps/v1
+    kind: "{{ item }}"
+    wait: true
+    wait_timeout: 300
+  loop: [Deployment, StatefulSet, DaemonSet]
