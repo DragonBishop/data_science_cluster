@@ -1,0 +1,69 @@
+---
+- name: Add a PKI generation, as a commit would
+  hosts: localhost
+  gather_facts: false
+  vars_files:
+    - ../../../roles/trust_rotation/vars/main.yml
+  tasks:
+    - name: Name the files the rotation edits and keeps
+      ansible.builtin.set_fact:
+        trust_rotation_pki_file: "{{ repo_root }}/terraform/openbao/pki.tf"
+        trust_rotation_generations_line: '^(\s*pki_generations\s*=\s*)\[.*\]$'
+
+    - name: Read the live OpenBao roots before the rotation
+      kubernetes.core.k8s_info:
+        kind: Secret
+        namespace: cert-manager
+        name: openbao-root-cas
+      register: trust_rotation_root_source
+
+    - name: Record the root before the rotation
+      ansible.builtin.set_fact:
+        trust_rotation_roots_before: "{{ trust_rotation_live_roots }}"
+
+    - name: It should start from one live root
+      ansible.builtin.assert:
+        that: trust_rotation_roots_before | length == 1
+
+    - name: Read SPIRE's authorities before the rotation
+      kubernetes.core.k8s_exec:
+        namespace: spire
+        pod: spire-server-0
+        container: spire-server
+        command: /opt/spire/bin/spire-server localauthority x509 show -output json
+      register: trust_rotation_spire_show
+      changed_when: false
+
+    - name: Record SPIRE's active authority before the rotation
+      ansible.builtin.set_fact:
+        trust_rotation_spire_before: "{{ trust_rotation_spire_authorities.active }}"
+
+    - name: Keep pki.tf for the cleanup to restore
+      ansible.builtin.copy:
+        src: "{{ trust_rotation_pki_file }}"
+        dest: "{{ molecule_ephemeral_directory }}/pki.tf.original"
+        mode: "0600"
+
+    - name: Read pki.tf
+      ansible.builtin.slurp:
+        src: "{{ trust_rotation_pki_file }}"
+      register: trust_rotation_pki_source
+
+    - name: Record the declared generations and the next one
+      vars:
+        trust_rotation_generations: >-
+          {{ trust_rotation_pki_source.content | b64decode
+             | regex_search('pki_generations\s*=\s*(\[.*\])', '\1', multiline=True) | first | from_json }}
+      ansible.builtin.set_fact:
+        trust_rotation_generations_before: "{{ trust_rotation_generations }}"
+        trust_rotation_next_generation: "{{ (trust_rotation_generations | map('int') | max + 1) | string }}"
+
+    - name: Append the next generation
+      ansible.builtin.replace:
+        path: "{{ trust_rotation_pki_file }}"
+        regexp: "{{ trust_rotation_generations_line }}"
+        replace: '\g<1>{{ trust_rotation_generations_before | union([trust_rotation_next_generation]) | to_json }}'
+
+    - name: Record when the rollout starts
+      ansible.builtin.set_fact:
+        trust_rotation_run_started: "{{ now(utc=true).strftime('%Y-%m-%dT%H:%M:%SZ') }}"
