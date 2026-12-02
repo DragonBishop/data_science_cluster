@@ -1,0 +1,6 @@
+---
+- name: Check that the trust answer is yes or no
+  ansible.builtin.assert:
+    that: workstation_trust_install | string | lower in ['y', 'yes', 'true', 'n', 'no', 'false']
+    fail_msg: "Answer the trust prompt with yes or no, not '{{ workstation_trust_install }}'"
+    quiet: true

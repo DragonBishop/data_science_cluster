@@ -216,6 +216,11 @@ clear_openbao_cache() {
     rm -rf "$REPO_ROOT/.local/openbao"
 }
 
+clear_postgres_ca() {
+    echo "🧹 Clearing the local Postgres CA (.local/postgres)..."
+    rm -rf "$REPO_ROOT/.local/postgres"
+}
+
 clear_terraform_state() {
     echo "🧹 Clearing orphaned terraform/openbao state..."
     rm -f "$REPO_ROOT/terraform/openbao/terraform.tfstate" "$REPO_ROOT/terraform/openbao/terraform.tfstate.backup"
@@ -239,6 +244,7 @@ main() {
     remove_application_trust
 
     clear_openbao_cache
+    clear_postgres_ca
     clear_terraform_state
     # A failed user cleanup still stops SeaweedFS
     trap stop_local_seaweedfs EXIT

@@ -1,7 +1,10 @@
 ---
+- name: Check the trust answer
+  ansible.builtin.import_tasks: answer.yml
+
 - name: Read the cluster's CAs
   ansible.builtin.import_tasks: cas.yml
-  when: workstation_trust_install | bool
+  when: workstation_trust_wanted
 
 - name: Install or remove the CAs in the system trust store
   ansible.builtin.import_tasks: system_trust.yml
@@ -14,3 +17,6 @@
 
 - name: Resolve the Gateway's hostnames
   ansible.builtin.import_tasks: gateway_hosts.yml
+
+- name: Write the Postgres CA for clients on this workstation
+  ansible.builtin.import_tasks: postgres_ca.yml
