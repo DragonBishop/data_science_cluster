@@ -1,5 +1,5 @@
 ---
-- name: Print OpenBao credentials for external storage
+- name: Report OpenBao credentials
   ansible.builtin.debug:
     msg:
       - Store these in your external secret store.
@@ -9,4 +9,3 @@
       - "{{ openbao_root_token if openbao_fresh_recovery_keys is defined else 'Not generated' }}"
       - "Fresh Recovery Keys:"
       - "{{ openbao_fresh_recovery_keys | default([]) }}"
-  when: openbao_generated_seal_key.stdout is defined or openbao_fresh_recovery_keys is defined
