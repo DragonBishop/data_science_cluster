@@ -21,6 +21,48 @@
         server: "https://{{ k3s_zot_hostname }}"
         host: "https://{{ k3s_zot_hostname }}"
   block:
+    - name: Wait for Flux to deploy Cilium
+      ansible.builtin.command:
+        argv:
+          - kubectl
+          - --kubeconfig={{ kubeconfig_path }}
+          - --namespace=flux-system
+          - wait
+          - kustomization/cilium
+          - --for=create
+          - --for=condition=Ready
+          - --timeout=20m
+      changed_when: false
+      when: not ansible_check_mode
+
+    - name: Wait for Flux to deploy SPIRE
+      ansible.builtin.command:
+        argv:
+          - kubectl
+          - --kubeconfig={{ kubeconfig_path }}
+          - --namespace=flux-system
+          - wait
+          - kustomization/spire
+          - --for=create
+          - --for=condition=Ready
+          - --timeout=20m
+      changed_when: false
+      when: not ansible_check_mode
+
+    - name: Wait for Flux to deploy OpenBao
+      ansible.builtin.command:
+        argv:
+          - kubectl
+          - --kubeconfig={{ kubeconfig_path }}
+          - --namespace=flux-system
+          - wait
+          - kustomization/openbao
+          - --for=create
+          - --for=condition=Ready
+          - --timeout=20m
+      changed_when: false
+      when: not ansible_check_mode
+
     - name: Wait for Flux to deploy Zot
       ansible.builtin.command:
         argv:
