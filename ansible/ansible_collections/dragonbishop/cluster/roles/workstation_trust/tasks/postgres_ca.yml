@@ -1,0 +1,19 @@
+---
+- name: Read the Postgres CA bundle
+  kubernetes.core.k8s_info:
+    kind: ConfigMap
+    namespace: databases
+    name: postgres-ca
+  register: workstation_trust_postgres_ca_bundle
+
+- name: Create the folder for the Postgres CA
+  ansible.builtin.file:
+    path: "{{ postgres_local_dir }}"
+    state: directory
+    mode: "0755"
+
+- name: Write the Postgres CA for clients on this workstation
+  ansible.builtin.copy:
+    dest: "{{ postgres_local_dir }}/ca.crt"
+    content: "{{ workstation_trust_postgres_ca_bundle.resources[0].data['ca.crt'] | trim }}\n"
+    mode: "0644"

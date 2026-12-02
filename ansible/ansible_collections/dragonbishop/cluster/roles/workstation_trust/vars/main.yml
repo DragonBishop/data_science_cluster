@@ -1,0 +1,2 @@
+---
+workstation_trust_wanted: "{{ workstation_trust_install | string | lower in ['y', 'yes', 'true'] }}"

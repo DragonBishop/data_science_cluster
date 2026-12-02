@@ -12,7 +12,7 @@
          else workstation_trust_chromium_nssdb_default }}
 
 - name: Trust the CAs in the NSS database
-  when: workstation_trust_install | bool
+  when: workstation_trust_wanted
   block:
     - name: Install certutil
       ansible.builtin.package:
@@ -67,7 +67,7 @@
         or (item.stdout | replace('\r', '') | trim) != item.item.certificate
 
 - name: Remove the CAs from the NSS database
-  when: not (workstation_trust_install | bool)
+  when: not workstation_trust_wanted
   block:
     - name: Read the CAs from the NSS database
       ansible.builtin.command:

@@ -185,6 +185,23 @@
         namespace: databases
       register: postgres_cluster
 
+    - name: It should give host clients a CA that verifies Postgres on 127.0.0.1:5432
+      ansible.builtin.command:
+        argv:
+          - openssl
+          - s_client
+          - -connect
+          - 127.0.0.1:5432
+          - -starttls
+          - postgres
+          - -CAfile
+          - "{{ postgres_local_dir }}/ca.crt"
+          - -verify_ip
+          - 127.0.0.1
+          - -verify_return_error
+        stdin: ""
+      changed_when: false
+
     - name: Verify the shared Gateway
       vars:
         gateway_hostname: "databases.{{ live_cluster_config.resources[0].data.INTERNAL_DOMAIN }}"

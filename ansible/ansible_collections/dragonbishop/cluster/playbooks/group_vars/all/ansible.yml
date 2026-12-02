@@ -7,6 +7,7 @@ flux_ci_managed_tests: "{{ lookup('ansible.builtin.env', 'FLUX_CI_MANAGED_TESTS'
 openbao_namespace: openbao
 openbao_pod: openbao-0
 openbao_local_dir: "{{ repo_root }}/.local/openbao"
+postgres_local_dir: "{{ repo_root }}/.local/postgres"
 
 cluster_config_dir: "{{ repo_root }}/infrastructure/cluster-config"
 cluster_config_fragment_paths: >-
