@@ -63,8 +63,6 @@ def run_playbook(test_playbook: Path, tmp_path: Path) -> subprocess.CompletedPro
             "ANSIBLE_HOME": str(tmp_path / "ansible"),
             "ANSIBLE_LOCAL_TEMP": str(tmp_path / "ansible-tmp"),
             "ANSIBLE_NOCOLOR": "1",
-            # The Grafana report must not reach a real cluster
-            "K8S_AUTH_KUBECONFIG": str(tmp_path / "no-kubeconfig"),
         },
         stdin=subprocess.DEVNULL,
         capture_output=True,
