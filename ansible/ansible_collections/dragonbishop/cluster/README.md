@@ -31,7 +31,7 @@ The playbook runs them in this order.
 | `flux` | Installs Flux, its Git credentials and the network policy Flux needs to fetch its first source. |
 | `trust_rotation` | Moves the cluster onto the PKI generations `terraform/openbao` declares. With two live roots it activates a SPIRE CA from the newest, reissues every certificate an OpenBao issuer signed, and restarts every workload and PostgreSQL. With one live root it revokes the old root in SPIRE's bundle and restarts them again. |
 
-The separate `workstation_trust` playbook runs the `workstation_trust` role, which trusts the cluster's desktop and OpenBao CAs in the system trust store, VS Code and Flatpak Firefox, and points each HTTPRoute hostname at `GATEWAY_IP` in `/etc/hosts`.
+The separate `workstation_trust` playbook runs the `workstation_trust` role, which trusts the cluster's desktop and OpenBao CAs in the system trust store, VS Code and Flatpak Firefox, points each HTTPRoute hostname at `GATEWAY_IP` in `/etc/hosts`, and writes the Postgres CA to `.local/postgres/ca.crt` for clients on this workstation.
 
 ## Requirements
 
@@ -89,7 +89,7 @@ The `opentofu` role prompts for the state-encryption passphrase and the Postgres
 | `opentofu_grafana_admin_password` | `opentofu` prompt, or `-e` | Grafana's admin password, which OpenTofu writes to OpenBao |
 | `opentofu_seaweedfs_admin_password` | `opentofu` prompt, or `-e` | The SeaweedFS admin UI's password, which OpenTofu writes to OpenBao |
 | `openbao_root_token` | prompt, or `OPENBAO_ROOT_TOKEN` | Logging in to an initialized OpenBao |
-| `workstation_trust_install` | `workstation_trust` prompt (default `yes`), or `-e workstation_trust_install=yes` | Installing (`yes`) or removing (`no`) the desktop and OpenBao CAs in the system trust store, VS Code and Flatpak Firefox |
+| `workstation_trust_install` | `workstation_trust` prompt (default `yes`), or `-e workstation_trust_install=yes` | Installing (`yes` or `y`) or removing (`no` or `n`) the desktop and OpenBao CAs in the system trust store, VS Code and Flatpak Firefox. Any other answer stops the run at the start |
 | `GITHUB_APP_ID`, `GITHUB_APP_INSTALLATION_ID`, `GITHUB_APP_PRIVATE_KEY_PATH` | environment | Flux's Git credentials from a GitHub App. Without them, the `flux` role uses `gh auth token`. |
 | `FLUX_GIT_BRANCH` | environment | Points the `flux-system` GitRepository at another branch |
 | `target_host` | extra var | The host to provision, `localhost` by default |
@@ -119,7 +119,7 @@ The role defaults:
 * `/etc/rancher/k3s/zot-ca.crt`: the `pki_desktop` CA, written by `registries.yml` for containerd to verify the Zot Gateway hostname.
 * `/etc/hosts` entry for `zot.${INTERNAL_DOMAIN}` → `GATEWAY_IP`, written by `registries.yml`.
 * `/etc/sysctl.d/90-data-science-cluster-inotify.conf`: the inotify limits k3s and its pods share.
-* From `workstation_trust`: the `data-science-cluster-*.crt` system anchors, both CAs in the user's NSS database, the Flatpak Firefox `policies.json`, and the `/etc/hosts` block of Gateway hostnames.
+* From `workstation_trust`: the `data-science-cluster-*.crt` system anchors, both CAs in the user's NSS database, the Flatpak Firefox `policies.json`, the `/etc/hosts` block of Gateway hostnames, and `.local/postgres/ca.crt`.
 * `/etc/rancher/k3s/certs.d/<registry>/hosts.toml` for docker.io, ghcr.io, quay.io and registry.k8s.io: containerd mirror config pointing each at `zot.${INTERNAL_DOMAIN}`, written by `registries.yml`.
 * `terraform/openbao/terraform.tfstate`: the encrypted OpenTofu state
 * `~/.config/data_science_cluster/openbao-secrets-wo-version`: the write-only version of the passwords you type at the opentofu role's prompts. A run that changes one of them records a new version.
@@ -186,7 +186,6 @@ uv run ansible-lint --offline ansible/ansible_collections/dragonbishop/cluster
 │   │       ├── storage.yml
 │   │       └── versions.yml
 │   └── tasks/
-│       ├── grafana_credentials.yml
 │       └── openbao_credentials.yml
 ├── README.md
 └── roles/
@@ -210,7 +209,6 @@ uv run ansible-lint --offline ansible/ansible_collections/dragonbishop/cluster
 * **`playbooks/workstation_trust.yml`**: The optional workstation playbook (`just workstation-trust`). It runs the `workstation_trust` role.
 * **`playbooks/tasks/`**: Task files the bootstrap playbook imports.
   * **`openbao_credentials.yml`**: Prints a generated seal key, root token and recovery keys.
-  * **`grafana_credentials.yml`**: Prints Grafana's address and admin username from Secret `observability/grafana-admin`.
 * **`playbooks/group_vars/all/`**: Variables Ansible loads beside the playbook. One file per `infrastructure/cluster-config/` fragment (`certificates.yml`, `cpu_memory.yml`, `networking.yml`, `replicas.yml`, `storage.yml`, `versions.yml`) lists the keys Ansible uses from it, lowercased. `ansible.yml` holds Ansible-only values and merges the fragments.
 * **`roles/`**: The ten roles. Each role's `tasks/main.yml` imports named task files. Each role that installs a chart renders its values with `flux envsubst --strict` in `tasks/render.yml`.
   * **`k3s/tasks/registries.yml`** (tagged `flux`): Runs after Flux deploys Zot. Configures k3s's containerd to mirror docker.io, ghcr.io, quay.io and registry.k8s.io through `zot.${INTERNAL_DOMAIN}`, and to pull images named `zot.${INTERNAL_DOMAIN}/...`, such as `images/**`, trusting the Gateway's CA.
