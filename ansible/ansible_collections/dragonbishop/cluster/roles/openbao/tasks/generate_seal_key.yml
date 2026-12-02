@@ -14,6 +14,7 @@
   register: openbao_generated_seal_key
   changed_when: true
   no_log: true
+  notify: Report OpenBao credentials
 
 - name: Keep the generated seal key
   ansible.builtin.set_fact:
