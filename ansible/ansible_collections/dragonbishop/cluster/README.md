@@ -21,14 +21,16 @@ The playbook runs them in this order.
 
 | Role | What it does |
 | --- | --- |
-| `k3s` | Installs k3s without its bundled Traefik, ServiceLB, Gateway API CRDs, network policy, kube-proxy and flannel, ready for Cilium and Flux. Refuses to install over a previous cluster's Cilium state. Creates the Prometheus, Alertmanager and devcontainer host paths, and sets the kubelet's image age. Its `registries.yml` task (tagged `flux`) runs after Flux deploys Zot and configures k3s's containerd to mirror docker.io, ghcr.io, quay.io and registry.k8s.io through `zot.${INTERNAL_DOMAIN}`. |
+| `k3s` | Installs k3s without its bundled Traefik, ServiceLB, Gateway API CRDs, network policy, kube-proxy and flannel, ready for Cilium and Flux. Refuses to install over a previous cluster's Cilium state. Creates the Prometheus, Alertmanager and devcontainer host paths, and sets the kubelet's image age. |
 | `cilium` | Applies the cluster's Namespaces, then installs Cilium with Helm, from the same values Flux later manages, before Flux exists. Applies the cluster's baseline network policy and `kube-system`'s policies. |
 | `cert_manager` | Installs cert-manager from `cert-manager-values.yaml`, the values Flux later manages. |
 | `trust_manager` | Installs trust-manager from `trust-manager-values.yaml`, the values Flux later manages. |
-| `openbao` | Installs OpenBao with its certificates, Bundles, network policy and local redirect, gives it a static seal key in Secret `openbao-seal-key` so it unseals itself, initializes it, and generates a random seal key on fresh installations. The play prints the seal key, fresh recovery keys and root token at the end for external storage. A missing seal Secret with existing storage requires the original key. |
+| `openbao` | Installs OpenBao with its certificates, Bundles, network policy and local redirect, gives it a static seal key in Secret `openbao-seal-key` so it unseals itself, initializes it, and generates a random seal key on fresh installations. Its handler prints the seal key, fresh recovery keys and root token at the end of the play for external storage. A missing seal Secret with existing storage requires the original key. |
 | `opentofu` | Prompts for the secrets it writes, writes the Postgres superuser Secret, then applies `terraform/openbao`, which sets up OpenBao's secrets engines, PKI and Kubernetes authentication, SeaweedFS's admin identity, and the Grafana and SeaweedFS admin logins you typed. When a typed admin password differs from the current one, it resets Grafana's stored password and restarts Grafana and the SeaweedFS admin UI. A changed password gets a new write-only version. OpenTofu sends it to OpenBao on the same run. |
 | `spire` | Installs SPIRE, whose CA OpenBao's PKI root signs. The Flux controllers then have identities when they start. |
 | `flux` | Installs Flux, its Git credentials and the network policy Flux needs to fetch its first source. |
+| `zot_mirror` | Tagged `flux`. Waits for Flux to deploy Zot, then configures k3s's containerd to mirror docker.io, ghcr.io, quay.io and registry.k8s.io through `zot.${INTERNAL_DOMAIN}`. |
+| `core_test` | Tagged `flux`. Runs a `core-test` PipelineRun on what Flux applied and fails when the run fails. Skipped when `FLUX_CI_MANAGED_TESTS` is true. |
 | `trust_rotation` | Moves the cluster onto the PKI generations `terraform/openbao` declares. With two live roots it activates a SPIRE CA from the newest, reissues every certificate an OpenBao issuer signed, and restarts every workload and PostgreSQL. With one live root it revokes the old root in SPIRE's bundle and restarts them again. |
 
 The separate `workstation_trust` playbook runs the `workstation_trust` role, which trusts the cluster's desktop and OpenBao CAs in the system trust store, VS Code and Flatpak Firefox, points each HTTPRoute hostname at `GATEWAY_IP` in `/etc/hosts`, and writes the Postgres CA to `.local/postgres/ca.crt` for clients on this workstation.
@@ -71,15 +73,15 @@ uv run ansible-playbook dragonbishop.cluster.workstation_trust --ask-become-pass
 uv run ansible-playbook dragonbishop.cluster.trust_rotation --ask-become-pass
 ```
 
-`just trust-rotate` applies `terraform/openbao` with the `opentofu` role, then runs the `trust_rotation` role, rewrites k3s's Zot CA, runs `core-test` and the `workstation_trust` role ([Operations](https://github.com/DragonBishop/data_science_cluster/blob/main/docs/OPERATIONS.md#rotate-the-pki)).
+`just trust-rotate` applies `terraform/openbao` with the `opentofu` role, then runs the `trust_rotation`, `zot_mirror`, `core_test` and `workstation_trust` roles ([Operations](https://github.com/DragonBishop/data_science_cluster/blob/main/docs/OPERATIONS.md#rotate-the-pki)).
 
-Each role has its own tag. `opentofu` also carries `openbao`:
+Each role has its own tag, except `zot_mirror` and `core_test`, which carry `flux`. `opentofu` also carries `openbao`:
 
 ```bash
 just bootstrap --tags opentofu
 ```
 
-The `opentofu` role prompts for the state-encryption passphrase and the Postgres superuser, Grafana admin and SeaweedFS admin passwords, so a run asks for them only when it includes that role (`--tags opentofu` or `--tags openbao`, or no tags). On a cluster where OpenBao is already initialized, it also asks for the root token. Fresh installations generate a seal key automatically. Recovering a missing seal Secret with existing storage requires the original seal key. Bootstrap preserves an existing Secret and skips that input.
+The `opentofu` role prompts for the state-encryption passphrase and the Postgres superuser, Grafana admin and SeaweedFS admin passwords, so a run asks for them only when it includes that role (`--tags opentofu` or `--tags openbao`, or no tags). On a cluster where OpenBao is already initialized, the `openbao` role asks for the root token on the same runs. Fresh installations generate a seal key automatically. Recovering a missing seal Secret with existing storage requires the original seal key. Bootstrap preserves an existing Secret and skips that input.
 
 | Input | Source | Used for |
 | --- | --- | --- |
@@ -116,15 +118,15 @@ The role defaults:
 * `/etc/rancher/k3s/kubelet.conf`: graceful shutdown and `imageMaximumGCAge`, read when k3s starts.
 * `DEVCONTAINER_HOST_PATH` (`/var/lib/data-cluster/devcontainer`), owned `1000:1000`.
 * `PROMETHEUS_HOST_PATH` and `ALERTMANAGER_HOST_PATH` default to `/var/lib/data-cluster/prometheus` and `/var/lib/data-cluster/alertmanager`. The playbook prepares both paths and the database subdirectories with ownership `1000:2000`.
-* `/etc/rancher/k3s/zot-ca.crt`: the `pki_desktop` CA, written by `registries.yml` for containerd to verify the Zot Gateway hostname.
-* `/etc/hosts` entry for `zot.${INTERNAL_DOMAIN}` → `GATEWAY_IP`, written by `registries.yml`.
+* `/etc/rancher/k3s/zot-ca.crt`: the `pki_desktop` CA, written by the `zot_mirror` role for containerd to verify the Zot Gateway hostname.
+* `/etc/hosts` entry for `zot.${INTERNAL_DOMAIN}` → `GATEWAY_IP`, written by the `zot_mirror` role.
 * `/etc/sysctl.d/90-data-science-cluster-inotify.conf`: the inotify limits k3s and its pods share.
 * From `workstation_trust`: the `data-science-cluster-*.crt` system anchors, both CAs in the user's NSS database, the Flatpak Firefox `policies.json`, the `/etc/hosts` block of Gateway hostnames, and `.local/postgres/ca.crt`.
-* `/etc/rancher/k3s/certs.d/<registry>/hosts.toml` for docker.io, ghcr.io, quay.io and registry.k8s.io: containerd mirror config pointing each at `zot.${INTERNAL_DOMAIN}`, written by `registries.yml`.
+* `/etc/rancher/k3s/certs.d/<registry>/hosts.toml` for docker.io, ghcr.io, quay.io and registry.k8s.io: containerd mirror config pointing each at `zot.${INTERNAL_DOMAIN}`, written by the `zot_mirror` role.
 * `terraform/openbao/terraform.tfstate`: the encrypted OpenTofu state
 * `~/.config/data_science_cluster/openbao-secrets-wo-version`: the write-only version of the passwords you type at the opentofu role's prompts. A run that changes one of them records a new version.
 
-At the end of provisioning, an `always` block prints the generated seal key and any fresh root token and recovery keys, on both success and task failure. Store all three in your external secret store. A fresh installation generates the seal key automatically. Existing Secrets are reused. The play still exits with a failure status after printing the credentials.
+At the end of provisioning, the `openbao` role's handler prints the generated seal key and any fresh root token and recovery keys, on both success and task failure. Store all three in your external secret store. A fresh installation generates the seal key automatically. Existing Secrets are reused. The play sets `force_handlers`, so the handler still runs after a failed task, and the play still exits with a failure status.
 
 ## Testing
 
@@ -185,12 +187,11 @@ uv run ansible-lint --offline ansible/ansible_collections/dragonbishop/cluster
 │   │       ├── replicas.yml
 │   │       ├── storage.yml
 │   │       └── versions.yml
-│   └── tasks/
-│       └── openbao_credentials.yml
 ├── README.md
 └── roles/
     ├── cert_manager/
     ├── cilium/
+    ├── core_test/
     ├── flux/
     ├── k3s/
     ├── openbao/
@@ -198,20 +199,19 @@ uv run ansible-lint --offline ansible/ansible_collections/dragonbishop/cluster
     ├── spire/
     ├── trust_manager/
     ├── trust_rotation/
-    └── workstation_trust/
+    ├── workstation_trust/
+    └── zot_mirror/
 ```
 
 ## File Descriptions
 
 * **`galaxy.yml`**: Collection metadata. Declares `ansible.posix`, `kubernetes.core` and `cloud.terraform` as Galaxy dependencies and links `README.md`, `.ansible-lint`, `LICENSE` and `CHANGELOG.md` as collection-level files.
-* **`playbooks/data_cluster.yml`**: The bootstrap playbook, run as `ansible-playbook dragonbishop.cluster.data_cluster` on the implicit localhost. Runs roles in order: `k3s` → `cilium` → `cert_manager` → `trust_manager` → `openbao` → `opentofu` → `spire` → `flux`. Each role installs a release before Flux exists; Flux adopts it on first reconcile. A run that provisions Flux (untagged or `--tags flux`) ends with a `core-test` PipelineRun and fails when the run fails. The credentials print last, even after a failure. On a pull request branch, Ansible waits for the Trigger's `core-test-<sha>` run when it started first.
-* **`playbooks/trust_rotation.yml`**: The PKI rotation (`just trust-rotate`): the `opentofu` role, the `trust_rotation` role, k3s's `registries.yml`, `core-test`, then the `workstation_trust` role.
+* **`playbooks/data_cluster.yml`**: The bootstrap playbook, run as `ansible-playbook dragonbishop.cluster.data_cluster` on the implicit localhost. Runs roles in order: `k3s` → `cilium` → `cert_manager` → `trust_manager` → `openbao` → `opentofu` → `spire` → `flux` → `zot_mirror` → `core_test`. Each role installs a release before Flux exists; Flux adopts it on first reconcile. The credentials print last, even after a failure. On a pull request branch, Ansible waits for the Trigger's `core-test-<sha>` run when it started first.
+* **`playbooks/trust_rotation.yml`**: The PKI rotation (`just trust-rotate`): the `opentofu` role, the `trust_rotation` role, the `zot_mirror` role, the `core_test` role, then the `workstation_trust` role.
 * **`playbooks/workstation_trust.yml`**: The optional workstation playbook (`just workstation-trust`). It runs the `workstation_trust` role.
-* **`playbooks/tasks/`**: Task files the bootstrap playbook imports.
-  * **`openbao_credentials.yml`**: Prints a generated seal key, root token and recovery keys.
 * **`playbooks/group_vars/all/`**: Variables Ansible loads beside the playbook. One file per `infrastructure/cluster-config/` fragment (`certificates.yml`, `cpu_memory.yml`, `networking.yml`, `replicas.yml`, `storage.yml`, `versions.yml`) lists the keys Ansible uses from it, lowercased. `ansible.yml` holds Ansible-only values and merges the fragments.
-* **`roles/`**: The ten roles. Each role's `tasks/main.yml` imports named task files. Each role that installs a chart renders its values with `flux envsubst --strict` in `tasks/render.yml`.
-  * **`k3s/tasks/registries.yml`** (tagged `flux`): Runs after Flux deploys Zot. Configures k3s's containerd to mirror docker.io, ghcr.io, quay.io and registry.k8s.io through `zot.${INTERNAL_DOMAIN}`, and to pull images named `zot.${INTERNAL_DOMAIN}/...`, such as `images/**`, trusting the Gateway's CA.
+* **`roles/`**: The twelve roles. Each role's `tasks/main.yml` imports named task files. Each role that installs a chart renders its values with `flux envsubst --strict` in `tasks/render.yml`.
+  * **`zot_mirror/tasks/main.yml`** (tagged `flux`): Runs after Flux deploys Zot. Configures k3s's containerd to mirror docker.io, ghcr.io, quay.io and registry.k8s.io through `zot.${INTERNAL_DOMAIN}`, and to pull images named `zot.${INTERNAL_DOMAIN}/...`, such as `images/**`, trusting the Gateway's CA.
   * **`k3s/tasks/inotify.yml`**: Raises the host's inotify limits, which k3s and its pods share.
   * **`trust_rotation/`**: Run by `trust_rotation.yml`.
     * **`vars/main.yml`**: The selections the steps read when they run: the live roots in Secret `openbao-root-cas`, the `openbao-root-ca` ConfigMaps that differ from them, the Certificates OpenBao issuers signed, and SPIRE's authorities.
