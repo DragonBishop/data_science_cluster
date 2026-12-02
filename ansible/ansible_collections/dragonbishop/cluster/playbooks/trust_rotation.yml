@@ -10,6 +10,11 @@
       default: "yes"
 
   pre_tasks:
+    - name: Check the trust answer
+      ansible.builtin.import_role:
+        name: dragonbishop.cluster.workstation_trust
+        tasks_from: answer
+
     - name: Prompt for the OpenBao root token
       ansible.builtin.pause:
         prompt: "OpenBao root token (printed by the run that first initialized OpenBao)"

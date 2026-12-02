@@ -10,7 +10,7 @@
 
 - name: Configure the Firefox Flatpak policy
   when:
-    - workstation_trust_install | bool
+    - workstation_trust_wanted
     - workstation_trust_firefox_flatpak.rc == 0
   become: true
   block:
@@ -34,4 +34,4 @@
     path: "{{ workstation_trust_firefox_policy_file }}"
     state: absent
   become: true
-  when: not (workstation_trust_install | bool)
+  when: not workstation_trust_wanted
