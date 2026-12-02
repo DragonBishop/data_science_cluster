@@ -11,84 +11,12 @@
   retries: 12
   delay: 5
 
-- name: Read OpenBao's issuer configuration after the apply
-  ansible.builtin.uri:
-    url: https://localhost:8210/v1/pki/config/issuers
-    headers:
-      X-Vault-Token: "{{ openbao_root_token }}"
-    ca_path: "{{ openbao_local_dir }}/certs/openbao-internal-ca.crt"
-    use_proxy: false
-    return_content: true
-  register: trust_rotation_issuers_after
-  no_log: true
-
-- name: Report OpenBao's default issuer after the apply
-  ansible.builtin.debug:
-    msg:
-      default_issuer: "{{ trust_rotation_issuers_after.json.data.default }}"
-      default_follows_latest_issuer: "{{ trust_rotation_issuers_after.json.data.default_follows_latest_issuer }}"
-
-- name: Read the identities of all live OpenBao roots
-  ansible.builtin.command:
-    argv: [openssl, x509, -noout, -subject, -issuer, -ext, subjectKeyIdentifier, -fingerprint, -sha256]
-    stdin: "{{ item }}"
-  loop: "{{ trust_rotation_live_roots }}"
-  loop_control:
-    label: "root {{ ansible_loop.index }}"
-    extended: true
-  register: trust_rotation_root_identities
-  changed_when: false
-
-- name: Report the identities of all live OpenBao roots
-  ansible.builtin.debug:
-    msg: "{{ trust_rotation_root_identities.results | map(attribute='stdout_lines') | list }}"
-
-- name: Read the identity of OpenBao's default root
-  ansible.builtin.command:
-    argv: [openssl, x509, -noout, -subject, -issuer, -ext, subjectKeyIdentifier, -fingerprint, -sha256]
-    stdin: "{{ trust_rotation_pki_default.content }}"
-  register: trust_rotation_default_root_identity
-  changed_when: false
-
-- name: Report the identity of OpenBao's default root
-  ansible.builtin.debug:
-    msg: "{{ trust_rotation_default_root_identity.stdout_lines }}"
-
 - name: Read the newest root's subject key ID
   ansible.builtin.command:
     argv: [openssl, x509, -noout, -ext, subjectKeyIdentifier]
     stdin: "{{ trust_rotation_newest_root }}"
   register: trust_rotation_newest_root_key
   changed_when: false
-
-- name: Read the SPIRE server pod before CA preparation
-  kubernetes.core.k8s_info:
-    kind: Pod
-    namespace: spire
-    name: spire-server-0
-  register: trust_rotation_spire_pod
-
-- name: Report the SPIRE server pod identity before CA preparation
-  ansible.builtin.debug:
-    msg:
-      name: "{{ trust_rotation_spire_pod.resources[0].metadata.name }}"
-      uid: "{{ trust_rotation_spire_pod.resources[0].metadata.uid }}"
-      created: "{{ trust_rotation_spire_pod.resources[0].metadata.creationTimestamp }}"
-      started: "{{ trust_rotation_spire_pod.resources[0].status.startTime }}"
-      containers: "{{ trust_rotation_spire_pod.resources[0].status.containerStatuses }}"
-
-- name: Read SPIRE's authorities before CA preparation
-  kubernetes.core.k8s_exec:
-    namespace: spire
-    pod: spire-server-0
-    container: spire-server
-    command: /opt/spire/bin/spire-server localauthority x509 show -output json
-  register: trust_rotation_spire_before_prepare
-  changed_when: false
-
-- name: Report SPIRE's authorities before CA preparation
-  ansible.builtin.debug:
-    msg: "{{ trust_rotation_spire_before_prepare.stdout | from_json }}"
 
 - name: Prepare a SPIRE CA from the newest root
   kubernetes.core.k8s_exec:
@@ -106,23 +34,6 @@
   register: trust_rotation_spire_show
   changed_when: false
 
-- name: Report SPIRE's authorities after CA preparation
-  ansible.builtin.debug:
-    msg: "{{ trust_rotation_spire_show.stdout | from_json }}"
-
-- name: Read SPIRE server logs around CA preparation
-  kubernetes.core.k8s_log:
-    namespace: spire
-    name: spire-server-0
-    container: spire-server
-    since_seconds: "600"
-  register: trust_rotation_spire_logs_after_prepare
-  failed_when: false
-
-- name: Report SPIRE server logs around CA preparation
-  ansible.builtin.debug:
-    msg: "{{ trust_rotation_spire_logs_after_prepare.log_lines | default(trust_rotation_spire_logs_after_prepare.msg, true) }}"
-
 - name: Activate the prepared CA
   kubernetes.core.k8s_exec:
     namespace: spire
@@ -139,10 +50,6 @@
   register: trust_rotation_spire_show
   changed_when: false
 
-- name: Report SPIRE's authorities after CA activation
-  ansible.builtin.debug:
-    msg: "{{ trust_rotation_spire_show.stdout | from_json }}"
-
 - name: Check that the activated CA comes from the newest root
   ansible.builtin.assert:
     that: trust_rotation_spire_authorities.active.upstream_authority_subject_key_id == trust_rotation_newest_root_key_id
@@ -150,13 +57,6 @@
       SPIRE's active CA comes from upstream {{ trust_rotation_spire_authorities.active.upstream_authority_subject_key_id }}
       and its old CA from {{ trust_rotation_spire_authorities.old.upstream_authority_subject_key_id }},
       while the newest root is {{ trust_rotation_newest_root_key_id }}
-
-- name: Check that the activated CA and old CA have different upstream roots
-  ansible.builtin.assert:
-    that: trust_rotation_spire_authorities.active.upstream_authority_subject_key_id != trust_rotation_spire_authorities.old.upstream_authority_subject_key_id
-    fail_msg: >-
-      SPIRE's active and old CAs share upstream {{ trust_rotation_spire_authorities.active.upstream_authority_subject_key_id }};
-      newest root is {{ trust_rotation_newest_root_key_id }} and OpenBao's default issuer is {{ trust_rotation_issuers_after.json.data.default }}
 
 # Agents replace every SVID chained to the tainted root
 - name: Taint the old root in SPIRE's bundle

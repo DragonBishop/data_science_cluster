@@ -11,7 +11,7 @@
     label: "{{ item.anchor }}"
   become: true
   notify: Refresh the system trust store
-  when: workstation_trust_install | bool
+  when: workstation_trust_wanted
 
 - name: Remove the CAs from the system trust store
   ansible.builtin.file:
@@ -22,4 +22,4 @@
     - data-science-cluster-openbao-ca.crt
   become: true
   notify: Refresh the system trust store
-  when: not (workstation_trust_install | bool)
+  when: not workstation_trust_wanted

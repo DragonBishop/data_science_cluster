@@ -28,6 +28,12 @@
           when: openbao_root_token_prompt is not skipped
           no_log: true
 
+    - name: Prompt for the secrets OpenTofu writes
+      ansible.builtin.import_role:
+        name: dragonbishop.cluster.opentofu
+        tasks_from: prompts
+      tags: [opentofu, openbao]
+
   roles:
     - { role: dragonbishop.cluster.k3s, tags: [k3s] }
     - { role: dragonbishop.cluster.cilium, tags: [cilium] }
@@ -75,8 +81,4 @@
       always:
         - name: Report OpenBao credentials
           ansible.builtin.import_tasks: tasks/openbao_credentials.yml
-          tags: always
-
-        - name: Report the Grafana admin login
-          ansible.builtin.import_tasks: tasks/grafana_credentials.yml
           tags: always
