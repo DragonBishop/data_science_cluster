@@ -503,7 +503,7 @@ Installs the collections that the `dragonbishop.cluster` `galaxy.yml` depends on
 
 ### Step 3: Secure OpenBao Credentials and Recovery Keys
 
-The bootstrap script prompts for an OpenTofu state-encryption passphrase and the Postgres superuser, Grafana admin and SeaweedFS admin passwords.
+The bootstrap script prompts for an OpenTofu state-encryption passphrase and the Postgres superuser, Grafana admin and SeaweedFS admin passwords at the start of the run.
 
 At the end of provisioning, the script prints the generated seal key and any freshly initialized recovery keys and root token, including when a provisioning task fails.
 
@@ -522,7 +522,7 @@ For an existing installation, save the current seal key from Secret `openbao-sea
 just workstation-trust
 ```
 
-The playbook trusts the cluster's desktop and OpenBao CAs in the system trust store, VS Code and Flatpak Firefox, and resolves the Gateway's hostnames, such as `grafana.<INTERNAL_DOMAIN>`, on this machine. Answer `no` at its prompt to remove the trust instead. See [Access Policy](ACCESSPOLICY.md#workstation-trust) for what it installs.
+The playbook trusts the cluster's desktop and OpenBao CAs in the system trust store, VS Code and Flatpak Firefox, resolves the Gateway's hostnames, such as `grafana.<INTERNAL_DOMAIN>`, on this machine, and writes the Postgres CA to `.local/postgres/ca.crt` for `psql` and other clients on `127.0.0.1:5432`. Answer `no` at its prompt to remove the trust instead. See [Access Policy](ACCESSPOLICY.md#workstation-trust) for what it installs.
 
 ## Flux Dependency Graph
 
