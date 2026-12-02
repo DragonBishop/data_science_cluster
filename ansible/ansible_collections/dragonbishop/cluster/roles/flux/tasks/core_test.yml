@@ -6,7 +6,6 @@
     flux_core_test_on_main: "{{ flux_core_test_revision.startswith('main@') }}"
     # Trigger pull-request starts the same name for a pull request's commit
     flux_core_test_pull_request_run: "core-test-{{ flux_core_test_revision.split('@sha1:') | last }}"
-    flux_core_test_run_name: "{{ flux_core_test_main_run.result.metadata.name | default(flux_core_test_pull_request_run) }}"
     flux_core_test_run_spec:
       pipelineRef:
         name: core-test
@@ -80,6 +79,51 @@
       changed_when: false
       when: not flux_core_test_on_main and flux_core_test_existing.resources | length == 0
 
+    - name: Follow the core-test PipelineRun on main
+      ansible.builtin.set_fact:
+        flux_core_test_run_name: "{{ flux_core_test_main_run.result.metadata.name }}"
+      when: flux_core_test_on_main
+
+    - name: Follow the pull request commit's core-test PipelineRun
+      ansible.builtin.set_fact:
+        flux_core_test_run_name: "{{ flux_core_test_pull_request_run }}"
+      when: not flux_core_test_on_main
+
+    - name: Read the Tasks of the core-test Pipeline
+      kubernetes.core.k8s_info:
+        api_version: tekton.dev/v1
+        kind: Pipeline
+        namespace: tekton-ci
+        name: core-test
+      register: flux_core_test_pipeline
+
+    - name: List the core-test Task names
+      vars:
+        flux_core_test_pipeline_spec: "{{ flux_core_test_pipeline.resources[0].spec }}"
+      ansible.builtin.set_fact:
+        flux_core_test_task_names: "{{ (flux_core_test_pipeline_spec.tasks + flux_core_test_pipeline_spec.finally) | map(attribute='name') }}"
+
+    # Tekton does not create a TaskRun for a skipped Task
+    - name: Wait for each core-test TaskRun to finish
+      vars:
+        flux_core_test_task_run_finished: "{{ flux_core_test_task_run.resources | selectattr('status.completionTime', 'defined') | length > 0 }}"
+        flux_core_test_run: >-
+          {{ lookup('kubernetes.core.k8s', api_version='tekton.dev/v1', kind='PipelineRun',
+                    namespace='tekton-ci', resource_name=flux_core_test_run_name) }}
+        flux_core_test_run_finished: "{{ flux_core_test_run.status.completionTime is defined }}"
+      kubernetes.core.k8s_info:
+        api_version: tekton.dev/v1
+        kind: TaskRun
+        namespace: tekton-ci
+        label_selectors:
+          - tekton.dev/pipelineRun={{ flux_core_test_run_name }}
+          - tekton.dev/pipelineTask={{ item }}
+      register: flux_core_test_task_run
+      until: flux_core_test_task_run_finished or flux_core_test_run_finished
+      retries: 360
+      delay: 10
+      loop: "{{ flux_core_test_task_names }}"
+
     - name: Wait for the core-test PipelineRun to finish
       kubernetes.core.k8s_info:
         api_version: tekton.dev/v1
@@ -91,11 +135,13 @@
       retries: 360
       delay: 10
 
-    - name: Check that core-test passed
-      vars:
+    - name: Read the Succeeded condition of the core-test PipelineRun
+      ansible.builtin.set_fact:
         flux_core_test_condition: >-
           {{ flux_core_test_status.resources[0].status.conditions
              | selectattr('type', 'equalto', 'Succeeded') | first }}
+
+    - name: Check that core-test passed
       ansible.builtin.assert:
         that: flux_core_test_condition.status == 'True'
         fail_msg: >-
