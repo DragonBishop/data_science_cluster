@@ -8,8 +8,8 @@ import pytest
 import yaml
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-PLAYBOOK_DIR = REPO_ROOT / "ansible/ansible_collections/dragonbishop/cluster/playbooks"
-PROVISIONING_TASK = "Provision the cluster and report its credentials"
+COLLECTION_DIR = REPO_ROOT / "ansible/ansible_collections/dragonbishop/cluster"
+CREDENTIALS_HANDLER = "Report OpenBao credentials"
 CREDENTIALS = ["test-seal", "test-root", "test-recovery"]
 FAILURE_MESSAGE = "simulated provisioning failure"
 
@@ -21,35 +21,38 @@ INITIALIZED = {
 }
 
 
-def provisioning_task() -> dict:
-    """Return the playbook's provisioning block, whose always section prints the credentials."""
-    playbook = yaml.safe_load((PLAYBOOK_DIR / "data_cluster.yml").read_text())
-    matches = [
-        task for task in playbook[0]["tasks"] if task["name"] == PROVISIONING_TASK
-    ]
-    assert len(matches) == 1, f"expected one task named {PROVISIONING_TASK!r}"
-    return matches[0]
+def provisioning_play() -> dict:
+    """Return the bootstrap play, whose force_handlers setting lets the credentials handler run after a failure."""
+    playbook_path = COLLECTION_DIR / "playbooks/data_cluster.yml"
+    return yaml.safe_load(playbook_path.read_text())[0]
 
 
 def write_test_playbook(tmp_path: Path, facts: dict, fail: bool) -> Path:
-    """Write the real block/always task with its provisioning replaced by the given facts and outcome."""
-    task = provisioning_task()
-    task["block"] = [{"ansible.builtin.set_fact": facts}] if facts else []
-    task["block"].append(
+    """Write a play with the real handler and force_handlers, where the given facts notify the handler before the given outcome."""
+    tasks = []
+    if facts:
+        tasks.append(
+            {
+                "ansible.builtin.set_fact": facts,
+                "changed_when": True,
+                "notify": CREDENTIALS_HANDLER,
+            }
+        )
+    tasks.append(
         {"ansible.builtin.fail": {"msg": FAILURE_MESSAGE}}
         if fail
         else {"ansible.builtin.debug": {"msg": "provisioning succeeded"}}
     )
-    # import_tasks paths are relative to the real playbook
-    for always_task in task["always"]:
-        if "ansible.builtin.import_tasks" in always_task:
-            always_task["ansible.builtin.import_tasks"] = str(
-                PLAYBOOK_DIR / always_task["ansible.builtin.import_tasks"]
-            )
+    handlers_file = COLLECTION_DIR / "roles/openbao/handlers/main.yml"
+    play = {
+        "hosts": "localhost",
+        "gather_facts": False,
+        "force_handlers": provisioning_play().get("force_handlers", False),
+        "tasks": tasks,
+        "handlers": [{"ansible.builtin.import_tasks": str(handlers_file)}],
+    }
     test_playbook = tmp_path / "provision.yml"
-    test_playbook.write_text(
-        yaml.safe_dump([{"hosts": "localhost", "gather_facts": False, "tasks": [task]}])
-    )
+    test_playbook.write_text(yaml.safe_dump([play]))
     return test_playbook
 
 
@@ -91,7 +94,7 @@ def run_playbook(test_playbook: Path, tmp_path: Path) -> subprocess.CompletedPro
 def test_credentials_printed_after_provisioning(
     tmp_path: Path, facts: dict, fail: bool, printed: list[str]
 ):
-    """The always section prints exactly the generated credentials, and a failure still fails the run."""
+    """The credentials handler prints exactly the generated credentials, and a failure still fails the run."""
     result = run_playbook(write_test_playbook(tmp_path, facts, fail), tmp_path)
     output = result.stdout + result.stderr
     hidden = [credential for credential in CREDENTIALS if credential not in printed]

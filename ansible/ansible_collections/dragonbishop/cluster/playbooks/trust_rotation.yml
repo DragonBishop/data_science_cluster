@@ -29,26 +29,9 @@
       when: openbao_root_token_prompt is not skipped
       no_log: true
 
-  tasks:
-    - name: Apply the PKI generations with OpenTofu
-      ansible.builtin.import_role:
-        name: dragonbishop.cluster.opentofu
-
-    - name: Move SPIRE, certificates and workloads onto the live generations
-      ansible.builtin.import_role:
-        name: dragonbishop.cluster.trust_rotation
-
-    - name: Point k3s at the CA of Zot's reissued Gateway certificate
-      ansible.builtin.import_role:
-        name: dragonbishop.cluster.k3s
-        tasks_from: registries
-
-    - name: Run core-test on the rotated trust
-      ansible.builtin.include_role:
-        name: dragonbishop.cluster.flux
-        tasks_from: core_test
-      when: not flux_ci_managed_tests
-
-    - name: Trust the newest CAs on this workstation
-      ansible.builtin.import_role:
-        name: dragonbishop.cluster.workstation_trust
+  roles:
+    - dragonbishop.cluster.opentofu
+    - dragonbishop.cluster.trust_rotation
+    - dragonbishop.cluster.zot_mirror
+    - { role: dragonbishop.cluster.core_test, when: not flux_ci_managed_tests }
+    - dragonbishop.cluster.workstation_trust

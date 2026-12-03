@@ -484,7 +484,7 @@ cd <your-repository>
 
 On a fresh installation, before OpenBao has storage claims, Ansible generates a random static seal key. You can optionally supply your own key as `OPENBAO_SEAL_KEY` (or Ansible variable `openbao_seal_key`): 32 random bytes encoded as base64, without a trailing newline. An existing `openbao-seal-key` Secret is reused. If that Secret is lost while storage exists, supply the **original** key. Bootstrap refuses to generate a replacement for existing data.
 
-Installs the collections that the `dragonbishop.cluster` `galaxy.yml` depends on, then runs the full setup via the collection's playbook (`dragonbishop.cluster.data_cluster`): k3s, Cilium, cert-manager, trust-manager, OpenBao, `terraform/openbao`, SPIRE and Flux. On a fresh clone, `uv run` first builds `.venv` from `uv.lock`. Idempotent and accepts optional flags (e.g. `--tags`, `--check`, `-v`). When prompted for `BECOME password:`, enter your local user's `sudo` password to allow root-level setup of `/etc/rancher/k3s/` and systemd services.
+Installs the collections that the `dragonbishop.cluster` `galaxy.yml` depends on, then runs the full setup via the collection's playbook (`dragonbishop.cluster.data_cluster`): k3s, Cilium, cert-manager, trust-manager, OpenBao, `terraform/openbao`, SPIRE, Flux, the Zot mirror and `core-test`. On a fresh clone, `uv run` first builds `.venv` from `uv.lock`. Idempotent and accepts optional flags (e.g. `--tags`, `--check`, `-v`). When prompted for `BECOME password:`, enter your local user's `sudo` password to allow root-level setup of `/etc/rancher/k3s/` and systemd services.
 
 > [!TIP]
 > **Just Recipe (automatically prompts for sudo):**
@@ -505,14 +505,14 @@ Installs the collections that the `dragonbishop.cluster` `galaxy.yml` depends on
 
 The bootstrap script prompts for an OpenTofu state-encryption passphrase and the Postgres superuser, Grafana admin and SeaweedFS admin passwords at the start of the run.
 
-At the end of provisioning, the script prints the generated seal key and any freshly initialized recovery keys and root token, including when a provisioning task fails.
+At the end of provisioning, the `openbao` role's handler prints the generated seal key and any freshly initialized recovery keys and root token, including when a provisioning task fails.
 
 > [!IMPORTANT]
 > Store the seal key, generated recovery keys and root token in a secure password manager immediately. `generate-root` needs the recovery keys if the root token is lost.
 
 OpenBao unseals itself from the static seal key in Secret `openbao-seal-key`. `just start` checks that it did. Bootstrap preserves an existing Secret. For a missing Secret it uses a supplied key, or generates one on a fresh installation, before any OpenBao storage claim exists and before the server is initialized.
 
-An Ansible `always` block reports the available generated credentials even when provisioning fails, and the play still exits with a failure status. Bootstrap keeps every credential off the local disk.
+After a failed task, the play still exits with a failure status. Bootstrap keeps every credential off the local disk.
 
 For an existing installation, save the current seal key from Secret `openbao-seal-key` in your external store, along with the recovery keys and root token.
 
@@ -558,6 +558,6 @@ flowchart TD
 * `seaweedfs` turns Ready after its install hook creates its buckets.
 * `databases-cluster` depends on `databases-objectstore`, which turns Ready when its `postgres-bootstrap` Job has created the Cluster.
 * `kube-prometheus-stack-server` depends on `spire` for Prometheus's SPIFFE identity, in addition to the upstream chain shown in the graph.
-* `zot`: the Ansible `registries` task (tagged `flux`) runs after Flux deploys `zot` and configures k3s's containerd to mirror docker.io, ghcr.io, quay.io and registry.k8s.io through `zot.${INTERNAL_DOMAIN}`.
+* `zot`: the Ansible `zot_mirror` role (tagged `flux`) runs after Flux deploys `zot` and configures k3s's containerd to mirror docker.io, ghcr.io, quay.io and registry.k8s.io through `zot.${INTERNAL_DOMAIN}`.
 
 Once Flux reports every Kustomization Ready, continue with [Verification](VERIFICATION.md).
