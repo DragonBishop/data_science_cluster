@@ -9,6 +9,7 @@
         command: bao operator init -format=json
       register: openbao_init_result
       no_log: true
+      notify: Report OpenBao credentials
 
     - name: Parse OpenBao init output
       ansible.builtin.set_fact:

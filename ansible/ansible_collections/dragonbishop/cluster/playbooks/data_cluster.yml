@@ -2,31 +2,15 @@
 - name: Provision k3s Data Science Cluster
   hosts: "{{ target_host | default('localhost') }}"
   become: false
+  # The OpenBao credentials handler prints even when a later role fails
+  force_handlers: true
 
   pre_tasks:
-    - name: Prompt for the OpenBao root token if OpenBao is already initialized
+    - name: Prompt for the OpenBao root token
+      ansible.builtin.import_role:
+        name: dragonbishop.cluster.openbao
+        tasks_from: prompts
       tags: [opentofu, openbao]
-      block:
-        - name: Read OpenBao's status
-          ansible.builtin.import_role:
-            name: dragonbishop.cluster.openbao
-            tasks_from: status
-
-        - name: Prompt for the OpenBao root token
-          ansible.builtin.pause:
-            prompt: "OpenBao root token (printed by the run that first initialized OpenBao)"
-            echo: false
-          register: openbao_root_token_prompt
-          when:
-            - openbao_status.initialized | default(false)
-            - openbao_root_token | default(lookup('ansible.builtin.env', 'OPENBAO_ROOT_TOKEN'), true) | length == 0
-          no_log: true
-
-        - name: Use the prompted OpenBao root token
-          ansible.builtin.set_fact:
-            openbao_root_token: "{{ openbao_root_token_prompt.user_input | trim }}"
-          when: openbao_root_token_prompt is not skipped
-          no_log: true
 
     - name: Prompt for the secrets OpenTofu writes
       ansible.builtin.import_role:
@@ -39,46 +23,9 @@
     - { role: dragonbishop.cluster.cilium, tags: [cilium] }
     - { role: dragonbishop.cluster.cert_manager, tags: [cert_manager] }
     - { role: dragonbishop.cluster.trust_manager, tags: [trust_manager] }
-
-  tasks:
-    - name: Provision the cluster and report its credentials
-      block:
-        - name: Provision OpenBao
-          ansible.builtin.import_role:
-            name: dragonbishop.cluster.openbao
-          tags: [openbao]
-
-        - name: Configure OpenBao with OpenTofu
-          ansible.builtin.import_role:
-            name: dragonbishop.cluster.opentofu
-          tags: [opentofu, openbao]
-
-        - name: Provision SPIRE
-          ansible.builtin.import_role:
-            name: dragonbishop.cluster.spire
-          tags: [spire]
-
-        - name: Provision Flux
-          ansible.builtin.import_role:
-            name: dragonbishop.cluster.flux
-          tags: [flux]
-
-        - name: Configure k3s to use the cluster registry
-          ansible.builtin.import_role:
-            name: dragonbishop.cluster.k3s
-            tasks_from: registries
-          tags: [flux]
-
-        - name: Run core-test for workstation bootstrap
-          ansible.builtin.include_role:
-            name: dragonbishop.cluster.flux
-            tasks_from: core_test
-            apply:
-              tags: [flux]
-          when: not flux_ci_managed_tests
-          tags: [flux]
-      # Prints last, even when provisioning fails
-      always:
-        - name: Report OpenBao credentials
-          ansible.builtin.import_tasks: tasks/openbao_credentials.yml
-          tags: always
+    - { role: dragonbishop.cluster.openbao, tags: [openbao] }
+    - { role: dragonbishop.cluster.opentofu, tags: [opentofu, openbao] }
+    - { role: dragonbishop.cluster.spire, tags: [spire] }
+    - { role: dragonbishop.cluster.flux, tags: [flux] }
+    - { role: dragonbishop.cluster.zot_mirror, tags: [flux] }
+    - { role: dragonbishop.cluster.core_test, tags: [flux], when: not flux_ci_managed_tests }

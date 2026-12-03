@@ -1,25 +1,25 @@
 ---
 - name: Configure the Zot trust after Flux deploys it
   vars:
-    k3s_zot_hostname: "zot.{{ cluster_config.INTERNAL_DOMAIN }}"
-    k3s_zot_ca_path: /etc/rancher/k3s/zot-ca.crt
-    k3s_zot_certs_dir: /var/lib/rancher/k3s/agent/etc/containerd/certs.d
-    k3s_zot_mirrors:
+    zot_mirror_hostname: "zot.{{ cluster_config.INTERNAL_DOMAIN }}"
+    zot_mirror_ca_path: /etc/rancher/k3s/zot-ca.crt
+    zot_mirror_certs_dir: /var/lib/rancher/k3s/agent/etc/containerd/certs.d
+    zot_mirror_mirrors:
       - registry: docker.io
         server: https://registry-1.docker.io
-        host: "https://{{ k3s_zot_hostname }}/v2/docker.io"
+        host: "https://{{ zot_mirror_hostname }}/v2/docker.io"
       - registry: ghcr.io
         server: https://ghcr.io
-        host: "https://{{ k3s_zot_hostname }}/v2/ghcr.io"
+        host: "https://{{ zot_mirror_hostname }}/v2/ghcr.io"
       - registry: quay.io
         server: https://quay.io
-        host: "https://{{ k3s_zot_hostname }}/v2/quay.io"
+        host: "https://{{ zot_mirror_hostname }}/v2/quay.io"
       - registry: registry.k8s.io
         server: https://registry.k8s.io
-        host: "https://{{ k3s_zot_hostname }}/v2/registry.k8s.io"
-      - registry: "{{ k3s_zot_hostname }}"
-        server: "https://{{ k3s_zot_hostname }}"
-        host: "https://{{ k3s_zot_hostname }}"
+        host: "https://{{ zot_mirror_hostname }}/v2/registry.k8s.io"
+      - registry: "{{ zot_mirror_hostname }}"
+        server: "https://{{ zot_mirror_hostname }}"
+        host: "https://{{ zot_mirror_hostname }}"
   block:
     - name: Wait for Flux to deploy Cilium
       ansible.builtin.command:
@@ -82,7 +82,7 @@
         kind: Secret
         namespace: gateway
         name: internal-edge-cert
-      register: k3s_zot_edge_cert
+      register: zot_mirror_edge_cert
       when: not ansible_check_mode
 
     - name: Configure the Zot mirror
@@ -91,44 +91,44 @@
       block:
         - name: Write the pki_desktop CA cert
           ansible.builtin.copy:
-            content: "{{ k3s_zot_edge_cert.resources[0].data['ca.crt'] | b64decode }}"
-            dest: "{{ k3s_zot_ca_path }}"
+            content: "{{ zot_mirror_edge_cert.resources[0].data['ca.crt'] | b64decode }}"
+            dest: "{{ zot_mirror_ca_path }}"
             mode: '0644'
 
         - name: Resolve Zot on the node without changing the LAN DNS resolver
           ansible.builtin.lineinfile:
             path: /etc/hosts
             regexp: ' # data-science-cluster-zot$'
-            line: "{{ cluster_config.GATEWAY_IP }} {{ k3s_zot_hostname }} # data-science-cluster-zot"
+            line: "{{ cluster_config.GATEWAY_IP }} {{ zot_mirror_hostname }} # data-science-cluster-zot"
 
         - name: Create containerd mirror directories for Zot
           ansible.builtin.file:
-            path: "{{ k3s_zot_certs_dir }}/{{ item }}"
+            path: "{{ zot_mirror_certs_dir }}/{{ item }}"
             state: directory
             mode: '0755'
-          loop: "{{ k3s_zot_mirrors | map(attribute='registry') }}"
+          loop: "{{ zot_mirror_mirrors | map(attribute='registry') }}"
 
         - name: Write the containerd mirror configuration
           ansible.builtin.copy:
-            dest: "{{ k3s_zot_certs_dir }}/{{ item.registry }}/hosts.toml"
+            dest: "{{ zot_mirror_certs_dir }}/{{ item.registry }}/hosts.toml"
             content: |
               server = "{{ item.server }}"
 
               [host."{{ item.host }}"]
-                ca = "{{ k3s_zot_ca_path }}"
+                ca = "{{ zot_mirror_ca_path }}"
                 capabilities = ["pull", "resolve"]
             mode: '0644'
-          loop: "{{ k3s_zot_mirrors }}"
+          loop: "{{ zot_mirror_mirrors }}"
           loop_control:
             label: "{{ item.registry }}"
 
         - name: Verify the registry through the Gateway
           ansible.builtin.uri:
-            url: "https://{{ k3s_zot_hostname }}/v2/"
-            ca_path: "{{ k3s_zot_ca_path }}"
+            url: "https://{{ zot_mirror_hostname }}/v2/"
+            ca_path: "{{ zot_mirror_ca_path }}"
             use_proxy: false
             timeout: 5
-          register: k3s_zot_gateway_check
-          until: k3s_zot_gateway_check.status == 200
+          register: zot_mirror_gateway_check
+          until: zot_mirror_gateway_check.status == 200
           retries: 30
           delay: 2
