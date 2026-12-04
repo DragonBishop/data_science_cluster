@@ -5,6 +5,9 @@ metadata:
 spec:
   className: spire-spire
   spiffeIDTemplate: "spiffe://{{ .TrustDomain }}/ns/{{ .PodMeta.Namespace }}/sa/{{ .PodSpec.ServiceAccountName }}"
+  # The SVID's CN, which OpenBao's cert login requires
+  dnsNameTemplates:
+    - "{{ .PodSpec.ServiceAccountName }}.{{ .PodMeta.Namespace }}.spiffe"
   namespaceSelector:
     matchLabels:
       kubernetes.io/metadata.name: tekton-ci

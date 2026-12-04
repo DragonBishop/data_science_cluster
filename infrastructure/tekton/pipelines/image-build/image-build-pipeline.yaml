@@ -44,7 +44,7 @@ spec:
           image: alpine/k8s:${ALPINE_K8S_VERSION}
           workingDir: $(workspaces.source.path)
           securityContext:
-            runAsUser: 65532
+            runAsUser: 1000
           env:
             - name: HOME
               value: /tmp
@@ -110,7 +110,8 @@ spec:
               touch /plan/missing
               while IFS= read -r image; do
                 IFS='|' read -r name tag _ <<< "$image"
-                status=$(curl --silent --head --cacert /ca/root/ca.crt --output /dev/null --write-out '%{http_code}' \
+                status=$(curl --silent --head --retry 12 --retry-delay 5 --retry-connrefused \
+                  --cacert /ca/root/ca.crt --output /dev/null --write-out '%{http_code}' \
                   "https://zot.zot.svc.cluster.local:5000/v2/images/$name/manifests/$tag")
                 if [[ $status == 200 ]]; then
                   echo "skip images/$name:$tag"
