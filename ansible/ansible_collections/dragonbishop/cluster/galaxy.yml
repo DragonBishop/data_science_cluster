@@ -27,3 +27,5 @@ dependencies:
   ansible.posix: '>=2.2.2'
   kubernetes.core: '>=6.5.0'
   cloud.terraform: '>=4.0.0'
+  community.general: '>=14.1.0'
+  containers.podman: '>=1.21.2'
