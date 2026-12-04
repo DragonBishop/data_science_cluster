@@ -58,7 +58,7 @@ Ansible bootstraps one k3s node, and Flux reconciles it from Git. Cilium handles
 
 | Tool | Version / Package | Purpose |
 | --- | --- | --- |
-| Ansible | `ansible` `14.5.0` (`ansible-core` `2.21.5`), from `uv.lock` | Idempotent cluster bootstrap playbook and host setup (`dragonbishop.cluster.data_cluster`). `just bootstrap` runs it through `uv run` and first installs the collections that the `dragonbishop.cluster` `galaxy.yml` depends on. |
+| Ansible | `ansible-core` `2.22.0`, from `uv.lock` | Idempotent cluster bootstrap playbook and host setup (`dragonbishop.cluster.data_cluster`). `just bootstrap` runs it through `uv run` and first installs the collections that the `dragonbishop.cluster` `galaxy.yml` depends on. |
 | Flux CLI | `flux2-cli` / `flux` (the `gotk-components.yaml` Flux Version) | Creates Flux's Git credentials during bootstrap (`flux create secret`), and inspects and reconciles Flux afterwards. |
 | GitHub CLI (`gh`) | `gh` | Fallback GitHub authentication for automated repository access if a GitHub App is not configured. |
 | DuckDB CLI | `.devcontainer/install-tools.sh` | Local analytical SQL over project data, including Parquet files. Version is grouped with the other devcontainer CLI pins in Renovate. |
