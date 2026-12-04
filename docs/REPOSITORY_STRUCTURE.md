@@ -412,7 +412,7 @@
 * **`.devcontainer/`**: VS Code Dev Containers. Each keeps one named workspace volume that holds a clone of the repo. Tools, the `.venv` and other environments live in the image or are rebuilt with each new container.
   * **`cluster/`**: The in-cluster ETL and pipeline runtime environment.
     * **`devcontainer.json`**: Pulls `ghcr.io/dragonbishop/data-science-cluster-devcontainer:latest`, which `devcontainer.yml` publishes. Its empty workspace volume is seeded with the image's clone.
-    * **`Dockerfile`**: Builds the runtime image with Python 3.14, the `cluster` CLIs from `install-tools.sh`, `just`, the project `.venv` with the dev and notebook groups and the VS Code CLI tunnel daemon (`code tunnel`). git authenticates to GitHub through `gh` once `gh auth login` has run.
+    * **`Dockerfile`**: Builds the runtime image with Python 3.15, the `cluster` CLIs from `install-tools.sh`, `just`, the project `.venv` with the dev and notebook groups and the VS Code CLI tunnel daemon (`code tunnel`). git authenticates to GitHub through `gh` once `gh auth login` has run.
     * **`image-tag.sh`**: Prints the image's tag, a hash of the files it is built from. `image-build` and `devcontainer.yml` both tag with it, so the Zot and GHCR copies of one source share a tag.
   * **`install-tools.sh`**: Installs a devcontainer's CLIs at the versions cluster-config pins. `cluster` installs gh, uv, helm, kubectl, the cnpg plugin, flux, tkn and DuckDB. `host` adds the cilium CLI, OpenTofu and `weed`.
   * **`host/`**: The cluster management container, which runs with host networking (`--network=host`).
@@ -577,7 +577,7 @@
     * **`flux-controllers-spiffeid.yaml`**: ClusterSPIFFEID `flux-controllers`, which gives the Flux controllers their identities. The `spire` Ansible role also applies it.
     * **`metrics-targets-spiffeid.yaml`**: ClusterSPIFFEID `metrics-targets`, which gives every pod labelled `data-cluster/metrics-tls: "true"` an SVID with DNS name `<namespace>.metrics.spiffe`, the name Prometheus verifies.
     * **`prometheus-spiffeid.yaml`**: ClusterSPIFFEID `prometheus`, the identity Prometheus presents to metrics targets.
-    * **`image-build-spiffeid.yaml`**: ClusterSPIFFEID `image-build`, the SVID of `image-build`'s `fetch-artifact` and `build` pods.
+    * **`image-build-spiffeid.yaml`**: ClusterSPIFFEID `image-build`, the SVID of `image-build`'s `fetch-artifact` and `build` pods, with DNS name `image-build.tekton-ci.spiffe` as the CN OpenBao's cert login requires.
   * **`security/`**: The namespace's network policy.
     * **`spire-networkpolicy.yaml`**: `spire`'s policy file. It admits Prometheus to the server's metrics on 9988 and denies every source, the host included, on the controller-manager's plaintext metrics port 8082.
 
