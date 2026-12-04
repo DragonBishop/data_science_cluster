@@ -1,6 +1,6 @@
 # In-cluster runtime image.
 
-FROM python:3.14.8-slim
+FROM python:3.15.2-slim
 
 # Source repo; the image's clone seeds a devcontainer's empty workspace volume.
 ARG REPOSITORY=DragonBishop/data_science_cluster

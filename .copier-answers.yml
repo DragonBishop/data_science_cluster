@@ -2,7 +2,7 @@
 _commit: v2.4.1
 _src_path: https://github.com/DragonBishop/python-copier-template-ds.git
 project_name: Data Science Cluster
-python_version: 3.14.7
+python_version: 3.15.2
 structure: []
 tooling:
 - github_actions
