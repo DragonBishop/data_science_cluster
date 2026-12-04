@@ -16,7 +16,7 @@ Diagnostic procedures and remediation steps for issues across Ansible bootstrap,
 ## Ansible Provisioning
 
 * **Ansible playbook fails with missing collection errors**
-  * **What's happening:** The Galaxy collection `cloud.terraform` is missing. It sits outside the `ansible` package and installs separately, as a dependency in the `dragonbishop.cluster` `galaxy.yml`.
+  * **What's happening:** A Galaxy collection is missing. `ansible-core` ships without collections, and each one the playbooks use installs as a dependency in the `dragonbishop.cluster` `galaxy.yml`.
 
   * **How to fix it:** Install the collection's Galaxy dependencies:
 
