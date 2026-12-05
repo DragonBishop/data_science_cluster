@@ -1,3 +1,21 @@
+## [3.0.1](https://github.com/DragonBishop/data_science_cluster/compare/v3.0.0...v3.0.1) - 2026-12-05
+
+### 🐛 Bug Fixes
+
+- *(ansible)* Ask for the bootstrap secrets first and report only OpenBao's credentials ([bda1f9c](https://github.com/DragonBishop/data_science_cluster/commit/bda1f9cdaf5878085e07ad2301139ef6a1de6761))
+- *(workstation-trust)* Accept y/n answers and write the Postgres CA ([7745a80](https://github.com/DragonBishop/data_science_cluster/commit/7745a80ce69efb5466e7aea8c4c8e64429974290))
+- *(devcontainer)* Clear the image-build scan findings ([f9dbec7](https://github.com/DragonBishop/data_science_cluster/commit/f9dbec71d43c49f1829f082218a260d26fcc2bb9))
+
+### 📚 Documentation
+
+- Describe the up-front prompts, the trust answers and the Postgres CA file ([92915ed](https://github.com/DragonBishop/data_science_cluster/commit/92915ed65517d4755b40d1e5c0e2c181867d403c))
+- Describe ansible-core, Python 3.15, the collection requirements and the image-build SVID name ([1155409](https://github.com/DragonBishop/data_science_cluster/commit/1155409521bcc2d39b3af6f670e1d093d1e8acbb))
+
+### ♻️ Refactor
+
+- *(ansible)* Remove the SPIRE rotation diagnostics ([7997d3d](https://github.com/DragonBishop/data_science_cluster/commit/7997d3d7dd7c06786563ba502912daa684202bf6))
+- *(ansible)* Run the bootstrap and rotation playbooks as role lists ([850f6d0](https://github.com/DragonBishop/data_science_cluster/commit/850f6d0739551a299db82d8e55335009781c6bc9))
+
 ## [3.0.0](https://github.com/DragonBishop/data_science_cluster/compare/v2.9.0...v3.0.0) - 2026-12-01
 
 ### 🚀 Features
