@@ -47,7 +47,7 @@ Start and stop the cluster each work session, check its health, and inspect or r
 | Command | Operation | When |
 | --- | --- | --- |
 | `just start` | Start the cluster | Each work session. Starts k3s, uncordons the node so the pods `just stop` drained are replaced, checks that OpenBao unsealed itself, wakes `postgres-cluster` from hibernation, waits up to 20 minutes for it to become Ready before resuming scheduled backups, and checks the kubectl and cnpg plugin versions |
-| `just status [flux] [alerts] [targets] [resources] [database]` | Print a cluster snapshot | Any time. Runs all sections by default or only the sections named below |
+| `just status [flux] [alerts] [resources] [database]` | Print a cluster snapshot | Any time. Runs all sections by default or only the sections named below |
 | `just core-test` | Run the core integration test | After a change, or when `just status` shows a problem. Starts a `core-test` PipelineRun at the revision Flux has applied, follows its logs with `tkn`, and fails when the run fails |
 | `just stop` (`just stop --force` stops k3s even when hibernation isn't confirmed) | Stop the cluster | Each work session. Gracefully hibernates CNPG PostgreSQL, drains the node, then shuts down k3s |
 | `just trust-rotate` | Move the cluster onto the PKI generations `terraform/openbao` declares | After adding a generation to `pki_generations` in `terraform/openbao/pki.tf`, and again after removing the old one. See [Rotate the PKI](#rotate-the-pki) |
@@ -58,12 +58,11 @@ Start and stop the cluster each work session, check its health, and inspect or r
 | `just bao-shell` or `just bao-shell --login` | Open an interactive OpenBao shell | Run `bao` inside `openbao-0`. Use `--login` to authenticate before opening the shell |
 
 * `flux` lists every Kustomization with its revision, readiness and reconciliation message.
-* `alerts` counts firing and pending alerts and shows their severity, location and activation time. Watchdog and InfoInhibitor count as expected alerts.
-* `targets` shows scrape coverage by job and identifies unhealthy targets with their last scrape error.
-* `resources` shows five-minute node CPU usage, memory usage, root filesystem usage and pod counts by phase.
-* `database` shows the CloudNativePG status report, PostgreSQL backends per instance and the age of the last successful base backup.
+* `alerts` counts firing and pending alerts and lists each with its labels. Watchdog and InfoInhibitor are active by design and left out.
+* `resources` shows node resources (five-minute CPU usage, memory usage and root filesystem usage) and cluster resources (the CPU and memory pods request and use, as a share of what the nodes offer to pods, and pod counts by phase).
+* `database` shows PostgreSQL backends per instance and the age of the last successful base backup, then the CloudNativePG status report with its backup block last.
 
-The Prometheus sections use the workstation endpoint on `https://localhost:12002` and need `jq`. Missing metric samples are shown explicitly. The command exits 1 for failed checks, non-ready Kustomizations, unexpected firing alerts, or missing or unhealthy scrape targets.
+The Prometheus sections run `promtool` inside the Prometheus pod. Missing metric samples are shown explicitly. The command exits 1 for failed checks, non-ready Kustomizations or unexpected firing alerts.
 
 ### Request a temporary OpenBao login
 

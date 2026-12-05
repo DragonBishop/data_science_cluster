@@ -147,22 +147,6 @@ Used by `just fuzzypods`.
   rm get_helm.sh
   ```
 
-#### jq
-
-Install jq on the workstation if you use `just status` to read Prometheus's alerts and scrape targets.
-
-* **Ubuntu / Debian**:
-
-  ```bash
-  sudo apt update && sudo apt install -y jq
-  ```
-
-* **Fedora / RHEL / Red Hat**:
-
-  ```bash
-  sudo dnf install -y jq
-  ```
-
 #### Just
 
 * **Ubuntu / Debian**:
@@ -396,7 +380,7 @@ Your copy's GitHub Actions workflows use GitHub Apps too. Each workflow reads it
 
 | Workflow | App | Repository permissions | Repository secrets |
 | --- | --- | --- | --- |
-| `e2e.yml` bootstraps a cluster on a runner | Your Flux App | Contents: Read-only | `FLUX_GITHUB_APP_ID`, `FLUX_GITHUB_APP_INSTALLATION_ID`, `FLUX_GITHUB_APP_PRIVATE_KEY` (the `.pem` contents) |
+| `e2e-ubuntu.yml`, `e2e-fedora.yml` and `e2e-arch.yml` bootstrap a cluster on a runner | Your Flux App | Contents: Read-only | `FLUX_GITHUB_APP_ID`, `FLUX_GITHUB_APP_INSTALLATION_ID`, `FLUX_GITHUB_APP_PRIVATE_KEY` (the `.pem` contents) |
 | `release.yml` opens release-please's release pull requests | A second App you create the same way as the Flux App | Contents: Read and write, Issues: Read and write, Pull requests: Read and write | `RELEASE_PLEASE_APP_CLIENT_ID` (the **Client ID** on the App's page), `RELEASE_PLEASE_APP_PRIVATE_KEY` (the `.pem` contents) |
 | `semgrep.yml` runs `semgrep ci` | Semgrep's hosted App, installed when you add your copy at semgrep.dev | Set by Semgrep's onboarding | `SEMGREP_APP_TOKEN` (an API token from semgrep.dev) |
 
@@ -522,7 +506,7 @@ For an existing installation, save the current seal key from Secret `openbao-sea
 just workstation-trust
 ```
 
-The playbook trusts the cluster's desktop and OpenBao CAs in the system trust store, VS Code and Flatpak Firefox, resolves the Gateway's hostnames, such as `grafana.<INTERNAL_DOMAIN>`, on this machine, and writes the Postgres CA to `.local/postgres/ca.crt` for `psql` and other clients on `127.0.0.1:5432`. Answer `no` at its prompt to remove the trust instead. See [Access Policy](ACCESSPOLICY.md#workstation-trust) for what it installs.
+The playbook trusts the cluster's desktop and OpenBao CAs in the system trust store, VS Code and Flatpak Firefox, resolves the Gateway's hostnames, such as `grafana.<INTERNAL_DOMAIN>`, on this machine, and writes the Postgres CA to `.local/postgres/ca.crt` for desktop clients on `127.0.0.1:5432`. Answer `no` at its prompt to remove the trust instead. See [Access Policy](ACCESSPOLICY.md#workstation-trust) for what it installs.
 
 ## Flux Dependency Graph
 
