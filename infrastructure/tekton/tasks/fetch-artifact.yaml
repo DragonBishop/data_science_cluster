@@ -27,7 +27,7 @@ spec:
   stepTemplate:
     image: alpine/k8s:${ALPINE_K8S_VERSION}
     securityContext:
-      runAsUser: 65532
+      runAsUser: 1000
     env:
       - name: HOME
         value: /tmp
