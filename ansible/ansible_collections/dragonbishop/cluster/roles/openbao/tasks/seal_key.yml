@@ -42,7 +42,6 @@
     - name: Validate the selected seal key
       ansible.builtin.import_tasks: validate_seal_key.yml
 
-# The static seal reads the file byte for byte, so the key carries no trailing newline
 - name: Create OpenBao's seal key Secret
   when: not openbao_seal_key_secret_exists
   kubernetes.core.k8s:

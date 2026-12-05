@@ -16,12 +16,12 @@ variable "openbao_token" {
   description = "OpenBao token Terraform authenticates with."
 }
 
-# hashicorp/vault is API-compatible with OpenBao; no OpenBao provider is released yet.
+# hashicorp/vault is API-compatible with OpenBao
 provider "vault" {
   address      = var.openbao_address
   ca_cert_file = pathexpand(var.openbao_ca_cert_file)
   token        = var.openbao_token
 }
 
-# Reads the kubeconfig from KUBE_CONFIG_PATH, which the opentofu role sets.
+# Reads the kubeconfig the opentofu role sets.
 provider "kubernetes" {}

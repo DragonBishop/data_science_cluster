@@ -1,4 +1,3 @@
-# The admin UI's login, typed at the bootstrap prompt and stored in OpenBao
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -25,7 +24,6 @@ spec:
         secretPath: secret/data/seaweedfs/admin
         secretKey: admin-password
   secretObjects:
-    # The chart reads the login from this Secret
     - secretName: seaweedfs-admin
       type: Opaque
       data:

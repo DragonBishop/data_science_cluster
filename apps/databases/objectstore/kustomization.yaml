@@ -3,7 +3,6 @@ kind: Kustomization
 resources:
   - databases-backups.yaml
   - databases-credentials.yaml
-# postgres-bootstrap creates the Cluster from the same file the databases-cluster Kustomization applies
 configMapGenerator:
   - name: postgres-bootstrap-cluster
     namespace: databases

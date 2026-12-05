@@ -39,7 +39,6 @@ spec:
     size: ${POSTGRES_STORAGE_SIZE}
     storageClass: ${POSTGRES_STORAGE_CLASS}
 
-  # cert-manager supplies server TLS. CNPG issues replication and pooler client certificates.
   certificates:
     serverTLSSecret: postgres-server-cert
     serverCASecret: postgres-server-cert

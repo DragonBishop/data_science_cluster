@@ -13,7 +13,6 @@ spec:
         - matchPattern: "*.github.com"
         - matchName: raw.githubusercontent.com
         - matchPattern: "*.githubusercontent.com"
-        # VS Code Remote Tunnels, its server updates and remote extensions.
         - matchName: global.rel.tunnels.api.visualstudio.com
         - matchName: update.code.visualstudio.com
         - matchName: code.visualstudio.com

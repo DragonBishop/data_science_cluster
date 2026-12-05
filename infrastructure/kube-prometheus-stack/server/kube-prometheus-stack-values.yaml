@@ -13,7 +13,7 @@ defaultRules:
     kubeSchedulerRecording: false
     windows: false
 
-# Inside k3s's server process; CoreDNS has no metrics TLS
+# CoreDNS has no metrics TLS
 kubeControllerManager:
   enabled: false
 kubeEtcd:
@@ -25,7 +25,6 @@ kubeProxy:
 coreDns:
   enabled: false
 
-# Verified against kube-root-ca.crt
 kubelet:
   serviceMonitor:
     scrapeClass: token
@@ -195,7 +194,6 @@ grafana:
           mountPath: /etc/openbao-root-ca
           readOnly: true
     datasources:
-      # Defined below with a verified CA
       defaultDatasourceEnabled: false
       alertmanager:
         enabled: false
@@ -317,7 +315,7 @@ prometheus:
   prometheusSpec:
     retention: ${PROMETHEUS_RETENTION}
     retentionSize: ${PROMETHEUS_RETENTION_SIZE}
-    # Accept Tekton's OTLP metrics with a 30-minute out-of-order window.
+    # Accept Tekton's OTLP metrics.
     enableOTLPReceiver: true
     tsdb:
       outOfOrderTimeWindow: 30m
@@ -327,7 +325,7 @@ prometheus:
         memory: ${PROMETHEUS_MEM_REQUEST}
       limits:
         memory: ${PROMETHEUS_MEM_LIMIT}
-    # The chart's default endpoint sends plain HTTP to Alertmanager's TLS port
+    # Sends HTTPS to Alertmanager's TLS port
     alertingEndpoints:
       - name: kube-prometheus-stack-alertmanager
         namespace: observability
@@ -367,7 +365,7 @@ prometheus:
           selector:
             matchLabels:
               data-cluster/volume: prometheus
-    # Sidecar-written files; monitor tlsConfig takes no files
+    # Sidecar-written files
     scrapeClasses:
       # Prometheus's SVID for every monitor without its own client certificate or CA
       - name: metrics-tls
@@ -427,7 +425,7 @@ kube-state-metrics:
       memory: ${KUBE_STATE_METRICS_MEM_REQUEST}
     limits:
       memory: ${KUBE_STATE_METRICS_MEM_LIMIT}
-  # Chart ServiceMonitor; SVIDs are named <namespace>.metrics.spiffe
+  # Chart ServiceMonitor
   prometheus:
     monitor:
       http:

@@ -26,7 +26,8 @@ spec:
             - port: "9445"
               protocol: TCP
   egress:
-    # Wildcard vendor hosts; name tenant hosts explicitly
+    # Wildcard vendor hosts
+    # Tenant hosts named explicitly
     - toFQDNs:
         # Git forge: clone, API, codeload
         - matchName: "github.com"
@@ -45,7 +46,8 @@ spec:
         # Quay: registry and CDN
         - matchName: "quay.io"
         - matchPattern: "*.quay.io"
-        # Docker Hub: auth and registry on docker.io, CDN on docker.com
+        # Docker Hub: auth and registry on docker.io
+        # CDN on docker.com
         - matchPattern: "*.docker.io"
         - matchPattern: "**.docker.com"
       toPorts:

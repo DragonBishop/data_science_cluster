@@ -21,7 +21,8 @@ spec:
         - name: source
           workspace: source
 
-    # Builds each images/<name>/ of flux-system at <NAME>_IMAGE_TAG and the cluster devcontainer at its input hash, or another GitRepository's root at its ref.tag
+    # Builds each images/<name>/ of flux-system at <NAME>_IMAGE_TAG and the cluster devcontainer at its input hash
+    # Or another GitRepository's root at its ref.tag
     - name: plan
       runAfter: [fetch-artifact]
       workspaces:
@@ -75,7 +76,7 @@ spec:
                 echo "$name|$tag|$context|$context/Containerfile" >> /plan/images
               done
 
-          # Tagged by its inputs like the GHCR copy, it clones flux-system's branch at the commit Flux fetched
+          # Clones flux-system's branch at the commit Flux fetched
           - name: list-devcontainer-image
             script: |
               #!/usr/bin/env bash

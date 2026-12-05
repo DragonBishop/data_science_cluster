@@ -27,7 +27,7 @@ detect_distro() {
     echo "$firewall_family $distro_id"
 }
 
-# Read the configuration Flux will use, before the cluster exists.
+# Read the configuration Flux will use.
 get_cluster_config_value() {
     local config_key="$1" script_directory config_value
     script_directory="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -218,7 +218,7 @@ CONF
 configure_firewalld_base_zone() {
     local lan_zone="$1"
     echo "   -> Configuring LAN zone '$lan_zone' (DNS, Gateway HTTPS/PostgreSQL, forward)..."
-    # Masquerade is Cilium's job, not firewalld's.
+    # Masquerade is Cilium's job.
     sudo firewall-cmd --zone="$lan_zone" --add-service=dns --permanent >/dev/null
     sudo firewall-cmd --zone="$lan_zone" --add-port=443/tcp --permanent >/dev/null
     sudo firewall-cmd --zone="$lan_zone" --add-port=5432/tcp --permanent >/dev/null
@@ -434,7 +434,6 @@ dispatch_firewall_check() {
     "$check_function"
 }
 
-# Main entrypoint
 main() {
     local distro_info
     local firewall_family

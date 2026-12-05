@@ -5,7 +5,7 @@ metadata:
 spec:
   className: spire-spire
   spiffeIDTemplate: "spiffe://{{ .TrustDomain }}/ns/{{ .PodMeta.Namespace }}/sa/{{ .PodSpec.ServiceAccountName }}"
-  # The SVID's CN, which OpenBao's cert login requires
+  # OpenBao's cert login requires the SVID's CN
   dnsNameTemplates:
     - "{{ .PodSpec.ServiceAccountName }}.{{ .PodMeta.Namespace }}.spiffe"
   namespaceSelector:

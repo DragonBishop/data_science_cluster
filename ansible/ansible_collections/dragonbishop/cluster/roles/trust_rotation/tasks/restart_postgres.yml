@@ -14,7 +14,6 @@
     name: postgres-cluster
   register: trust_rotation_postgres_cluster
 
-# CNPG copies the Cluster's restart time onto each instance pod it restarts
 - name: Wait for CNPG to restart every PostgreSQL instance
   vars:
     trust_rotation_postgres_restarted_at: "{{ trust_rotation_postgres_cluster.resources[0].metadata.annotations['kubectl.kubernetes.io/restartedAt'] }}"

@@ -15,7 +15,7 @@ spec:
             severity: warning
           annotations:
             summary: A TracingPolicy is {{ .Labels.state }} on {{ .Labels.node }}
-        # Inside pods only; host processes carry an empty namespace
+        # Inside pods only
         - alert: SensitiveFileAccess
           expr: sum by (namespace, pod, binary) (increase(tetragon_policy_events_total{policy="sensitive-files", namespace!=""}[10m])) > 0
           labels:

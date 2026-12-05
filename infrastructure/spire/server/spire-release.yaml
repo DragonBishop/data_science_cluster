@@ -71,7 +71,7 @@ spec:
   postRenderers:
     - kustomize:
         patches:
-          # The controller-manager's 8082 has no TLS
+          # Adds TLS to the controller-manager's 8082
           - target:
               kind: PodMonitor
               name: spire-server

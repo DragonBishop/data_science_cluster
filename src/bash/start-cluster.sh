@@ -2,7 +2,6 @@
 # Start k3s and restore OpenBao, CNPG, and backups.
 set -eu
 
-# K3s writes the admin kubeconfig here.
 configure_kubeconfig() {
     export KUBECONFIG="$HOME/.kube/config"
 }
@@ -82,7 +81,6 @@ uncordon_nodes() {
     echo ""
 }
 
-# Print unsealed, sealed, or unreachable.
 incluster_seal_state() {
     local exit_code=0
     kubectl exec -n openbao openbao-0 -- bao status -format=json >/dev/null || exit_code=$?
@@ -95,7 +93,7 @@ incluster_seal_state() {
     fi
 }
 
-# Wait for OpenBao to respond; its pod phase may be stale after boot.
+# Its pod phase may be stale after boot.
 wait_for_openbao_process() {
     echo "⏳ Waiting for OpenBao to respond in openbao-0..."
     local retries=0
@@ -111,7 +109,6 @@ wait_for_openbao_process() {
     return 0
 }
 
-# Check whether OpenBao auto-unsealed.
 check_openbao() {
     wait_for_openbao_process || true
 
@@ -137,7 +134,6 @@ check_openbao() {
     esac
 }
 
-# Wait for the restarted operator webhook.
 wait_for_cnpg_webhook() {
     echo "⏳ Waiting for the CNPG operator webhook..."
     if ! kubectl wait deployment/cnpg-cloudnative-pg -n cnpg-system --for=condition=Available --timeout=300s > /dev/null; then

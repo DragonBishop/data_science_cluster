@@ -11,7 +11,7 @@ tetragon:
     address: 127.0.0.1
     serviceMonitor:
       enabled: true
-  # Its TCP listener has no TLS; probes use the gRPC unix socket
+  # Its TCP listener has no TLS
   healthGrpc:
     enabled: false
   livenessProbe:

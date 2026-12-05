@@ -9,7 +9,6 @@ ARG REPO_SHA=
 ENV REPOSITORY=${REPOSITORY} \
     REPO_REF=${REPO_REF}
 
-# The tekton-ci build pod reaches Debian's mirrors over HTTPS only
 RUN find /etc/apt -type f \( -name '*.sources' -o -name '*.list' \) \
       -exec sed -i 's|http://deb.debian.org|https://deb.debian.org|g; s|http://security.debian.org|https://security.debian.org|g' {} +
 
@@ -22,7 +21,8 @@ ENV UV_INSTALL_DIR="/usr/local/bin" \
     UV_TOOL_DIR="/usr/local/share/uv/tools" \
     LANG=C.UTF-8 \
     LC_ALL=C.UTF-8
-# Use the source revision being built, including its Renovate-managed pins.
+
+# Use the source revision being built
 COPY infrastructure/cluster-config/versions.yaml /tmp/cluster-config/versions.yaml
 COPY infrastructure/cluster-config/devcontainer-versions.yaml /tmp/cluster-config/devcontainer-versions.yaml
 COPY clusters/local/flux-system/gotk-components.yaml /tmp/gotk-components.yaml
@@ -39,7 +39,7 @@ RUN curl -LsSfo /tmp/vscode_cli.tar.gz \
  && rm /tmp/vscode_cli.tar.gz \
  && code --version
 
-# git authenticates to GitHub through gh once `gh auth login` has run
+# git authenticates to GitHub through gh
 RUN git config --system credential.https://github.com.helper '!/usr/local/bin/gh auth git-credential'
 
 RUN useradd -ms /bin/bash vscode \
@@ -50,7 +50,7 @@ RUN useradd -ms /bin/bash vscode \
 USER vscode
 WORKDIR /home/vscode/data_science_cluster
 
-# .venv outside the workspace; the notebook group adds ipykernel for Jupyter.
+# .venv outside the workspace
 ENV UV_PROJECT_ENVIRONMENT=/home/vscode/.venv
 RUN git clone --branch "${REPO_REF}" "https://github.com/${REPOSITORY}.git" . \
  && if [ -n "${REPO_SHA}" ]; then git checkout --detach "${REPO_SHA}"; fi \

@@ -16,7 +16,6 @@
       ansible.builtin.assert:
         that: trust_rotation_live_roots == [trust_rotation_new_root]
 
-    # LIST on a PKI mount's issuers needs no token
     - name: List the issuers each PKI mount keeps
       ansible.builtin.uri:
         url: "https://localhost:8210/v1/{{ item.key }}/issuers?list=true"
@@ -25,7 +24,6 @@
       loop: "{{ {'pki': 1, 'pki_int': 2, 'pki_desktop': 2} | dict2items }}"
       register: trust_rotation_issuer_lists
 
-    # The intermediate mounts keep the new intermediate and the copy of its root
     - name: It should delete the old generation's issuers from each PKI mount
       ansible.builtin.assert:
         that: item.json.data['keys'] | length == item.item.value

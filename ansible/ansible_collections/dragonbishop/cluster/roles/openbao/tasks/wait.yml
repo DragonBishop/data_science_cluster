@@ -26,7 +26,6 @@
           containerStatuses={{ openbao_pod_status.containerStatuses | default([]) }}
       when: openbao_pod_phase != "Running"
 
-# bao status exits 2 while OpenBao is sealed or uninitialized, and 1 until the server listens
 - name: Wait for OpenBao to answer bao status
   ansible.builtin.command:
     argv: [kubectl, exec, -n, "{{ openbao_namespace }}", "{{ openbao_pod }}", --, bao, status, -format=json]

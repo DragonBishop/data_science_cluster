@@ -10,7 +10,6 @@ spec:
     matchLabels:
       k8s-app: cilium
   podMetricsEndpoints:
-    # Ghostunnel; SVIDs are named <namespace>.metrics.spiffe
     - port: metrics-tls
       scheme: https
       tlsConfig:

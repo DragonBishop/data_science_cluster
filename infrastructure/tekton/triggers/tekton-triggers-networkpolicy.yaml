@@ -9,7 +9,7 @@ spec:
     matchLabels:
       eventlistener: flux-events
   ingress:
-    # Flux notifications; Service port 8443 targets pod port 8080
+    # Flux notifications
     - fromEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: flux-system

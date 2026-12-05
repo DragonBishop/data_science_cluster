@@ -1,5 +1,4 @@
 ---
-# All HTTPRoutes exist once Flux is Ready
 - name: List the Flux Kustomizations
   kubernetes.core.k8s_info:
     api_version: kustomize.toolkit.fluxcd.io/v1

@@ -11,10 +11,8 @@ repos:
     # Ruff version.
     rev: v0.17.6
     hooks:
-      # Run the linter.
     -   id: ruff-check
         types_or: [python, pyi]
-        # Run the formatter.
     -   id: ruff-format
         types_or: [python, pyi]
 -   repo: https://github.com/rvben/rumdl-pre-commit

@@ -88,7 +88,7 @@ resource "vault_pki_secret_backend_intermediate_set_signed" "int" {
   certificate = vault_pki_secret_backend_root_sign_intermediate.int_signed[each.key].certificate_bundle
 }
 
-# Removing a generation deletes the issuers it imported
+# Removing a generation deletes its imported issuers
 resource "vault_pki_secret_backend_issuer" "int" {
   for_each    = toset(local.pki_generations)
   backend     = vault_mount.pki_int.path

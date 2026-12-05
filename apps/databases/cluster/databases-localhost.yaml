@@ -1,4 +1,4 @@
-# CiliumLocalRedirectPolicy exposing the postgres-cluster primary on the node's loopback interface at 5432
+# CiliumLocalRedirectPolicy on the node's loopback interface at 5432
 apiVersion: cilium.io/v2
 kind: CiliumLocalRedirectPolicy
 metadata:
