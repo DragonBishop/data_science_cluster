@@ -37,8 +37,9 @@ The separate `workstation_trust` playbook runs the `workstation_trust` role, whi
 
 ## Requirements
 
-* `ansible-core` 2.19 or later, tested with 2.21.5
-* The `kubernetes.core` (6.5.0 or later) and `cloud.terraform` (4.0.0 or later) collections, and the `kubernetes` Python package
+* `ansible-core` 2.19 or later, tested with 2.22.0
+* The `ansible.posix` (2.2.2 or later), `kubernetes.core` (6.5.0 or later), `cloud.terraform` (4.0.0 or later) and `community.general` (14.1.0 or later, for `pacman` on Arch) collections, and the `kubernetes` Python package
+* The `containers.podman` (1.21.2 or later) collection for the Molecule scenarios
 * A checkout of the data science cluster repository. The roles read its manifests, its cluster-config and `terraform/openbao` through `repo_root`.
 * On the host: `flux`, `helm` 4, `kubectl`, `tofu`, and `gh` when `GITHUB_APP_ID` is unset
 * `sudo` for the k3s install and `/etc/rancher/k3s/`
