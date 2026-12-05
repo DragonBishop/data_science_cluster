@@ -1,0 +1,64 @@
+name: e2e-fedora
+
+on:
+  workflow_dispatch:
+  pull_request:
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-fedora-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  e2e-scope:
+    if: ${{ github.event_name == 'pull_request' }}
+    permissions:
+      contents: read
+      pull-requests: read
+    uses: $/.github/workflows/e2e-scope.yml
+
+  bootstrap-fedora:
+    needs: e2e-scope
+    if: ${{ !cancelled() && needs.e2e-scope.outputs.skip != 'true' }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 90
+    env:
+      ON_NODE: ssh lima-node
+      REPO_DIR: repo
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install the cluster's tools
+        uses: $/.github/actions/cluster-tools
+
+      - name: Start the Fedora VM
+        uses: $/.github/actions/cluster-vm-start
+        with:
+          template: fedora-44
+
+      - name: Install the VM's packages
+        run: $ON_NODE sudo dnf install --assumeyes rsync firewalld git gnupg2 jq openssl
+
+      - name: Start firewalld in the VM
+        run: $ON_NODE sudo systemctl enable --now firewalld
+
+      - name: Load the VM
+        uses: $/.github/actions/cluster-vm-load
+
+      - name: Bootstrap and test the cluster
+        uses: $/.github/actions/cluster-test
+        with:
+          flux-github-app-id: ${{ secrets.FLUX_GITHUB_APP_ID }}
+          flux-github-app-installation-id: ${{ secrets.FLUX_GITHUB_APP_INSTALLATION_ID }}
+          flux-github-app-private-key: ${{ secrets.FLUX_GITHUB_APP_PRIVATE_KEY }}
+
+      - name: Show the cluster's state
+        uses: $/.github/actions/cluster-diagnostics
+        if: failure() || cancelled()
+
+      - name: Show SELinux denials
+        if: failure() || cancelled()
+        run: $ON_NODE sudo journalctl -k --grep=avc --no-pager || true

@@ -11,7 +11,7 @@ runs:
         version: v2.10.1
     - uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
       with:
-        tofu_version: v1.13.10
+        tofu_version: v1.13.11
         tofu_wrapper: false
     - name: Download the pinned Tekton CLI
       shell: bash

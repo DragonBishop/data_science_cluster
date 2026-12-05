@@ -72,7 +72,8 @@
       "customType": "regex",
       "description": "Annotated version pins and README versions",
       "managerFilePatterns": [
-        ".github/workflows/e2e.yml",
+        ".github/workflows/e2e-*.yml",
+        ".github/actions/cluster-*/action.yml",
         ".github/workflows/lint.yml",
         "infrastructure/cluster-config/versions.yaml",
         "infrastructure/cluster-config/devcontainer-versions.yaml",
