@@ -51,7 +51,7 @@ spec:
       parameters:
         barmanObjectName: postgres-backups
 
-  # Recovery reads the same archive the cluster writes, continuing it on a new timeline
+  # Recovery reads the same archive the cluster writes
   externalClusters:
     - name: postgres-backup-store
       plugin:

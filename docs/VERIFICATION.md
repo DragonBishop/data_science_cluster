@@ -7,7 +7,7 @@
 * [Verify Database Deployment](#verify-database-deployment)
   * [Cluster Status and WAL Archiving](#cluster-status-and-wal-archiving)
   * [CNPG Database Resource](#cnpg-database-resource)
-  * [PostGIS Extensions](#postgis-extensions)
+  * [Database Extensions](#database-extensions)
   * [Database Ownership](#database-ownership)
   * [PgBouncer Pooler](#pgbouncer-pooler)
   * [Gateway TCPRoute Binding](#gateway-tcproute-binding)
@@ -30,10 +30,10 @@
 ### Cluster Status and WAL Archiving
 
 > [!TIP]
-> **Just Recipe (bundled into the full health check):**
+> **Just Recipe:**
 >
 > ```bash
-> just status
+> just status database
 > ```
 
 > [!NOTE]
@@ -43,33 +43,23 @@
 > kubectl cnpg status postgres-cluster -n databases
 > ```
 
-Verify output shows `Status: Healthy`, `1/1 ready`, and `WAL archiving: OK`.
+Verify output shows `Status: Cluster in healthy state`, `Ready instances` equal to `Instances`, and `Working WAL archiving: OK`.
 
 ### CNPG Database Resource
 
-> [!TIP]
-> **Just Recipe (bundled into the full health check):**
->
-> ```bash
-> just status
-> ```
+```bash
+kubectl get database -n databases
+```
 
-> [!NOTE]
-> **Manual Shell Command:**
->
-> ```bash
-> kubectl get database -n databases
-> ```
+Verify `data-science` and `grafana` show `APPLIED` `true`.
 
-Verify output shows `postgres-cluster/data-science` with `status.applied: true`.
-
-### PostGIS Extensions
+### Database Extensions
 
 ```bash
 kubectl cnpg psql postgres-cluster -n databases -- -d data_science -c '\dx'
 ```
 
-Verify installed extensions: `postgis`, `postgis_topology`, `postgis_tiger_geocoder`, and `fuzzystrmatch`.
+Verify installed extensions: `postgis`, `postgis_topology`, `fuzzystrmatch`, `pgrouting` and `vector`.
 
 ### Database Ownership
 
@@ -95,19 +85,9 @@ Confirm that the PostgreSQL replicas are streaming after the first reconciliatio
 
 ### Gateway TCPRoute Binding
 
-> [!TIP]
-> **Just Recipe (bundled into the full health check):**
->
-> ```bash
-> just status
-> ```
-
-> [!NOTE]
-> **Manual Shell Command:**
->
-> ```bash
-> kubectl get tcproute -n databases postgres-external -o jsonpath='{.status.parents[*].conditions[*].message}'
-> ```
+```bash
+kubectl get tcproute -n databases postgres-external -o jsonpath='{.status.parents[*].conditions[*].message}'
+```
 
 Verify condition returns `Service reference is valid`.
 
@@ -281,21 +261,11 @@ Verify automated backup schedules and trigger an on-demand backup to SeaweedFS S
 
 ### Verify Scheduled Backups
 
-> [!TIP]
-> **Just Recipe (bundled into the full health check):**
->
-> ```bash
-> just status
-> ```
+```bash
+kubectl get scheduledbackup -n databases -o jsonpath='{range .items[*]}{.metadata.name}{"  suspend="}{.spec.suspend}{"  schedule="}{.spec.schedule}{"\n"}{end}'
+```
 
-> [!NOTE]
-> **Manual Shell Command:**
->
-> ```bash
-> kubectl get scheduledbackup -n databases
-> ```
-
-Verify `suspend: false` and scheduled backup intervals.
+Verify `suspend` is empty or `false` and the schedule is the one you expect.
 
 ### Trigger Manual Test Backup
 
@@ -316,10 +286,10 @@ Verify `suspend: false` and scheduled backup intervals.
 ### Confirm Backup Status
 
 > [!TIP]
-> **Just Recipe (bundled into the full health check):**
+> **Just Recipe:**
 >
 > ```bash
-> just status
+> just status database
 > ```
 
 > [!NOTE]
