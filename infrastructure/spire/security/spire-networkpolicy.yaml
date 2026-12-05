@@ -18,7 +18,7 @@ spec:
             - port: "9988"
               protocol: TCP
   ingressDeny:
-    # The controller-manager's plaintext metrics; nothing scrapes them
+    # Nothing scrapes the controller-manager's plaintext metrics
     - fromEntities:
         - all
       toPorts:

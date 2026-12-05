@@ -58,7 +58,6 @@ is_storage_path() {
     return 0
 }
 
-# The next OpenBao never learns this OpenBao's S3 users, so their keys would outlive it
 prepare_s3_user_cleanup() {
     [[ $keep_seaweedfs == true ]] || return 0
 
@@ -163,7 +162,6 @@ clear_cilium_host_files() {
     sudo rm -rf /var/lib/cilium
 }
 
-# Installed by workstation_trust
 remove_trust_anchors() {
     local anchor_dir update_command anchor_name
     if [ -d /etc/pki/ca-trust/source/anchors ]; then
@@ -185,7 +183,6 @@ remove_trust_anchors() {
     sudo "$update_command"
 }
 
-# Installed by workstation_trust
 remove_application_trust() {
     local nss_database nickname
     nss_database="$HOME/.local/share/pki/nssdb"
@@ -201,7 +198,6 @@ remove_application_trust() {
     sudo rm -f /var/lib/flatpak/extension/org.mozilla.firefox.systemconfig/"$(uname -m)"/stable/policies/policies.json
 }
 
-# workstation_trust's block and the k3s role's Zot line
 remove_gateway_hosts() {
     echo "🧹 Removing the Gateway hostnames from /etc/hosts..."
     sudo sed -i '/^# BEGIN data-science-cluster Gateway hostnames$/,/^# END data-science-cluster Gateway hostnames$/d; / # data-science-cluster-zot$/d' /etc/hosts

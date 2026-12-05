@@ -1,4 +1,4 @@
-# PostgreSQL and PgBouncer's server certificate and the Bundle that publishes its CA
+#  Server certificate and Bundle for PostgreSQL and PgBouncer's CA
 
 apiVersion: cert-manager.io/v1
 kind: Certificate
@@ -43,7 +43,7 @@ spec:
 apiVersion: trust.cert-manager.io/v1alpha1
 kind: Bundle
 metadata:
-  name: postgres-ca                 # trust-manager names each target ConfigMap after the Bundle
+  name: postgres-ca
 spec:
   sources:
     - secret:

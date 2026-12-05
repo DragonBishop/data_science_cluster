@@ -11,7 +11,7 @@ spec:
         enable: false
   pipeline:
     default-timeout-minutes: ${TEKTON_DEFAULT_TIMEOUT_MINUTES}
-    # One node, so the per-run affinity-assistant pod has nothing to co-locate
+    # Per-run affinity-assistant pod unneeded with one node
     coschedule: disabled
     options:
       configMaps:

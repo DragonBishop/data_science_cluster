@@ -8,7 +8,7 @@ spec:
     matchLabels:
       app.kubernetes.io/name: plugin-barman-cloud
   ingress:
-    # CNPG operator calls the plugin over gRPC
+    # CNPG operator calls over gRPC
     - fromEndpoints:
         - matchLabels:
             app.kubernetes.io/name: cloudnative-pg

@@ -6,7 +6,6 @@ metadata:
 spec:
   interval: 1h
   retryInterval: 1m
-  # The operator registers the TracingPolicy CRD at runtime
   dependsOn:
     - name: tetragon-server
   sourceRef:

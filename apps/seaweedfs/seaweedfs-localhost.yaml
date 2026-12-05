@@ -1,4 +1,4 @@
-# Admin UI on loopback; literal ports preserve their string type in Flux
+# Admin UI on loopback
 apiVersion: cilium.io/v2
 kind: CiliumLocalRedirectPolicy
 metadata:
@@ -8,6 +8,7 @@ spec:
   redirectFrontend:
     addressMatcher:
       ip: "127.0.0.1"
+# literal ports preserve their string type in Flux
       toPorts:
         - port: "12003"
           protocol: TCP

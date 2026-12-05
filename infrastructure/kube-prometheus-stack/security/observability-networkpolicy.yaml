@@ -104,7 +104,7 @@ spec:
     matchLabels:
       app: kube-prometheus-stack-operator
   ingress:
-    # Scrape; webhook calls come from the host
+    # Webhook calls come from the host
     - fromEndpoints:
         - matchLabels:
             app.kubernetes.io/name: prometheus
@@ -177,7 +177,7 @@ spec:
     matchLabels:
       app.kubernetes.io/name: loki
   ingress:
-    # Compactor gRPC and memberlist through its own Services
+    # Compactor gRPC and memberlist
     - fromEndpoints:
         - matchLabels:
             app.kubernetes.io/name: loki
