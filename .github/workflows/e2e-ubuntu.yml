@@ -2,6 +2,11 @@ name: e2e-ubuntu
 
 on:
   workflow_dispatch:
+    inputs:
+      zap:
+        description: Scan the cluster's web UIs with ZAP after the tests
+        type: boolean
+        default: false
   pull_request:
 permissions:
   contents: read
@@ -22,7 +27,7 @@ jobs:
     needs: e2e-scope
     if: ${{ !cancelled() && needs.e2e-scope.outputs.skip != 'true' }}
     runs-on: ubuntu-26.04
-    timeout-minutes: 90
+    timeout-minutes: ${{ inputs.zap && 360 || 90 }}
     env:
       REPO_DIR: .
     steps:
@@ -39,6 +44,12 @@ jobs:
           flux-github-app-id: ${{ secrets.FLUX_GITHUB_APP_ID }}
           flux-github-app-installation-id: ${{ secrets.FLUX_GITHUB_APP_INSTALLATION_ID }}
           flux-github-app-private-key: ${{ secrets.FLUX_GITHUB_APP_PRIVATE_KEY }}
+
+      - name: Scan the cluster's web UIs with ZAP
+        if: ${{ inputs.zap }}
+        timeout-minutes: 290
+        continue-on-error: true
+        uses: $/.github/actions/cluster-zap
 
       - name: Show the cluster's state
         uses: $/.github/actions/cluster-diagnostics
