@@ -4,7 +4,6 @@ load test_helper
 
 setup() {
     isolate_path
-    export HOME="$BATS_TEST_TMPDIR"
     fake flux <<'EOF'
 case "$*" in
     *'--status-selector'*) printf '%s' "${UNREADY_KUSTOMIZATIONS:-}" ;;

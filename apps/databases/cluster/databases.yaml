@@ -12,7 +12,7 @@ spec:
     - name: topology
       owner: app_readwrite
     - name: tiger
-      owner: app_readwrite
+      ensure: absent
   extensions:
     - name: fuzzystrmatch
       schema: public
@@ -20,8 +20,12 @@ spec:
       schema: public
     - name: postgis_topology
       schema: topology
+    - name: pgrouting
+      schema: public
+    - name: vector
+      schema: public
     - name: postgis_tiger_geocoder
-      schema: tiger
+      ensure: absent
 ---
 apiVersion: postgresql.cnpg.io/v1
 kind: Database

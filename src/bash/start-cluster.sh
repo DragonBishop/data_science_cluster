@@ -68,7 +68,7 @@ wait_for_node_ready() {
     echo ""
 }
 
-# Renewed certificates reach the workstation kubeconfig, and the names clients store in it stay
+# Copies k3s's credentials into the workstation kubeconfig and keeps its contexts
 refresh_workstation_kubeconfig() {
     local workstation_kubeconfig="$HOME/.kube/config"
     local server ca_data certificate_data key_data
@@ -78,14 +78,15 @@ refresh_workstation_kubeconfig() {
     key_data=$(kubectl config view --raw -o jsonpath='{.users[0].user.client-key-data}')
 
     echo "🔑 Refreshing the credentials in $workstation_kubeconfig..."
-    kubectl config set-cluster default --kubeconfig "$workstation_kubeconfig" --server "$server" \
-        --embed-certs --certificate-authority <(base64 --decode <<< "$ca_data") &&
+    if kubectl config set-cluster default --kubeconfig "$workstation_kubeconfig" --server "$server" \
+            --embed-certs --certificate-authority <(base64 --decode <<< "$ca_data") &&
         kubectl config set-credentials default --kubeconfig "$workstation_kubeconfig" --embed-certs \
             --client-certificate <(base64 --decode <<< "$certificate_data") \
-            --client-key <(base64 --decode <<< "$key_data") && {
+            --client-key <(base64 --decode <<< "$key_data"); then
         echo ""
         return 0
-    }
+    fi
+
     echo "⚠️  Could not refresh $workstation_kubeconfig. Headlamp and kubectl may fail to connect."
     echo ""
     return 1

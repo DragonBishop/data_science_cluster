@@ -33,4 +33,4 @@ repos:
         entry: bats tests/bash
         language: system
         pass_filenames: false
-        files: ^(src/bash|tests/bash)/
+        files: ^(src/bash/|tests/bash/|apps/databases/objectstore/databases-bootstrap\.yaml$)

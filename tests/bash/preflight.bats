@@ -5,7 +5,6 @@ load test_helper
 setup() {
     isolate_path
     fake_host_commands
-    export HOME="$BATS_TEST_TMPDIR"
     firewalld_os_release
     firewall_rules_present
 
