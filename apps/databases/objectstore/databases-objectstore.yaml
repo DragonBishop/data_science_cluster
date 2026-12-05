@@ -1,0 +1,25 @@
+# S3 object store for WAL archiving and base backups
+apiVersion: barmancloud.cnpg.io/v1
+kind: ObjectStore
+metadata:
+  name: postgres-backups
+  namespace: databases
+spec:
+  retentionPolicy: "${POSTGRES_BACKUP_RETENTION}"
+  configuration:
+    destinationPath: s3://${CNPG_BACKUP_BUCKET}/
+    endpointURL: https://seaweedfs-all-in-one.seaweedfs.svc:${SEAWEEDFS_S3_PORT}
+    endpointCA:
+      name: openbao-root-ca
+      key: ca.crt
+    s3Credentials:
+      accessKeyId:
+        name: barman-s3-credentials
+        key: ACCESS_KEY_ID
+      secretAccessKey:
+        name: barman-s3-credentials
+        key: ACCESS_SECRET_KEY
+    data:
+      compression: gzip
+    wal:
+      compression: gzip
