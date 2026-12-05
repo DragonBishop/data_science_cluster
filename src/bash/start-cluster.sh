@@ -8,12 +8,12 @@ configure_kubeconfig() {
 }
 
 start_k3s_service() {
-    if systemctl is-active --quiet k3s 2>/dev/null; then
+    if systemctl is-active --quiet k3s; then
         echo "ℹ️  k3s is running via systemd."
         return 0
     fi
 
-    if ! systemctl cat k3s.service &>/dev/null; then
+    if ! systemctl cat k3s.service >/dev/null; then
         echo "❌ ERROR: no k3s.service systemd unit found."
         echo "   Run Ansible playbook: just bootstrap --tags k3s"
         return 1
@@ -24,13 +24,13 @@ start_k3s_service() {
 }
 
 k3s_alive() {
-    systemctl is-active --quiet k3s 2>/dev/null
+    systemctl is-active --quiet k3s
 }
 
 wait_for_api() {
     echo "⏳ Waiting for Kubernetes API to become available..."
     local retries=0
-    while ! kubectl get nodes &> /dev/null; do
+    while ! kubectl get nodes >/dev/null; do
         if ! k3s_alive; then
             echo "❌ ERROR: k3s died during startup."
             echo "Check logs: sudo tail -n 50 /var/log/k3s.log   (or: journalctl -u k3s -n 50)"
@@ -85,7 +85,7 @@ uncordon_nodes() {
 # Print unsealed, sealed, or unreachable.
 incluster_seal_state() {
     local exit_code=0
-    kubectl exec -n openbao openbao-0 -- bao status -format=json > /dev/null 2>&1 || exit_code=$?
+    kubectl exec -n openbao openbao-0 -- bao status -format=json >/dev/null || exit_code=$?
     if [ "$exit_code" -eq 0 ]; then
         echo unsealed
     elif [ "$exit_code" -eq 2 ]; then
@@ -152,7 +152,7 @@ wait_for_cnpg_webhook() {
 resume_databases() {
     local hibernation_annotation
     hibernation_annotation=$(kubectl get cluster postgres-cluster -n databases \
-        -o jsonpath='{.metadata.annotations.cnpg\.io/hibernation}' 2>/dev/null) || return 0
+        -o jsonpath='{.metadata.annotations.cnpg\.io/hibernation}') || return 0
     [ "$hibernation_annotation" = on ] || return 0
 
     wait_for_cnpg_webhook || return 1
@@ -160,7 +160,7 @@ resume_databases() {
     echo "⏳ Reactivating postgres-cluster from hibernation..."
     local attempt
     for ((attempt = 1; attempt <= 6; attempt++)); do
-        kubectl annotate cluster postgres-cluster -n databases --overwrite cnpg.io/hibernation=off 2>/dev/null && {
+        kubectl annotate cluster postgres-cluster -n databases --overwrite cnpg.io/hibernation=off && {
             echo "✅ postgres-cluster reactivated successfully."
             return 0
         }
@@ -177,7 +177,7 @@ resume_databases() {
 
 resume_scheduled_backups() {
     local scheduled_backups
-    scheduled_backups=$(kubectl get scheduledbackup -n databases -o name 2>/dev/null) || scheduled_backups=""
+    scheduled_backups=$(kubectl get scheduledbackup -n databases -o name) || scheduled_backups=""
     [ -n "$scheduled_backups" ] || return 0
 
     echo "⏳ Waiting for postgres-cluster to be Ready before resuming backups..."
@@ -189,10 +189,12 @@ resume_scheduled_backups() {
     fi
     echo "✅ postgres-cluster is Ready."
 
+    wait_for_cnpg_webhook || return 1
+
     echo "▶️  Resuming scheduled backups..."
     local backup failed=false
     for backup in $scheduled_backups; do
-        kubectl patch "$backup" -n databases --type merge -p '{"spec":{"suspend":false}}' 2>/dev/null && continue
+        kubectl patch "$backup" -n databases --type merge -p '{"spec":{"suspend":false}}' && continue
         echo "⚠️  Failed to resume $backup."
         failed=true
     done
