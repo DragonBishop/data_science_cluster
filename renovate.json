@@ -1,8 +1,9 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["config:recommended", ":semanticCommits", "helpers:pinGitHubActionDigests", "group:allNonMajor"],
+  "extends": ["config:recommended", ":semanticCommits", "helpers:pinGitHubActionDigests"],
   "schedule": ["before 6am on monday"],
   "timezone": "America/New_York",
+  "separateMajorMinor": false,
   "lockFileMaintenance": {
     "enabled": true,
     "schedule": ["before 6am on monday"]
@@ -10,61 +11,108 @@
   "pre-commit": {
     "enabled": true
   },
+  "copier": {
+    "enabled": false
+  },
   "packageRules": [
     {
       "matchPackageNames": ["*"],
       "minimumReleaseAge": "7 days"
     },
     {
-      "description": "Group annotated cluster pins, including major updates",
-      "matchManagers": ["custom.regex"],
-      "matchFileNames": ["infrastructure/cluster-config/versions.yaml", "clusters/local/flux-system/kustomization.yaml", "docs/BACKUPS_RESTORE.md", "README.md"],
-      "minimumReleaseAge": "7 days",
-      "groupName": "cluster components",
-      "separateMajorMinor": false
+      "description": "Devcontainer tool pins and base images",
+      "matchFileNames": ["infrastructure/cluster-config/devcontainer-versions.yaml", ".devcontainer/**"],
+      "groupName": "devcontainers"
     },
     {
-      "description": "Group versioned cluster devcontainer tools",
-      "matchManagers": ["custom.regex"],
-      "matchFileNames": ["infrastructure/cluster-config/devcontainer-versions.yaml"],
-      "minimumReleaseAge": "7 days",
-      "groupName": "cluster devcontainer",
-      "separateMajorMinor": false
-    },
-    {
-      "description": "Group workflow actions and tool pins, including major and digest updates",
+      "description": "Workflow actions and tool pins, including digest updates",
       "matchManagers": ["github-actions", "custom.regex"],
-      "matchFileNames": [".github/workflows/**", ".github/actions/**", "**/action.yml", "**/action.yaml"],
-      "minimumReleaseAge": "7 days",
-      "groupName": "GitHub Actions",
-      "separateMajorMinor": false
+      "matchFileNames": [".github/workflows/**", ".github/actions/**"],
+      "groupName": "GitHub Actions"
     },
     {
-      "description": "Update k3s and kubectl together",
-      "matchDepNames": ["k3s-io/k3s", "kubernetes/kubernetes"],
-      "minimumReleaseAge": "7 days",
-      "groupName": "kubernetes"
+      "description": "Python packages in pyproject.toml",
+      "matchManagers": ["pep621"],
+      "groupName": "Python dependencies"
     },
     {
-      "description": "Update Flux controllers, action and CLI together",
-      "matchPackageNames": ["fluxcd/flux2", "ghcr.io/fluxcd/flux-cli"],
-      "minimumReleaseAge": "7 days",
-      "groupName": "Flux",
-      "separateMajorMinor": false
+      "description": "Ansible collections the dragonbishop.cluster collection requires",
+      "matchManagers": ["ansible-galaxy"],
+      "groupName": "Ansible collections"
     },
     {
-      "description": "Allow Python patch updates only",
-      "matchDepNames": ["python"],
-      "matchUpdateTypes": ["minor", "major"],
-      "minimumReleaseAge": "7 days",
-      "enabled": false
+      "description": "OpenTofu providers and version constraint",
+      "matchManagers": ["terraform"],
+      "groupName": "OpenTofu providers"
+    },
+    {
+      "description": "prek hooks",
+      "matchManagers": ["pre-commit"],
+      "groupName": "pre-commit hooks"
+    },
+    {
+      "description": "Metrics, logs and runtime observation",
+      "matchPackageNames": ["kube-prometheus-stack", "loki", "alloy", "tetragon"],
+      "groupName": "observability"
+    },
+    {
+      "description": "PKI, workload identity and secret delivery",
+      "matchPackageNames": [
+        "cert-manager",
+        "trust-manager",
+        "openbao",
+        "openbao/openbao",
+        "ghcr.io/openbao/openbao-plugin-secrets-aws",
+        "spire",
+        "spire-crds",
+        "ghcr.io/spiffe/spiffe-helper",
+        "ghostunnel/ghostunnel",
+        "secrets-store-csi-driver"
+      ],
+      "groupName": "trust and secrets"
+    },
+    {
+      "description": "PostgreSQL, its operator and backups, and object storage",
+      "matchPackageNames": ["cloudnative-pg", "plugin-barman-cloud", "seaweedfs", "ghcr.io/cloudnative-pg/postgis", "registry.k8s.io/pause"],
+      "groupName": "data"
+    },
+    {
+      "description": "Tekton, image builds, scanning and the registry",
+      "matchPackageNames": ["tektoncd/operator", "quay.io/buildah/stable", "aquasec/trivy", "zot"],
+      "groupName": "CI and images"
     },
     {
       "description": "Track PostgreSQL and PostGIS versions on system-trixie",
       "matchDatasources": ["docker"],
       "matchPackageNames": ["ghcr.io/cloudnative-pg/postgis"],
-      "minimumReleaseAge": "7 days",
       "versioning": "regex:^(?<major>\\d+)\\.(?<minor>\\d+)-(?<patch>\\d+)\\.(?<build>\\d+)\\.(?<revision>\\d+)-system-trixie$"
+    },
+    {
+      "description": "Rotated by hand: k3s, kubectl and the kubectl image move together",
+      "matchPackageNames": ["k3s-io/k3s", "kubernetes/kubernetes", "alpine/k8s"],
+      "groupName": "kubernetes"
+    },
+    {
+      "description": "Rotated by hand: Flux controllers, action, CLI and CLI image",
+      "matchPackageNames": ["fluxcd/flux2", "ghcr.io/fluxcd/flux-cli"],
+      "groupName": "Flux"
+    },
+    {
+      "description": "Rotated by hand: the CNI",
+      "matchPackageNames": ["cilium"],
+      "groupName": "Cilium"
+    },
+    {
+      "description": "Rotated by hand: a PostgreSQL major needs a CloudNativePG major upgrade",
+      "matchPackageNames": ["ghcr.io/cloudnative-pg/postgis"],
+      "matchUpdateTypes": ["major"],
+      "groupName": "PostgreSQL major"
+    },
+    {
+      "description": "Allow Python patch updates only",
+      "matchDepNames": ["python"],
+      "matchUpdateTypes": ["minor", "major"],
+      "enabled": false
     }
   ],
   "customManagers": [
