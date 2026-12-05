@@ -204,7 +204,7 @@ check_host_tooling() {
 
 check_optional_tooling() {
     echo "== Optional tooling =="
-    check_commands_present "⚠️ " fzf jq tkn bats
+    check_commands_present "⚠️ " fzf tkn bats
 }
 
 get_minor_version() {
