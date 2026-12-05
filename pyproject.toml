@@ -2,13 +2,13 @@
 name = "data_science_cluster"
 description = "k3s data science cluster: provisioning, ops tooling, and Python ETL/ML jobs built on the pgiscluster package."
 readme = "README.md"
-requires-python = ">=3.14.7"
+requires-python = ">=3.15.2"
 authors = [{ name = "DragonBishop", email = "276789280+DragonBishop@users.noreply.github.com" }]
 license = "MIT"
 classifiers = [
   "License :: OSI Approved :: MIT License",
   "Programming Language :: Python :: 3",
-  "Programming Language :: Python :: 3.14",
+  "Programming Language :: Python :: 3.15",
 ]
 dependencies = [
   "pgiscluster>=0.5.1",
@@ -23,7 +23,7 @@ dynamic = ["version"]
 
 [dependency-groups]
 dev = [
-  "ansible>=14.3.1",
+  "ansible-core>=2.22.0",
   "pytest>=9.2.0",
   "pytest-cov>=7.1.0",
   "prek>=0.5.11",

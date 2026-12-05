@@ -36,6 +36,7 @@ spec:
         - matchName: "pypi.org"
         - matchName: "files.pythonhosted.org"
         - matchName: "deb.debian.org"
+        - matchName: "debian.map.fastly.net"
         - matchName: "security.debian.org"
         - matchName: "cloudnative-pg.github.io"
         - matchName: "dl.k8s.io"
