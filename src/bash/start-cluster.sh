@@ -2,7 +2,7 @@
 # Start k3s and restore OpenBao, CNPG, and backups.
 set -eu
 
-configure_kubeconfig() {
+use_k3s_kubeconfig() {
     export KUBECONFIG="$HOME/.kube/config"
 }
 
@@ -224,7 +224,7 @@ report_summary() {
 main() {
     local had_warnings=false
 
-    configure_kubeconfig
+    use_k3s_kubeconfig
     start_k3s_service
     wait_for_api
     wait_for_node_ready

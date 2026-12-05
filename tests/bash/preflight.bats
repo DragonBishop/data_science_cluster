@@ -9,7 +9,7 @@ setup() {
     firewalld_os_release
     firewall_rules_present
 
-    for tool in helm flux git uv just weed kubectl-cnpg fzf jq tkn bats apt-get; do
+    for tool in helm flux git uv just weed kubectl-cnpg fzf tkn bats apt-get; do
         fake "$tool" <<'EOF'
 exit 0
 EOF
