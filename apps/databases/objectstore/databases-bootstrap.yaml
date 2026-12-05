@@ -6,7 +6,11 @@ metadata:
   namespace: databases
 data:
   recovery.yaml: |
+    apiVersion: postgresql.cnpg.io/v1
+    kind: Cluster
     metadata:
+      name: postgres-cluster
+      namespace: databases
       annotations:
         cnpg.io/skipEmptyWalArchiveCheck: "enabled"
     spec:
@@ -14,6 +18,11 @@ data:
         recovery:
           source: postgres-backup-store
   initdb.yaml: |
+    apiVersion: postgresql.cnpg.io/v1
+    kind: Cluster
+    metadata:
+      name: postgres-cluster
+      namespace: databases
     spec:
       bootstrap:
         initdb:
@@ -143,9 +152,12 @@ spec:
 
               bootstrap_method=$(< /decision/bootstrap)
               echo "Creating postgres-cluster with $bootstrap_method"
+              # Flux owns every field git sets, so it can drop them later
               kubectl patch --local -f /cluster/databases-cluster.yaml --type merge \
                 --patch-file "/patches/$bootstrap_method.yaml" -o yaml \
-                | kubectl create --field-manager=postgres-bootstrap -f -
+                | kubectl apply --server-side --field-manager=kustomize-controller -f -
+              # The Job keeps the bootstrap section after Flux's apply leaves it out
+              kubectl apply --server-side --field-manager=postgres-bootstrap -f "/patches/$bootstrap_method.yaml"
           resources: *bootstrap-resources
           volumeMounts:
             - name: decision
