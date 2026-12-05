@@ -3,9 +3,10 @@
 load test_helper
 
 setup() {
+    REAL_KUBECTL=$(type -P kubectl)
+    mkdir -p "$BATS_TEST_TMPDIR/.kube"
     isolate_path
     fake_host_commands
-    export HOME="$BATS_TEST_TMPDIR"
     export BAO_STATE=unsealed
     fake systemctl <<'EOF'
 case "${1:-}" in
@@ -117,4 +118,65 @@ EOF
 
     [ "$status" -eq 1 ]
     [[ "$output" == *"Could not refresh $HOME/.kube/config"* ]]
+}
+
+@test "the kubeconfig refresh keeps the names clients store and takes k3s's credentials" {
+    [[ $HOME == "$BATS_TEST_TMPDIR" && $KUBECONFIG == "$BATS_TEST_TMPDIR"/* ]]
+    printf '#!/usr/bin/env bash\nexec %q "$@"\n' "$REAL_KUBECTL" > "$BATS_TEST_TMPDIR/bin/kubectl"
+    cat > "$HOME/.kube/k3s.yaml" <<'KUBECONFIG'
+apiVersion: v1
+kind: Config
+clusters:
+  - name: default
+    cluster:
+      server: https://127.0.0.1:6443
+      certificate-authority-data: azNzLWNh
+users:
+  - name: default
+    user:
+      client-certificate-data: azNzLWNlcnQ=
+      client-key-data: azNzLWtleQ==
+contexts:
+  - name: default
+    context:
+      cluster: default
+      user: default
+current-context: default
+KUBECONFIG
+    cat > "$HOME/.kube/config" <<'KUBECONFIG'
+apiVersion: v1
+kind: Config
+clusters:
+  - name: default
+    cluster:
+      server: https://127.0.0.1:6443
+      certificate-authority-data: c3RhbGUtY2E=
+users:
+  - name: default
+    user:
+      client-certificate-data: c3RhbGUtY2VydA==
+      client-key-data: c3RhbGUta2V5
+contexts:
+  - name: default
+    context:
+      cluster: default
+      user: default
+      extensions:
+        - name: headlamp_info
+          extension:
+            customName: data-science
+current-context: default
+KUBECONFIG
+    export KUBECONFIG="$HOME/.kube/k3s.yaml"
+    source <(sed -n '/^refresh_workstation_kubeconfig()/,/^}/p' "$BATS_TEST_DIRNAME/../../src/bash/start-cluster.sh")
+
+    run refresh_workstation_kubeconfig
+
+    [ "$status" -eq 0 ]
+    custom_name=$(kubectl config view --kubeconfig "$HOME/.kube/config" \
+        -o jsonpath='{.contexts[0].context.extensions[0].extension.customName}')
+    [ "$custom_name" = data-science ]
+    [ "$(kubectl config view --raw --kubeconfig "$HOME/.kube/config" -o jsonpath='{.clusters[0].cluster.certificate-authority-data}')" = azNzLWNh ]
+    [ "$(kubectl config view --raw --kubeconfig "$HOME/.kube/config" -o jsonpath='{.users[0].user.client-certificate-data}')" = azNzLWNlcnQ= ]
+    [ "$(kubectl config view --raw --kubeconfig "$HOME/.kube/config" -o jsonpath='{.users[0].user.client-key-data}')" = azNzLWtleQ== ]
 }

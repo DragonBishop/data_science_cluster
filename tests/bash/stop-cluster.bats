@@ -5,7 +5,6 @@ load test_helper
 setup() {
     isolate_path
     fake_host_commands
-    export HOME="$BATS_TEST_TMPDIR"
     export K3S_ACTIVE=yes
 }
 

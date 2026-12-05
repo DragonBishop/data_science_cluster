@@ -1,0 +1,28 @@
+# PostgreSQL image and the extension images the Cluster mounts
+apiVersion: postgresql.cnpg.io/v1
+kind: ImageCatalog
+metadata:
+  name: postgres
+  namespace: databases
+spec:
+  images:
+    - major: ${POSTGRES_MAJOR}
+      image: ghcr.io/cloudnative-pg/postgresql:${POSTGRES_IMAGE_TAG}
+      extensions:
+        - name: postgis
+          image:
+            reference: ghcr.io/cloudnative-pg/postgis-extension:${POSTGIS_EXTENSION_TAG}
+          ld_library_path:
+            - system
+          env:
+            # $$ leaves CNPG's ${image_root} placeholder for the operator
+            - name: GDAL_DATA
+              value: $${image_root}/share/gdal
+            - name: PROJ_DATA
+              value: $${image_root}/share/proj
+        - name: pgrouting
+          image:
+            reference: ghcr.io/cloudnative-pg/pgrouting:${PGROUTING_EXTENSION_TAG}
+        - name: pgvector
+          image:
+            reference: ghcr.io/cloudnative-pg/pgvector:${PGVECTOR_EXTENSION_TAG}
