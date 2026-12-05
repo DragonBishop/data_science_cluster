@@ -105,6 +105,23 @@ wait_for_hibernation() {
           kubectl logs -n $CNPG_NS -l app.kubernetes.io/name=cloudnative-pg --tail=50"
 }
 
+# The plugin refuses to hibernate a cluster already set to hibernate
+request_hibernation() {
+    local hibernation_annotation
+    hibernation_annotation=$(kubectl get cluster "$CLUSTER_NAME" -n "$CLUSTER_NS" \
+        -o jsonpath='{.metadata.annotations.cnpg\.io/hibernation}')
+    if [[ $hibernation_annotation == on ]]; then
+        echo "💤 $CLUSTER_NAME is already set to hibernate."
+        return 0
+    fi
+
+    echo "💤 Hibernating $CLUSTER_NAME..."
+    if ! kubectl cnpg hibernate on "$CLUSTER_NAME" -n "$CLUSTER_NS"; then
+        halt "$CLUSTER_NAME hibernation request failed."
+        return 1
+    fi
+}
+
 attempt_hibernate_databases() {
     if ! kubectl get --raw='/readyz' >/dev/null; then
         halt "$CLUSTER_NAME cannot be hibernated, Kubernetes API is unreachable.
@@ -121,11 +138,7 @@ attempt_hibernate_databases() {
         return 0
     fi
 
-    echo "💤 Hibernating $CLUSTER_NAME..."
-    if ! kubectl annotate cluster "$CLUSTER_NAME" -n "$CLUSTER_NS" --overwrite cnpg.io/hibernation=on; then
-        halt "$CLUSTER_NAME hibernation annotation failed."
-        return 0
-    fi
+    request_hibernation || return 0
 
     pause_scheduled_backups
     wait_for_hibernation
