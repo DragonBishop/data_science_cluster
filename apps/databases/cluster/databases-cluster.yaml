@@ -42,9 +42,6 @@ spec:
   certificates:
     serverTLSSecret: postgres-server-cert
     serverCASecret: postgres-server-cert
-    # Clear overrides on clusters originally created by postgres-bootstrap's field manager.
-    clientCASecret: ""
-    replicationTLSSecret: ""
 
   plugins:
     - name: barman-cloud.cloudnative-pg.io
