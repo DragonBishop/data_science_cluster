@@ -32,9 +32,9 @@ acquire_sudo() {
 }
 
 exit_if_k3s_not_running() {
-    if ! systemctl is-active --quiet k3s 2>/dev/null; then
-        if systemctl is-enabled --quiet k3s 2>/dev/null; then
-            sudo systemctl disable k3s 2>/dev/null || true
+    if ! systemctl is-active --quiet k3s; then
+        if systemctl is-enabled --quiet k3s; then
+            sudo systemctl disable k3s || true
         fi
         echo "ℹ️  k3s.service is already inactive."
         exit 0
@@ -58,7 +58,7 @@ halt() {
 
 pause_scheduled_backups() {
     local scheduled_backups
-    scheduled_backups=$(kubectl get scheduledbackup -n "$CLUSTER_NS" -o name 2>/dev/null) || scheduled_backups=""
+    scheduled_backups=$(kubectl get scheduledbackup -n "$CLUSTER_NS" -o name) || scheduled_backups=""
     [ -n "$scheduled_backups" ] || return 0
 
     echo "⏸️  Pausing scheduled backups..."
@@ -75,8 +75,7 @@ wait_for_hibernation() {
     local condition_raw condition_remainder instance_pods retries=0
     while [ $retries -lt 60 ]; do
         condition_raw=$(kubectl get cluster "$CLUSTER_NAME" -n "$CLUSTER_NS" \
-            -o jsonpath='{range .status.conditions[?(@.type=="cnpg.io/hibernation")]}{.status}|{.reason}|{.message}{end}' \
-            2>/dev/null) || condition_raw=""
+            -o jsonpath='{range .status.conditions[?(@.type=="cnpg.io/hibernation")]}{.status}|{.reason}|{.message}{end}') || condition_raw=""
         hibernation_status=${condition_raw%%|*}
         condition_remainder=${condition_raw#*|}
         hibernation_reason=${condition_remainder%%|*}
@@ -86,7 +85,7 @@ wait_for_hibernation() {
             echo "  ✅ Operator reports hibernated: ${hibernation_message:-Cluster has been hibernated}"
             return 0
         fi
-        if instance_pods=$(kubectl get pods -n "$CLUSTER_NS" -l "cnpg.io/cluster=$CLUSTER_NAME" -o name 2>/dev/null); then
+        if instance_pods=$(kubectl get pods -n "$CLUSTER_NS" -l "cnpg.io/cluster=$CLUSTER_NAME" -o name); then
             if [ -z "$instance_pods" ]; then
                 echo "  ✅ All instance pods removed."
                 return 0
@@ -109,7 +108,7 @@ wait_for_hibernation() {
 }
 
 attempt_hibernate_databases() {
-    if ! kubectl get --raw='/readyz' &>/dev/null; then
+    if ! kubectl get --raw='/readyz' >/dev/null; then
         halt "$CLUSTER_NAME cannot be hibernated, Kubernetes API is unreachable.
    Check: sudo tail -n 50 /var/log/k3s.log   (or: journalctl -u k3s -n 50)"
         return 0
