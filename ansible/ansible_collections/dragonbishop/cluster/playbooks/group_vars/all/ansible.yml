@@ -2,6 +2,7 @@
 ansible_remote_tmp: "{{ lookup('ansible.builtin.config', 'ANSIBLE_HOME') }}/tmp"
 repo_root: "{{ lookup('ansible.builtin.pipe', 'git rev-parse --show-toplevel') }}"
 kubeconfig_path: "{{ ansible_facts.env.HOME }}/.kube/config"
+k3s_kubeconfig_path: "{{ ansible_facts.env.HOME }}/.kube/k3s.yaml"
 flux_ci_managed_tests: "{{ lookup('ansible.builtin.env', 'FLUX_CI_MANAGED_TESTS', default='false') | bool }}"
 
 openbao_namespace: openbao

@@ -22,7 +22,7 @@
     content: |
       write-kubeconfig-mode: "0660"
       write-kubeconfig-group: "{{ ansible_facts.user_gid }}"
-      write-kubeconfig: "{{ kubeconfig_path }}"
+      write-kubeconfig: "{{ k3s_kubeconfig_path }}"
       disable:
         - traefik
         - servicelb
@@ -36,6 +36,7 @@
       kube-controller-manager-arg:
         - terminated-pod-gc-threshold=50
   become: true
+  notify: Restart k3s
 
 # Pods stopped at shutdown are replaced on start with fresh CSI mounts
 - name: Write the kubelet config
@@ -49,3 +50,4 @@
       shutdownGracePeriodCriticalPods: 10s
       imageMaximumGCAge: {{ k3s_image_maximum_gc_age }}
   become: true
+  notify: Restart k3s

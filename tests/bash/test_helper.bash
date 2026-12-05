@@ -6,7 +6,7 @@ isolate_path() {
     REPO_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
     export REPO_ROOT
     mkdir -p "$bin" "$BATS_TEST_TMPDIR/fakes"
-    for tool in bash awk sed grep sort head tail tr cat cut mktemp dirname basename rm chmod; do
+    for tool in bash awk sed grep sort head tail tr cat cut mktemp dirname basename rm chmod base64; do
         tool_path=$(type -P "$tool")
         ln -s "$tool_path" "$bin/$tool"
     done
