@@ -72,11 +72,13 @@
         that:
           - "'terminated-pod-gc-threshold=50' in k3s_config['kube-controller-manager-arg']"
         fail_msg: Terminated pods pile up until the default threshold of 12500.
-    - name: It should write the kubeconfig to the designated path.
+    - name: It should write its kubeconfig apart from the workstation kubeconfig
       ansible.builtin.assert:
         that:
-          - k3s_config['write-kubeconfig'] == kubeconfig_path
-        fail_msg: The kubeconfig is not landing in the correct location for the playbook.
+          - k3s_config['write-kubeconfig'] == k3s_kubeconfig_path
+        fail_msg: >-
+          k3s writes its kubeconfig to {{ k3s_config['write-kubeconfig'] }}, not {{ k3s_kubeconfig_path }}.
+          Writing over {{ kubeconfig_path }} resets the names clients such as Headlamp store in it.
     - name: It should give the kubeconfig to the user's group
       ansible.builtin.assert:
         that:

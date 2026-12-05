@@ -14,5 +14,11 @@
 - name: Install k3s
   ansible.builtin.import_tasks: install.yml
 
+- name: Restart k3s on a changed config
+  ansible.builtin.meta: flush_handlers
+
+- name: Copy the k3s kubeconfig for the workstation
+  ansible.builtin.import_tasks: kubeconfig.yml
+
 - name: Wait for the k3s API
   ansible.builtin.import_tasks: wait_api.yml
