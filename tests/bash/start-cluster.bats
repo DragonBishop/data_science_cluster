@@ -39,7 +39,7 @@ case "$*" in
     'wait cluster.postgresql.cnpg.io/postgres-cluster -n databases --for=condition=Ready --timeout=20m')
         [ "${CNPG_READY:-yes}" = yes ]
         ;;
-    *'cnpg.io/hibernation=off'*) exit 0 ;;
+    'cnpg hibernate off postgres-cluster -n databases') exit 0 ;;
     'get scheduledbackup -n databases -o name') printf 'scheduledbackup/nightly\n' ;;
     patch\ scheduledbackup/*)
         [ -e "$BATS_TEST_TMPDIR/cnpg-operator-serving" ] && exit 0
@@ -60,7 +60,7 @@ EOF
     [ "$status" -eq 0 ]
     assert_call 'systemctl start k3s'
     assert_call 'kubectl uncordon node-1'
-    assert_call 'kubectl annotate cluster postgres-cluster -n databases --overwrite cnpg.io/hibernation=off'
+    assert_call 'kubectl cnpg hibernate off postgres-cluster -n databases'
     assert_call 'kubectl wait cluster.postgresql.cnpg.io/postgres-cluster -n databases --for=condition=Ready --timeout=20m'
     assert_call 'kubectl patch scheduledbackup/nightly -n databases --type merge -p {"spec":{"suspend":false}}'
 

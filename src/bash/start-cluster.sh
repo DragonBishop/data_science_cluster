@@ -156,14 +156,14 @@ resume_databases() {
     echo "⏳ Reactivating postgres-cluster from hibernation..."
     local attempt
     for ((attempt = 1; attempt <= 6; attempt++)); do
-        kubectl annotate cluster postgres-cluster -n databases --overwrite cnpg.io/hibernation=off && {
+        kubectl cnpg hibernate off postgres-cluster -n databases && {
             echo "✅ postgres-cluster reactivated successfully."
             return 0
         }
         if [ "$attempt" -eq 6 ]; then
             echo "⚠️  Webhook timed out. CNPG cluster inactive."
             echo "💡 TROUBLESHOOTING: Run manually:"
-            echo "   kubectl annotate cluster postgres-cluster -n databases --overwrite cnpg.io/hibernation=off"
+            echo "   kubectl cnpg hibernate off postgres-cluster -n databases"
             return 1
         fi
         sleep 5
