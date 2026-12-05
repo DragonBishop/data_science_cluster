@@ -1,0 +1,45 @@
+name: e2e-ubuntu
+
+on:
+  workflow_dispatch:
+  pull_request:
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-ubuntu-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  e2e-scope:
+    if: ${{ github.event_name == 'pull_request' }}
+    permissions:
+      contents: read
+      pull-requests: read
+    uses: $/.github/workflows/e2e-scope.yml
+
+  bootstrap-ubuntu:
+    needs: e2e-scope
+    if: ${{ !cancelled() && needs.e2e-scope.outputs.skip != 'true' }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 90
+    env:
+      REPO_DIR: .
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install the cluster's tools
+        uses: $/.github/actions/cluster-tools
+
+      - name: Bootstrap and test the cluster
+        uses: $/.github/actions/cluster-test
+        with:
+          flux-github-app-id: ${{ secrets.FLUX_GITHUB_APP_ID }}
+          flux-github-app-installation-id: ${{ secrets.FLUX_GITHUB_APP_INSTALLATION_ID }}
+          flux-github-app-private-key: ${{ secrets.FLUX_GITHUB_APP_PRIVATE_KEY }}
+
+      - name: Show the cluster's state
+        uses: $/.github/actions/cluster-diagnostics
+        if: failure() || cancelled()
