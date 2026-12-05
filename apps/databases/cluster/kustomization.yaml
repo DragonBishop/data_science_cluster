@@ -3,6 +3,7 @@ kind: Kustomization
 resources:
   - databases-cluster.yaml
   - databases-pooler.yaml
+  - databases-roles.yaml
   - databases.yaml
   - databases-localhost.yaml
   - databases-route.yaml
