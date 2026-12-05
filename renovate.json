@@ -73,7 +73,16 @@
     },
     {
       "description": "PostgreSQL, its operator and backups, and object storage",
-      "matchPackageNames": ["cloudnative-pg", "plugin-barman-cloud", "seaweedfs", "ghcr.io/cloudnative-pg/postgis", "registry.k8s.io/pause"],
+      "matchPackageNames": [
+        "cloudnative-pg",
+        "plugin-barman-cloud",
+        "seaweedfs",
+        "ghcr.io/cloudnative-pg/postgresql",
+        "ghcr.io/cloudnative-pg/postgis-extension",
+        "ghcr.io/cloudnative-pg/pgrouting",
+        "ghcr.io/cloudnative-pg/pgvector",
+        "registry.k8s.io/pause"
+      ],
       "groupName": "data"
     },
     {
@@ -82,10 +91,16 @@
       "groupName": "CI and images"
     },
     {
-      "description": "Track PostgreSQL and PostGIS versions on system-trixie",
+      "description": "Track PostgreSQL versions on minimal-trixie",
       "matchDatasources": ["docker"],
-      "matchPackageNames": ["ghcr.io/cloudnative-pg/postgis"],
-      "versioning": "regex:^(?<major>\\d+)\\.(?<minor>\\d+)-(?<patch>\\d+)\\.(?<build>\\d+)\\.(?<revision>\\d+)-system-trixie$"
+      "matchPackageNames": ["ghcr.io/cloudnative-pg/postgresql"],
+      "versioning": "regex:^(?<major>\\d+)\\.(?<minor>\\d+)-minimal-trixie$"
+    },
+    {
+      "description": "Track extension versions built for PostgreSQL 19 on trixie",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["ghcr.io/cloudnative-pg/postgis-extension", "ghcr.io/cloudnative-pg/pgrouting", "ghcr.io/cloudnative-pg/pgvector"],
+      "versioning": "regex:^(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)-19-trixie$"
     },
     {
       "description": "Rotated by hand: k3s, kubectl and the kubectl image move together",
@@ -104,7 +119,7 @@
     },
     {
       "description": "Rotated by hand: a PostgreSQL major needs a CloudNativePG major upgrade",
-      "matchPackageNames": ["ghcr.io/cloudnative-pg/postgis"],
+      "matchPackageNames": ["ghcr.io/cloudnative-pg/postgresql"],
       "matchUpdateTypes": ["major"],
       "groupName": "PostgreSQL major"
     },
