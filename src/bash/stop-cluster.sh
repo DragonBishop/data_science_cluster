@@ -41,7 +41,6 @@ exit_if_k3s_not_running() {
     fi
 }
 
-# Halts execution on error, or continues if --force is set
 halt() {
     echo ""
     echo "❌ ERROR: $*"
@@ -69,7 +68,6 @@ pause_scheduled_backups() {
     done
 }
 
-# Polls up to 300s for the operator to confirm hibernation, or halts.
 wait_for_hibernation() {
     local hibernation_status hibernation_reason hibernation_message
     local condition_raw condition_remainder instance_pods retries=0

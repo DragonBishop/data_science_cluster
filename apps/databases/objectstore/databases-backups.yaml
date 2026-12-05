@@ -1,4 +1,4 @@
-# S3 object store for WAL archiving and base backups (SeaweedFS)
+# S3 object store for WAL archiving and base backups
 apiVersion: barmancloud.cnpg.io/v1
 kind: ObjectStore
 metadata:
@@ -24,7 +24,6 @@ spec:
     wal:
       compression: gzip
 ---
-# Daily scheduled backup at midnight
 apiVersion: postgresql.cnpg.io/v1
 kind: ScheduledBackup
 metadata:
@@ -69,7 +68,7 @@ data:
             - ALTER DEFAULT PRIVILEGES FOR ROLE postgres GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO app_readwrite
             - ALTER DEFAULT PRIVILEGES FOR ROLE postgres GRANT USAGE, SELECT, UPDATE ON SEQUENCES TO app_readwrite
 ---
-# Creates postgres-cluster once: recovery when the archive holds a backup, initdb when it is empty
+# Recovery when the archive holds a backup, initdb when it is empty
 apiVersion: batch/v1
 kind: Job
 metadata:

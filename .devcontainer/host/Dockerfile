@@ -8,7 +8,7 @@ ARG REPO_REF=main
 ENV REPOSITORY=${REPOSITORY} \
     REPO_REF=${REPO_REF}
 
-# Install prerequisites, plus just, fzf, gnupg, openssl, unzip, sudo and bats.
+# Install prerequisites
 RUN apt-get update && apt-get install -y --no-install-recommends \
     git ca-certificates curl just fzf gnupg openssl unzip sudo bats \
  && rm -rf /var/lib/apt/lists/*
@@ -20,10 +20,9 @@ ENV UV_INSTALL_DIR="/usr/local/bin" \
     UV_LINK_MODE=copy \
     LANG=C.UTF-8 \
     LC_ALL=C.UTF-8
-# The pinned Python, so container creation doesn't download it.
+
 ADD https://raw.githubusercontent.com/${REPOSITORY}/${REPO_REF}/.python-version /tmp/.python-version
 
-# Versions, the Flux pin and the installer at REPO_REF.
 ADD https://raw.githubusercontent.com/${REPOSITORY}/${REPO_REF}/infrastructure/cluster-config/versions.yaml \
     /tmp/cluster-config/versions.yaml
 ADD https://raw.githubusercontent.com/${REPOSITORY}/${REPO_REF}/infrastructure/cluster-config/devcontainer-versions.yaml \
@@ -38,7 +37,6 @@ ADD --chmod=0755 https://raw.githubusercontent.com/${REPOSITORY}/${REPO_REF}/.de
 RUN /tmp/install-tools.sh host \
  && uv python install "$(cat /tmp/.python-version)"
 
-# vscode user, passwordless sudo, and its directories.
 RUN useradd -ms /bin/bash -G sudo vscode \
  && echo 'vscode ALL=(ALL) NOPASSWD:ALL' > /etc/sudoers.d/vscode-nopasswd \
  && chmod 440 /etc/sudoers.d/vscode-nopasswd \

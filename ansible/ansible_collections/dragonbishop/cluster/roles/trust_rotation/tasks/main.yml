@@ -18,7 +18,6 @@
   retries: 60
   delay: 5
 
-# Two live roots mean a generation was added, one means the old generation was removed
 - name: Move the cluster onto the newest generation
   ansible.builtin.include_tasks: roll_out.yml
   when: trust_rotation_live_roots | length > 1

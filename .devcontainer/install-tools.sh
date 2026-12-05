@@ -115,7 +115,6 @@ print_host_versions() {
     weed version
 }
 
-# Both devcontainers get the runtime CLIs, and the host one adds what manages the cluster from outside
 main() {
     local profile="$1"
     install_gh

@@ -77,7 +77,6 @@ print_kubernetes_apt_setup() {
 EOF
 }
 
-# The shortest install for each tool, matching docs/INSTALLATION.md Host Tooling
 print_install_commands() {
     local tool="$1" package_manager
     package_manager=$(get_package_manager)
@@ -203,7 +202,6 @@ check_host_tooling() {
     check_commands_present "❌" tofu helm flux git uv just weed
 }
 
-# Optional: fzf for fuzzypods, jq for status, tkn for core-test, bats for test-bash
 check_optional_tooling() {
     echo "== Optional tooling =="
     check_commands_present "⚠️ " fzf jq tkn bats
@@ -246,7 +244,6 @@ check_kubectl_skew() {
     echo "✅ kubectl $kubectl_version is within one minor version of k3s $k3s_version"
 }
 
-# The CNPG operator's version is the appVersion of the chart CNPG_VERSION pins
 get_cnpg_operator_version() {
     local chart_version="$1"
     helm show chart cloudnative-pg --repo https://cloudnative-pg.github.io/charts --version "$chart_version" \

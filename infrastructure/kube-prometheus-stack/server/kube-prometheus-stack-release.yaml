@@ -20,7 +20,7 @@ spec:
     - kind: ConfigMap
       name: kube-prometheus-stack-values
       valuesKey: values.yaml
-  # node-exporter on loopback; the chart allows it only with kube-rbac-proxy
+  # The chart only allows node-exporter on loopback with kube-rbac-proxy
   postRenderers:
     - kustomize:
         patches:

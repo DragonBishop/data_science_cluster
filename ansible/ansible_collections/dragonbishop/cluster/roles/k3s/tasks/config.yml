@@ -1,5 +1,4 @@
 ---
-# Created as the user before k3s runs; otherwise k3s creates it as root.
 - name: Ensure ~/.kube directory exists
   ansible.builtin.file:
     path: "{{ kubeconfig_path | dirname }}"

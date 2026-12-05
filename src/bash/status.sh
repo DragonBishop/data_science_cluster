@@ -158,7 +158,7 @@ run_sections() {
     local -a default_sections=()
     local section report_status=0
 
-    # The handler entries precede --, and the requested sections follow it.
+    # The handler entries precede --
     while [[ $1 != -- ]]; do
         section=${1%%=*}
         handlers[$section]=${1#*=}
