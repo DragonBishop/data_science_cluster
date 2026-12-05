@@ -117,7 +117,7 @@ Used by `just fuzzypods`.
 * **Fedora / RHEL / Red Hat**:
 
   ```bash
-  sudo dnf install -y 'dnf-command(config-manager)' 2>/dev/null || sudo dnf install -y dnf-plugins-core
+  sudo dnf install -y 'dnf-command(config-manager)' || sudo dnf install -y dnf-plugins-core
   sudo dnf config-manager --add-repo https://cli.github.com/packages/rpm/gh-cli.repo
   sudo dnf install -y gh
   ```
