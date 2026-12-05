@@ -1,0 +1,52 @@
+name: cluster-diagnostics
+description: Shows the Flux objects and the cluster's state on the node ON_NODE reaches.
+
+runs:
+  using: composite
+  steps:
+    - name: Show the Flux objects
+      if: always()
+      shell: bash
+      run: $ON_NODE flux get all -A || true
+
+    - name: Show the Flux controller logs
+      if: always()
+      shell: bash
+      run: |
+        for controller_name in source-controller kustomize-controller helm-controller; do
+          echo "--- $controller_name logs"
+          $ON_NODE kubectl logs -n flux-system "deploy/$controller_name" --tail=200 || true
+        done
+
+    - name: Show the pods
+      if: always()
+      shell: bash
+      run: $ON_NODE kubectl get pods -A || true
+
+    - name: Show the Postgres clusters
+      if: always()
+      shell: bash
+      run: $ON_NODE kubectl get clusters.postgresql.cnpg.io -A -o wide || true
+
+    - name: Show the Tekton runs
+      if: always()
+      shell: bash
+      run: $ON_NODE kubectl -n tekton-ci get pipelinerun,taskrun || true
+
+    - name: Show the recent events
+      if: always()
+      shell: bash
+      run: $ON_NODE kubectl get events -A --sort-by=.lastTimestamp | tail -n 100 || true
+
+    - name: Show the unready pods and their logs
+      if: always()
+      shell: bash
+      run: |
+        unready_pods="$(
+          $ON_NODE kubectl get pods -A --no-headers --field-selector=status.phase!=Succeeded |
+            awk '{ split($3, ready, "/") } ready[1] != ready[2] { print $1, $2 }'
+        )" || true
+        xargs --no-run-if-empty --max-lines=1 \
+          $ON_NODE kubectl describe pod -n <<< "$unready_pods" || true
+        xargs --no-run-if-empty --max-lines=1 \
+          $ON_NODE kubectl logs --all-containers --prefix --tail=100 -n <<< "$unready_pods" || true

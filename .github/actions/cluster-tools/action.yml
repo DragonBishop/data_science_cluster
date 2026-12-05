@@ -1,0 +1,66 @@
+name: cluster-tools
+description: Installs uv, flux, tofu, tkn and the kubectl cnpg plugin on the runner.
+
+runs:
+  using: composite
+  steps:
+    - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+    - uses: fluxcd/flux2/action@23dcfe98fe672acdf44ecd9c60cbac41b57f5de8 # v2.10.1
+      with:
+        # renovate: datasource=github-releases depName=fluxcd/flux2
+        version: v2.10.1
+    - uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
+      with:
+        tofu_version: v1.13.10
+        tofu_wrapper: false
+    - name: Download the pinned Tekton CLI
+      shell: bash
+      working-directory: ${{ runner.temp }}
+      env:
+        GH_TOKEN: ${{ github.token }}
+        # renovate: datasource=github-releases depName=tektoncd/cli
+        TKN_VERSION: v0.47.0
+      run: |
+        gh release download "$TKN_VERSION" --repo tektoncd/cli \
+          --pattern "tkn_${TKN_VERSION#v}_Linux_x86_64.tar.gz" --pattern checksums.txt
+
+    - name: Verify the Tekton CLI checksum
+      shell: bash
+      working-directory: ${{ runner.temp }}
+      run: sha256sum --check --ignore-missing checksums.txt
+
+    - name: Install the Tekton CLI
+      shell: bash
+      working-directory: ${{ runner.temp }}
+      run: sudo tar -xzf tkn_*_Linux_x86_64.tar.gz -C /usr/local/bin tkn
+
+    # The plugin matches the operator the CNPG chart deploys
+    - name: Read the CNPG chart's operator version
+      id: cnpg-operator
+      shell: bash
+      run: |
+        chart_version="$(yq '.data.CNPG_VERSION' infrastructure/cluster-config/versions.yaml)"
+        operator_version="$(helm show chart cloudnative-pg --repo https://cloudnative-pg.github.io/charts \
+          --version "$chart_version" | yq '.appVersion')"
+        echo "version=$operator_version" >> "$GITHUB_OUTPUT"
+
+    - name: Download the kubectl cnpg plugin
+      shell: bash
+      working-directory: ${{ runner.temp }}
+      env:
+        GH_TOKEN: ${{ github.token }}
+        OPERATOR_VERSION: ${{ steps.cnpg-operator.outputs.version }}
+      run: |
+        gh release download "v$OPERATOR_VERSION" --repo cloudnative-pg/cloudnative-pg \
+          --pattern "kubectl-cnpg_${OPERATOR_VERSION}_linux_x86_64.tar.gz" \
+          --pattern "cnpg-${OPERATOR_VERSION}-checksums.txt"
+
+    - name: Verify the kubectl cnpg plugin checksum
+      shell: bash
+      working-directory: ${{ runner.temp }}
+      run: sha256sum --check --ignore-missing cnpg-*-checksums.txt
+
+    - name: Install the kubectl cnpg plugin
+      shell: bash
+      working-directory: ${{ runner.temp }}
+      run: sudo tar -xzf kubectl-cnpg_*_linux_x86_64.tar.gz -C /usr/local/bin kubectl-cnpg
