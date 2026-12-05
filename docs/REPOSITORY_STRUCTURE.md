@@ -17,8 +17,12 @@
 | `-release` | a HelmRelease and its HelmRepository or OCIRepository |
 | `-values` | a Helm values file for a `configMapGenerator` |
 | `-config` | a component's own configuration resource, such as the TektonConfig or CoreDNS's custom ConfigMap |
+| `-catalog` | a CNPG ImageCatalog |
 | `-cluster` | a CNPG Cluster |
-| `-backups` | an ObjectStore, its ScheduledBackup and the Job that bootstraps the Cluster from them |
+| `-roles` | CNPG DatabaseRoles |
+| `-objectstore` | a Barman Cloud ObjectStore |
+| `-schedule` | a ScheduledBackup |
+| `-bootstrap` | the Job that bootstraps a CNPG Cluster and the ConfigMap of bootstrap sections it applies |
 | `-credentials` | a SecretProviderClass, and the Deployment that holds its mount when the consumer can't mount it |
 | `-issuers` | ClusterIssuers and Issuers, their ServiceAccounts and RBAC, and the CA Certificates they sign with |
 | `-tls` | Certificates and Bundles |
@@ -50,6 +54,20 @@
 │       ├── devcontainer.json
 │       └── Dockerfile
 ├── .github/
+│   ├── actions/                         # Composite actions the e2e workflows share
+│   │   ├── cluster-diagnostics/
+│   │   │   └── action.yml
+│   │   ├── cluster-test/
+│   │   │   └── action.yml
+│   │   ├── cluster-tools/
+│   │   │   └── action.yml
+│   │   ├── cluster-vm-load/
+│   │   │   └── action.yml
+│   │   ├── cluster-vm-start/
+│   │   │   └── action.yml
+│   │   └── cluster-zap/
+│   │       ├── action.yml
+│   │       └── zap-plan.yaml
 │   ├── ISSUE_TEMPLATE/                  # Bug/documentation/feature/tech-debt issue forms
 │   │   ├── bug_report.yml
 │   │   ├── config.yml
@@ -58,7 +76,10 @@
 │   │   └── technical-debt-resolution.yml
 │   └── workflows/
 │       ├── devcontainer.yml             # build the cluster devcontainer and push it to GHCR
-│       ├── e2e.yml                      # bootstrap a cluster on a runner, then Flux on the PR branch
+│       ├── e2e-arch.yml                 # bootstrap a cluster in an Arch VM, then Flux on the PR branch
+│       ├── e2e-fedora.yml               # bootstrap a cluster in a Fedora VM, then Flux on the PR branch
+│       ├── e2e-scope.yml                # skip e2e when a PR changes no cluster file
+│       ├── e2e-ubuntu.yml               # bootstrap a cluster on an Ubuntu runner, then Flux on the PR branch
 │       ├── lint.yml                     # ansible-lint, tofu fmt, ShellCheck, Renovate config, zizmor, Trivy
 │       ├── release.yml                  # PR-title lint + release-please + git-cliff changelog
 │       ├── semgrep.yml                  # Semgrep SAST and supply-chain scan
@@ -69,16 +90,20 @@
 ├── apps/
 │   ├── databases/                       # PostgreSQL and its backups, one Kustomization per subdirectory
 │   │   ├── cluster/                     # databases-cluster: the Cluster and what uses it
+│   │   │   ├── databases-catalog.yaml
 │   │   │   ├── databases-cluster.yaml
 │   │   │   ├── databases-localhost.yaml
 │   │   │   ├── databases-monitors.yaml
 │   │   │   ├── databases-pooler.yaml
+│   │   │   ├── databases-roles.yaml
 │   │   │   ├── databases-route.yaml
 │   │   │   ├── databases.yaml
 │   │   │   └── kustomization.yaml
 │   │   ├── objectstore/                 # databases-objectstore: the ObjectStore, its schedule and credentials, the bootstrap Job
-│   │   │   ├── databases-backups.yaml
+│   │   │   ├── databases-bootstrap.yaml
 │   │   │   ├── databases-credentials.yaml
+│   │   │   ├── databases-objectstore.yaml
+│   │   │   ├── databases-schedule.yaml
 │   │   │   └── kustomization.yaml
 │   │   ├── plugin/                      # databases-plugin: the Barman Cloud CNPG plugin
 │   │   │   ├── cnpg-system-networkpolicy.yaml
@@ -378,10 +403,12 @@
 │       └── versions.tf
 ├── tests/
 │   ├── __init__.py
-│   ├── bash/                            # bats tests of src/bash/
+│   ├── bash/                            # bats tests of src/bash/ and the bootstrap Job's archive read
+│   │   ├── databases-bootstrap.bats     # Checks the archive read's initdb, recovery and failure decisions
 │   │   ├── preflight.bats               # Exercises preflight behavior with fake host commands
 │   │   ├── setup-firewall.bats          # Checks firewall setup and read-only checks
-│   │   ├── start-cluster.bats           # Checks start, resume and sealed-OpenBao behavior
+│   │   ├── start-cluster.bats           # Checks start, resume, kubeconfig refresh and sealed-OpenBao behavior
+│   │   ├── status.bats                  # Checks status rows, alerts, an unreachable Prometheus and the CNPG report order
 │   │   ├── stop-cluster.bats            # Checks hibernation, drain, force and stop behavior
 │   │   └── test_helper.bash             # Isolates PATH and creates fake host commands
 │   ├── conftest.py
@@ -401,7 +428,7 @@
 ├── pyproject.toml                       # uv-managed project dependency + dev tooling
 ├── README.md                            # Architecture and component reference
 ├── release-please-config.json           # Release type, and the extra files each release bumps
-├── renovate.json                        # Renovate schedule and separate groups for cluster, devcontainer, GitHub Actions and language dependencies
+├── renovate.json                        # Renovate schedule, area groups, and own PRs for hand-rotated dependencies
 └── uv.lock
 ```
 
@@ -422,10 +449,20 @@
 ### CI
 
 * **`.github/`**
+  * **`actions/cluster-tools/action.yml`**: Installs uv, the Flux CLI, OpenTofu, the pinned `tkn` release and the kubectl cnpg plugin matching the CNPG chart's operator on the runner.
+  * **`actions/cluster-test/action.yml`**: Runs the `full-playbook` Molecule scenario on the node `ON_NODE` reaches, then `core-test` and `code-quality` at the Flux source revision with `tkn`, streaming the PipelineRun logs and failing if a run fails. Each scenario also rotates the PKI through a new generation before its second verification, and Flux follows the tested branch. Takes the Flux GitHub App's ID, installation ID and private key as inputs.
+  * **`actions/cluster-diagnostics/action.yml`**: After a failed or cancelled e2e job, prints the Flux objects, the Flux controller logs, pods, Postgres clusters, Tekton runs, recent events and the logs of unready pods.
+  * **`actions/cluster-vm-start/action.yml`**: Installs the pinned Lima release and starts the VM `node` from the Lima template the workflow names.
+  * **`actions/cluster-zap/action.yml`**: Reads the cluster's internal domain from cluster-config, runs `zap-plan.yaml` in the pinned ZAP image against Grafana (logged in as admin), Zot, OpenBao, the Tekton Dashboard and Hubble UI, and adds the report to the job summary.
+  * **`actions/cluster-zap/zap-plan.yaml`**: The ZAP automation plan: a spider, an AJAX spider and an active scan per UI, with passive scan waits, each job time-capped, then the report and a High-alert exit status.
+  * **`actions/cluster-vm-load/action.yml`**: Adds the cluster's LAN interface to the VM as a dummy link, then copies the runner's tools into `/usr/local/bin` and the repository into `REPO_DIR` over rsync.
   * **`ISSUE_TEMPLATE/`**: Issue templates for bug reports, documentation updates, feature proposals, and technical-debt resolution.
   * **`workflows/devcontainer.yml`**: On pushes to `main` and manual runs, tags the cluster devcontainer with `image-tag.sh`. When GHCR lacks that tag, it builds `.devcontainer/cluster/Dockerfile` and pushes the tag and `latest` to `ghcr.io/dragonbishop/data-science-cluster-devcontainer` with `GITHUB_TOKEN`.
-  * **`workflows/e2e.yml`**: On manual runs and pull requests that touch the cluster, this workflow, devcontainer files or `.trivyignore.yaml`, runs the `full-playbook` Molecule scenario on Ubuntu 26.04 and in Fedora 44 and Arch Lima VMs. Each scenario also rotates the PKI through a new generation before its second verification. Flux follows the tested branch. After Molecule finishes, the workflow uses the pinned `tkn` release to run `core-test` and `code-quality` at the Flux source revision. It streams the PipelineRun logs and fails the job if a run fails. A manual run with the `zap` input checked then scans the web UIs with ZAP on Ubuntu. Uses the Flux GitHub App through the `FLUX_GITHUB_APP_*` repository secrets.
-  * **`workflows/lint.yml`**: On pull requests, runs ansible-lint, `tofu fmt -check` on `terraform/`, ShellCheck on `src/bash/*.sh`, and `renovate-config-validator --strict`. Zizmor audits `.github/workflows/` offline, and Trivy scans `terraform/openbao` and `.devcontainer`. Ruff and the Markdown, YAML and whitespace checks run only in the local pre-commit hooks, which also run the bats tests when `src/bash/` or `tests/bash/` changes.
+  * **`workflows/e2e-ubuntu.yml`**: On manual runs and pull requests that touch the cluster, the e2e workflows, the cluster actions, devcontainer files or `.trivyignore.yaml`, runs the cluster actions directly on an Ubuntu 26.04 runner as the `bootstrap-ubuntu` job. A manual run with the `zap` input checked then scans the web UIs with ZAP. Uses the Flux GitHub App through the `FLUX_GITHUB_APP_*` repository secrets.
+  * **`workflows/e2e-fedora.yml`**: On the same triggers, starts a Fedora 44 Lima VM with firewalld on, loads it and runs the cluster actions there as the `bootstrap-fedora` job. Prints SELinux denials when the job fails.
+  * **`workflows/e2e-arch.yml`**: On the same triggers, starts an Arch Lima VM, upgrades it and reboots into the new kernel, turns on ufw, loads it and runs the cluster actions there as the `bootstrap-arch` job. Prints ufw's rules and blocked packets when the job fails.
+  * **`workflows/e2e-scope.yml`**: A reusable workflow each e2e workflow calls on pull requests. It lists the PR's files and outputs `skip` when none of them is a file the cluster is built from, ignoring release-please's own files.
+  * **`workflows/lint.yml`**: On pull requests, runs ansible-lint, `tofu fmt -check` on `terraform/`, ShellCheck on `src/bash/*.sh`, and `renovate-config-validator --strict`. Zizmor audits `.github/workflows/` and `.github/actions/` offline, and Trivy scans `terraform/openbao` and `.devcontainer`. Ruff and the Markdown, YAML and whitespace checks run only in the local pre-commit hooks, which also run the bats tests when `src/bash/` or `tests/bash/` changes.
   * **`workflows/release.yml`**: On pull requests, lints the PR title against Conventional Commits (`amannn/action-semantic-pull-request`). On push to `main`, `release-please` opens or updates a release PR, and `git-cliff` commits `docs/CHANGELOG.md`, plus the collection's own `CHANGELOG.md` (the commits that touched `ansible/`, back to the roles' playbook days), onto that PR's branch.
   * **`workflows/semgrep.yml`**: On pull requests and pushes to `main`, runs `semgrep ci` in the pinned `semgrep/semgrep` image as the `semgrep/ci` job, reporting to semgrep.dev through `SEMGREP_APP_TOKEN`.
   * **`workflows/tests.yml`**: On pull requests, via `astral-sh/setup-uv`, runs `pytest`, installs Bats on Ubuntu and runs the script behavior tests in `tests/bash/`, every Molecule unit scenario against root's podman (`molecule test --all --exclude full-playbook`), and `tofu validate` and `tofu test` in `terraform/openbao`.
@@ -443,15 +480,19 @@
   * **`security/`**: The Flux `Kustomization` `databases-security` (`clusters/local/databases-security.yaml`). It holds Postgres's certificates, its network policy and the namespace's RBAC.
     * **`databases-issuers.yaml`**: Postgres's own CA, Certificate `postgres-ca` in `cert-manager`, self-signed through `openbao-selfsigned-bootstrap`, and ClusterIssuer `postgres-ca-issuer`, which signs with it.
     * **`databases-networkpolicy.yaml`**: Allows PostgreSQL's direct clients and PgBouncer to reach the database. Allows opted-in pods and `core-test` to reach the pooler.
-    * **`databases-rbac.yaml`**: Three ServiceAccounts. pgiscluster's `HostDBConnector` requests a token for `databases-openbao-auth` and logs in to OpenBao as `databases-role`. The credentials Deployment runs as `barman-s3-credentials`. The Job runs as `postgres-bootstrap`, whose Role and RoleBinding let it get and create CNPG Clusters.
+    * **`databases-rbac.yaml`**: Three ServiceAccounts. pgiscluster's `HostDBConnector` requests a token for `databases-openbao-auth` and logs in to OpenBao as `databases-role`. The credentials Deployment runs as `barman-s3-credentials`. The Job runs as `postgres-bootstrap`, whose Role and RoleBinding let it get, create and patch CNPG Clusters.
     * **`databases-tls.yaml`**: cert-manager `Certificate` `postgres-server-cert` from `postgres-ca-issuer`, labelled `cnpg.io/reload` so CNPG reloads renewals, and Bundle `postgres-ca`, which publishes the CA as ConfigMap `postgres-ca` in every labelled namespace. SANs cover the Cluster and Pooler Services, `localhost`/`127.0.0.1`, `databases.${INTERNAL_DOMAIN}`, and the shared Gateway's static LAN IP.
   * **`objectstore/`**: The Flux `Kustomization` `databases-objectstore` (`clusters/local/databases-objectstore.yaml`). It holds the `ObjectStore` the plugin archives to, its backup schedule and credentials, and the Job that creates the Cluster from the archive.
     * **`kustomization.yaml`**: Generates ConfigMap `postgres-bootstrap-cluster` from `../cluster/databases-cluster.yaml`, the file the Job builds the Cluster from.
-    * **`databases-backups.yaml`**: The `ObjectStore` for WAL archiving and base backups at `https://seaweedfs-all-in-one.seaweedfs.svc:9000`, verified against ConfigMap `openbao-root-ca`, and the `ScheduledBackup` of `postgres-cluster`. Job `postgres-bootstrap` creates `postgres-cluster` once, with `bootstrap.recovery` when Barman finds a completed base backup in the archive and `bootstrap.initdb` when the archive is empty. ConfigMap `postgres-bootstrap-patches` holds those two bootstrap sections.
+    * **`databases-objectstore.yaml`**: The `ObjectStore` for WAL archiving and base backups at `https://seaweedfs-all-in-one.seaweedfs.svc:9000`, verified against ConfigMap `openbao-root-ca`.
+    * **`databases-schedule.yaml`**: The `ScheduledBackup` of `postgres-cluster`.
+    * **`databases-bootstrap.yaml`**: Job `postgres-bootstrap` creates `postgres-cluster` once, with `bootstrap.recovery` when the archive in SeaweedFS holds a completed base backup and `bootstrap.initdb` when the archive is empty. It creates the Cluster as Flux's field manager `kustomize-controller` and keeps only the bootstrap section under its own. ConfigMap `postgres-bootstrap-patches` holds those two bootstrap sections.
     * **`databases-credentials.yaml`**: Deployment `barman-s3-credentials` and its `SecretProviderClass`, which deliver Barman's S3 key pair. The Deployment's one `pause` container holds the CSI mount for the CNPG pods, logging in as `barman-s3-role`. The CSI driver mirrors the key pair from `seaweedfs/creds/barman` into Secret `barman-s3-credentials`, which the `ObjectStore` reads.
   * **`cluster/`**: The Flux `Kustomization` `databases-cluster` (`clusters/local/databases-cluster.yaml`), applied after `databases-objectstore`. It holds the Cluster and the objects that need it running.
-    * **`databases-cluster.yaml`**: The PostgreSQL CNPG `Cluster`, its recovery source `postgres-backup-store`, and its `pg_hba` rule that rejects every connection without TLS.
-    * **`databases.yaml`**: The CNPG `Database` resource for `data_science`, with its schemas and PostGIS extensions.
+    * **`databases-catalog.yaml`**: The CNPG `ImageCatalog` `postgres`, with the PostgreSQL `minimal` image and the PostGIS, pgRouting and pgvector extension images.
+    * **`databases-cluster.yaml`**: The PostgreSQL CNPG `Cluster`, its image and extensions from `ImageCatalog` `postgres`, its recovery source `postgres-backup-store`, and its `pg_hba` rule that rejects every connection without TLS.
+    * **`databases.yaml`**: The CNPG `Database` resource for `data_science`, with its schemas and extensions.
+    * **`databases-roles.yaml`**: The CNPG `DatabaseRole` resources for the `NOLOGIN` owner roles `app_readwrite` and `grafana_readwrite`.
     * **`databases-localhost.yaml`**: A `CiliumLocalRedirectPolicy` that redirects `127.0.0.1:5432` on the node to the CNPG primary pod through eBPF, selected by CNPG's `instanceRole` label.
     * **`databases-monitors.yaml`**: PodMonitor `postgres-cluster`, as CNPG recommends now that `enablePodMonitor` is deprecated. It scrapes the instances' metrics over TLS, verified against `postgres-server-cert` with server name `postgres-cluster-rw`. PrometheusRule `postgres-cluster` alerts when the newest base backup is older than `POSTGRES_BACKUP_MAX_AGE_SECONDS` or a backup failed after the last good one, from the Barman Cloud plugin's metrics.
     * **`databases-pooler.yaml`**: The CNPG `Pooler` resources `postgres-pooler-rw` for transaction pooling and `postgres-pooler-session-rw` for Grafana's session pooling. Both connect to the primary.
@@ -691,8 +732,8 @@
     * **`devcontainer-workspace.sh`**: Refuses while the devcontainer Pod exists, asks, then deletes PV and PVC `devcontainer-workspace` and the files in `DEVCONTAINER_HOST_PATH`.
     * **`preflight.sh`**: Runs read-only host readiness checks of tooling, `gh` auth, firewall state and LAN IP collisions. It prints the shortest dnf or apt commands that install or update each missing or mismatched tool, and runs `setup-firewall.sh --check` for the firewall.
     * **`setup-firewall.sh`**: Applies the host firewall rules for Kubernetes and Cilium, with `firewalld` on Fedora/RHEL or `ufw` on Ubuntu/Debian and Arch. `--check` reads the same rules without changing them and names any that are missing.
-    * **`start-cluster.sh`**: Starts the k3s systemd unit and waits for the API and the node, then uncordons the node so the pods `stop-cluster.sh` drained are replaced with fresh CSI credential mounts. It checks that the in-cluster OpenBao unsealed itself, reactivates hibernated workloads, and runs `preflight.sh`'s version checks for kubectl and the cnpg plugin.
-    * **`status.sh`**: Reports Flux reconciliation, Prometheus alerts and scrape coverage, node usage, pod phases, and CloudNativePG status and metrics. Takes section names as optional arguments.
+    * **`start-cluster.sh`**: Starts the k3s systemd unit, waits for the API, refreshes the credentials in `~/.kube/config` from `~/.kube/k3s.yaml` and waits for the node, then uncordons the node so the pods `stop-cluster.sh` drained are replaced with fresh CSI credential mounts. It checks that the in-cluster OpenBao unsealed itself, reactivates hibernated workloads, and runs `preflight.sh`'s version checks for kubectl and the cnpg plugin.
+    * **`status.sh`**: Reports Flux reconciliation, Prometheus alerts, node usage, pod requests, usage and phases, and CloudNativePG status and metrics. Takes section names as optional arguments.
     * **`stop-cluster.sh`**: Shuts the cluster down gracefully. It hibernates the CNPG cluster declaratively, waits for its pods to terminate, drains the node, and stops the k3s systemd unit. A pod that outlives a reboot would restart on an empty CSI credential directory.
     * **`uninstall-cluster.sh`**: Tears down k3s and clears Cilium's persistent host files, the cluster's CA certificates in the system trust store, `.local/openbao` and the `terraform/openbao` state. When SeaweedFS's storage is kept, it runs `weed` on that storage after k3s is gone and deletes the `vault-*` S3 users the old OpenBao created. It asks for a reboot before reinstalling.
   * **`src/data_science_cluster/__init__.py`**: The project package and its `__version__`, which release-please bumps.
@@ -708,7 +749,9 @@
 * **`tests/`**
   * **`bash/test_helper.bash`**: Restricts each script's `PATH` to test fakes and harmless system tools, then records each fake command call.
   * **`bash/stop-cluster.bats`**: Checks hibernation, backup suspension, node draining, forced stop, and the already-inactive path.
-  * **`bash/start-cluster.bats`**: Checks starting and resuming a hibernated cluster, including reporting a sealed OpenBao.
+  * **`bash/start-cluster.bats`**: Checks starting and resuming a hibernated cluster, reporting a sealed OpenBao or an unwritable kubeconfig, and, with the real kubectl, that the kubeconfig refresh keeps a Headlamp name and takes k3s's credentials.
+  * **`bash/databases-bootstrap.bats`**: Runs the `read-archive` script from `databases-bootstrap.yaml` against a fake `aws`. It checks initdb for an empty archive, recovery for a completed base backup, and failure for WAL without a base backup, an unfinished base backup or an unreachable archive.
+  * **`bash/status.bats`**: Checks that a quiet cluster passes with one aligned row per sample, that a pending alert is listed and the run still passes, that a firing alert is listed and fails the run, that an unreachable Prometheus is reported and fails the run, and that the CloudNativePG report shows its Continuous Backup block last.
   * **`bash/preflight.bats`**: Checks missing-tool reporting and a successful preflight with matching pinned versions.
   * **`bash/setup-firewall.bats`**: Checks Fedora firewalld setup, Ubuntu ufw setup and read-only failure reporting.
   * **`conftest.py`**: Stops the session before collection if `kubectl`, `ansible` or `ansible-playbook` is missing.

@@ -173,8 +173,8 @@ Diagnostic procedures and remediation steps for issues across Ansible bootstrap,
   * **How to fix it:** Render it with `flux build` ([Operations](OPERATIONS.md#development)). With `kubectl kustomize`, add `--load-restrictor LoadRestrictionsNone`.
 
 * **Headlamp shows a stale or failed connection**
-  * **What's happening:** Headlamp reads `~/.kube/config`, which k3s rewrites directly (`--write-kubeconfig`) every time `start-cluster.sh` runs. A stale profile means the file predates the current cluster instance.
-  * **How to fix it:** Run `start-cluster.sh` to regenerate `~/.kube/config`, then reconnect Headlamp.
+  * **What's happening:** Headlamp reads `~/.kube/config`. Bootstrap copies it from `~/.kube/k3s.yaml`, and `start-cluster.sh` refreshes its credentials from that file. A stale profile means the credentials predate the current cluster instance or a certificate renewal.
+  * **How to fix it:** Run `start-cluster.sh` to refresh `~/.kube/config`, then reconnect Headlamp.
 
 ---
 
