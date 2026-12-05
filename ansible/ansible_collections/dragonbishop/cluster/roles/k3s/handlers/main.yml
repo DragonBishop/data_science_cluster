@@ -3,3 +3,11 @@
   ansible.builtin.command: apparmor_parser --replace /etc/apparmor.d/cri-containerd.apparmor.d
   become: true
   changed_when: true
+
+# k3s reads its config only at startup, and the install script restarts it itself
+- name: Restart k3s
+  ansible.builtin.systemd_service:
+    name: k3s
+    state: restarted
+  become: true
+  when: not (k3s_install_required | default(true))

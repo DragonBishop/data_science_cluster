@@ -26,6 +26,9 @@ case "$*" in
             "$REPO_ROOT/infrastructure/cluster-config/networking.yaml"
         ;;
     'get nodes') printf 'NAME STATUS\nnode-1 Ready\n' ;;
+    'config view --raw -o jsonpath={.clusters[0].cluster.server}') printf 'https://127.0.0.1:6443' ;;
+    config\ view\ --raw\ -o\ jsonpath=*-data}) printf 'cGVt' ;;
+    config\ set-*) [ "${WORKSTATION_KUBECONFIG_WRITABLE:-yes}" = yes ] ;;
     'get nodes -o jsonpath={.items[*].metadata.name}') printf 'node-1\n' ;;
     'exec -n openbao openbao-0 -- bao status -format=json')
         if [ "$BAO_STATE" = sealed ]; then exit 2; fi
@@ -97,4 +100,21 @@ EOF
 
     [ "$status" -eq 1 ]
     [[ "$output" == *"OpenBao is still sealed"* ]]
+}
+
+@test "start refreshes the workstation kubeconfig's credentials from k3s's kubeconfig" {
+    run "$BATS_TEST_DIRNAME/../../src/bash/start-cluster.sh"
+
+    [ "$status" -eq 0 ]
+    assert_call "kubectl config set-cluster default --kubeconfig $HOME/.kube/config --server https://127.0.0.1:6443 --embed-certs --certificate-authority /dev/fd/"
+    assert_call "kubectl config set-credentials default --kubeconfig $HOME/.kube/config --embed-certs --client-certificate /dev/fd/"
+}
+
+@test "an unwritable workstation kubeconfig makes start report failure" {
+    export WORKSTATION_KUBECONFIG_WRITABLE=no
+
+    run "$BATS_TEST_DIRNAME/../../src/bash/start-cluster.sh"
+
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"Could not refresh $HOME/.kube/config"* ]]
 }

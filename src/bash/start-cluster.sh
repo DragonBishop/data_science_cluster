@@ -3,7 +3,7 @@
 set -eu
 
 use_k3s_kubeconfig() {
-    export KUBECONFIG="$HOME/.kube/config"
+    export KUBECONFIG="$HOME/.kube/k3s.yaml"
 }
 
 start_k3s_service() {
@@ -66,6 +66,29 @@ wait_for_node_ready() {
     done
     echo "✅ Node is Ready."
     echo ""
+}
+
+# Renewed certificates reach the workstation kubeconfig, and the names clients store in it stay
+refresh_workstation_kubeconfig() {
+    local workstation_kubeconfig="$HOME/.kube/config"
+    local server ca_data certificate_data key_data
+    server=$(kubectl config view --raw -o jsonpath='{.clusters[0].cluster.server}')
+    ca_data=$(kubectl config view --raw -o jsonpath='{.clusters[0].cluster.certificate-authority-data}')
+    certificate_data=$(kubectl config view --raw -o jsonpath='{.users[0].user.client-certificate-data}')
+    key_data=$(kubectl config view --raw -o jsonpath='{.users[0].user.client-key-data}')
+
+    echo "🔑 Refreshing the credentials in $workstation_kubeconfig..."
+    kubectl config set-cluster default --kubeconfig "$workstation_kubeconfig" --server "$server" \
+        --embed-certs --certificate-authority <(base64 --decode <<< "$ca_data") &&
+        kubectl config set-credentials default --kubeconfig "$workstation_kubeconfig" --embed-certs \
+            --client-certificate <(base64 --decode <<< "$certificate_data") \
+            --client-key <(base64 --decode <<< "$key_data") && {
+        echo ""
+        return 0
+    }
+    echo "⚠️  Could not refresh $workstation_kubeconfig. Headlamp and kubectl may fail to connect."
+    echo ""
+    return 1
 }
 
 # Undrain nodes so pods can schedule.
@@ -227,6 +250,7 @@ main() {
     use_k3s_kubeconfig
     start_k3s_service
     wait_for_api
+    refresh_workstation_kubeconfig || had_warnings=true
     wait_for_node_ready
     uncordon_nodes
 

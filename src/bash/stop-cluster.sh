@@ -185,7 +185,7 @@ stop_k3s() {
 }
 
 main() {
-    export KUBECONFIG="$HOME/.kube/config"
+    export KUBECONFIG="$HOME/.kube/k3s.yaml"
 
     parse_args "$@"
     acquire_sudo
