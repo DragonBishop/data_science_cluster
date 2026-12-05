@@ -138,7 +138,7 @@ clear_selected_storage() {
 uninstall_k3s() {
     local uninstaller="/usr/local/bin/k3s-uninstall.sh"
     if [ ! -x "$uninstaller" ]; then
-        if [ -e "$uninstaller" ] || command -v k3s >/dev/null 2>&1 || systemctl cat k3s.service &>/dev/null; then
+        if [ -e "$uninstaller" ] || command -v k3s >/dev/null || systemctl cat k3s.service >/dev/null; then
             echo "❌ ERROR: k3s appears installed but $uninstaller is missing or not executable."
             echo "   Repair the uninstaller before clearing local recovery material."
             return 1
@@ -192,7 +192,7 @@ remove_application_trust() {
     [ -d "$HOME/.pki/nssdb" ] && nss_database="$HOME/.pki/nssdb"
     if command -v certutil >/dev/null && [ -f "$nss_database/cert9.db" ]; then
         for nickname in "data-science-cluster Desktop CA" "openbao-local-ca"; do
-            if certutil -L -d "sql:$nss_database" -n "$nickname" >/dev/null 2>&1; then
+            if certutil -L -d "sql:$nss_database" -n "$nickname" >/dev/null; then
                 echo "🧹 Removing $nickname from $nss_database..."
                 certutil -D -d "sql:$nss_database" -n "$nickname"
             fi

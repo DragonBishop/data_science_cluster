@@ -12,7 +12,7 @@ get_repo_path() {
 # Read the configuration Flux will use, before the cluster exists.
 get_cluster_config_value() {
     local config_key="$1" config_value
-    config_value=$(kubectl kustomize "$(get_repo_path infrastructure/cluster-config)" 2>/dev/null \
+    config_value=$(kubectl kustomize "$(get_repo_path infrastructure/cluster-config)" \
         | awk -v config_prefix="  $config_key: " 'index($0, config_prefix) == 1 { config_value = substr($0, length(config_prefix) + 1); gsub(/"/, "", config_value); print config_value; exit }') || return 1
 
     if [ -z "$config_value" ]; then
@@ -24,9 +24,9 @@ get_cluster_config_value() {
 }
 
 get_package_manager() {
-    if command -v dnf >/dev/null 2>&1; then
+    if command -v dnf >/dev/null; then
         echo dnf
-    elif command -v apt-get >/dev/null 2>&1; then
+    elif command -v apt-get >/dev/null; then
         echo apt
     else
         echo unknown
@@ -43,7 +43,7 @@ get_kubectl_minor_version() {
 get_seaweedfs_app_version() {
     local chart_version
     chart_version=$(awk -F'"' '/^  SEAWEEDFS_VERSION:/ {print $2}' "$(get_repo_path infrastructure/cluster-config/versions.yaml)")
-    helm show chart seaweedfs --repo https://seaweedfs.github.io/seaweedfs/helm --version "$chart_version" 2>/dev/null \
+    helm show chart seaweedfs --repo https://seaweedfs.github.io/seaweedfs/helm --version "$chart_version" \
         | awk '/^appVersion:/ {gsub(/"/, "", $2); print $2}'
 }
 
@@ -140,7 +140,7 @@ EOF
             ;;
         gh:dnf)
             cat <<'EOF'
-   sudo dnf install -y 'dnf-command(config-manager)' 2>/dev/null || sudo dnf install -y dnf-plugins-core
+   sudo dnf install -y 'dnf-command(config-manager)' || sudo dnf install -y dnf-plugins-core
    sudo dnf config-manager --add-repo https://cli.github.com/packages/rpm/gh-cli.repo
    sudo dnf install -y gh
 EOF
@@ -185,7 +185,7 @@ check_commands_present() {
     local missing_marker="$1" tool all_present=true
     shift
     for tool in "$@"; do
-        if command -v "$tool" >/dev/null 2>&1; then
+        if command -v "$tool" >/dev/null; then
             echo "✅ $tool"
         else
             echo "$missing_marker $tool not found."
@@ -234,7 +234,7 @@ check_kubectl_tooling() {
 # kubectl supports one minor version of skew from the cluster
 check_kubectl_skew() {
     local kubectl_version k3s_version minor_gap
-    kubectl_version=$(kubectl version --client 2>/dev/null | awk '/Client Version/ {print $3}')
+    kubectl_version=$(kubectl version --client | awk '/Client Version/ {print $3}')
     k3s_version=$(get_cluster_config_value K3S_VERSION) || return 1
     minor_gap=$(( $(get_minor_version "$kubectl_version") - $(get_minor_version "$k3s_version") ))
 
@@ -249,12 +249,12 @@ check_kubectl_skew() {
 # The CNPG operator's version is the appVersion of the chart CNPG_VERSION pins
 get_cnpg_operator_version() {
     local chart_version="$1"
-    helm show chart cloudnative-pg --repo https://cloudnative-pg.github.io/charts --version "$chart_version" 2>/dev/null \
+    helm show chart cloudnative-pg --repo https://cloudnative-pg.github.io/charts --version "$chart_version" \
         | awk '/^appVersion:/ {print $2}'
 }
 
 get_cnpg_plugin_version() {
-    kubectl cnpg version 2>/dev/null | sed -n 's/.*Version:\([0-9.]*\).*/\1/p'
+    kubectl cnpg version | sed -n 's/.*Version:\([0-9.]*\).*/\1/p'
 }
 
 # The cnpg plugin must share the operator's minor version
@@ -291,14 +291,14 @@ check_github_auth() {
         return 0
     fi
 
-    if ! command -v gh >/dev/null 2>&1; then
+    if ! command -v gh >/dev/null; then
         echo "❌ No GitHub App provided and gh not found."
         print_install_commands gh
         echo "   Then authenticate gh with: gh auth login"
         return 1
     fi
 
-    if ! gh auth status >/dev/null 2>&1; then
+    if ! gh auth status >/dev/null; then
         echo "❌ No GitHub App provided and gh not authenticated. Authenticate gh with:"
         echo "   gh auth login"
         return 1
@@ -321,7 +321,7 @@ check_reserved_ips() {
     echo "== Reserved IP range ($gateway_ip-$loadbalancer_pool_stop) =="
 
     for reserved_ip in "$gateway_ip" "$coredns_lan_ip"; do
-        if ping -c 1 -W 1 "$reserved_ip" >/dev/null 2>&1; then
+        if ping -c 1 -W 1 "$reserved_ip" >/dev/null; then
             echo "⚠️  $reserved_ip already answers on the LAN. Find the device holding it with:"
             echo "   ip neigh show $reserved_ip"
             echo "   Then exclude the reserved range from your router's DHCP pool."
@@ -351,7 +351,7 @@ report_summary() {
 # Match the Flux CLI to the pinned controllers
 check_flux_version() {
     local cli_version pinned_version
-    cli_version=$(flux version --client 2>/dev/null | awk '/^flux:/ {print $2}')
+    cli_version=$(flux version --client | awk '/^flux:/ {print $2}')
     pinned_version=$(awk '/^# Flux Version: / {print $4; exit}' "$(get_repo_path clusters/local/flux-system/gotk-components.yaml)")
     if [ "$cli_version" = "$pinned_version" ]; then
         echo "✅ flux $cli_version matches gotk-components.yaml"
@@ -364,8 +364,8 @@ check_flux_version() {
 
 check_kubectl_versions() {
     # Missing tools are reported as errors by check_kubectl_tooling.
-    command -v kubectl >/dev/null 2>&1 || return 0
-    command -v kubectl-cnpg >/dev/null 2>&1 || return 0
+    command -v kubectl >/dev/null || return 0
+    command -v kubectl-cnpg >/dev/null || return 0
     local had_warnings=false
     check_kubectl_skew || had_warnings=true
     check_cnpg_plugin_version || had_warnings=true
@@ -376,7 +376,7 @@ main() {
     local had_errors=false had_warnings=false
 
     check_host_tooling || had_errors=true
-    if command -v flux >/dev/null 2>&1; then
+    if command -v flux >/dev/null; then
         check_flux_version || had_warnings=true
     fi
     echo ""

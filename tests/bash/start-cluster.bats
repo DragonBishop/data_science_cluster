@@ -32,13 +32,20 @@ case "$*" in
         exit 0
         ;;
     'get cluster postgres-cluster -n databases') exit 0 ;;
-    *'jsonpath={.metadata.annotations.cnpg\.io/hibernation}'*) printf 'on\n' ;;
-    'wait deployment/cnpg-cloudnative-pg -n cnpg-system --for=condition=Available --timeout=300s') exit 0 ;;
+    *'jsonpath={.metadata.annotations.cnpg\.io/hibernation}'*) printf '%s\n' "${HIBERNATION:-on}" ;;
+    'wait deployment/cnpg-cloudnative-pg -n cnpg-system --for=condition=Available --timeout=300s')
+        : > "$BATS_TEST_TMPDIR/cnpg-operator-serving"
+        ;;
     'wait cluster.postgresql.cnpg.io/postgres-cluster -n databases --for=condition=Ready --timeout=20m')
         [ "${CNPG_READY:-yes}" = yes ]
         ;;
     *'cnpg.io/hibernation=off'*) exit 0 ;;
     'get scheduledbackup -n databases -o name') printf 'scheduledbackup/nightly\n' ;;
+    patch\ scheduledbackup/*)
+        [ -e "$BATS_TEST_TMPDIR/cnpg-operator-serving" ] && exit 0
+        printf 'Error from server (InternalError): failed calling webhook "vscheduledbackup.cnpg.io": no endpoints available\n' >&2
+        exit 1
+        ;;
     *) exit 0 ;;
 esac
 EOF
@@ -62,6 +69,15 @@ EOF
     resume_line=$(grep -nF 'kubectl patch scheduledbackup/nightly -n databases --type merge -p {"spec":{"suspend":false}}' \
         "$BATS_TEST_TMPDIR/calls" | cut -d: -f1)
     [ "$ready_line" -lt "$resume_line" ]
+}
+
+@test "start resumes backups on a running cluster once the CNPG operator serves its webhook" {
+    export HIBERNATION=off
+
+    run "$BATS_TEST_DIRNAME/../../src/bash/start-cluster.sh"
+
+    [ "$status" -eq 0 ]
+    [[ "$output" != *"Failed to resume"* ]]
 }
 
 @test "start leaves backups suspended if Postgres does not become ready" {
