@@ -25,12 +25,6 @@ spec:
     tls:
       enabled: true
 
-  managed:
-    roles:
-      - name: grafana_readwrite
-        ensure: present
-        login: false
-
   postgresql:
     pg_hba:
       - hostnossl all all all reject
