@@ -1,0 +1,21 @@
+apiVersion: postgresql.cnpg.io/v1
+kind: DatabaseRole
+metadata:
+  name: app-readwrite
+  namespace: databases
+spec:
+  cluster:
+    name: postgres-cluster
+  name: app_readwrite
+  login: false
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: DatabaseRole
+metadata:
+  name: grafana-readwrite
+  namespace: databases
+spec:
+  cluster:
+    name: postgres-cluster
+  name: grafana_readwrite
+  login: false

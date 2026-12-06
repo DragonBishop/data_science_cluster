@@ -1,0 +1,72 @@
+env:
+  contexts:
+    - name: grafana
+      urls: ["https://grafana.${INTERNAL_DOMAIN}"]
+      excludePaths: [".*/logout.*"]
+      authentication:
+        method: json
+        parameters:
+          loginPageUrl: https://grafana.${INTERNAL_DOMAIN}/login
+          loginRequestUrl: https://grafana.${INTERNAL_DOMAIN}/login
+          loginRequestBody: '{"user":"{%username%}","password":"{%password%}"}'
+        verification:
+          method: response
+          loggedOutRegex: '\Q"message":"Unauthorized"\E|Location: /login'
+      sessionManagement:
+        method: cookie
+      users:
+        - name: grafana-admin
+          credentials:
+            username: ${GRAFANA_ADMIN_USER}
+            password: ${GRAFANA_ADMIN_PASSWORD}
+    - name: zot
+      urls: ["https://zot.${INTERNAL_DOMAIN}"]
+    - name: openbao
+      urls: ["https://127.0.0.1:8210"]
+    - name: tekton-dashboard
+      urls: ["https://127.0.0.1:12001"]
+    - name: hubble-ui
+      urls: ["https://127.0.0.1:12000"]
+  parameters:
+    failOnError: true
+    progressToStdout: true
+
+jobs:
+  - type: spider
+    parameters: {context: grafana, user: grafana-admin, maxDuration: 5}
+  - type: spiderAjax
+    parameters: {context: grafana, user: grafana-admin, maxDuration: 15}
+  - type: spider
+    parameters: {context: zot, maxDuration: 5}
+  - type: spiderAjax
+    parameters: {context: zot, maxDuration: 15}
+  - type: spider
+    parameters: {context: openbao, maxDuration: 5}
+  - type: spiderAjax
+    parameters: {context: openbao, maxDuration: 15}
+  - type: spider
+    parameters: {context: tekton-dashboard, maxDuration: 5}
+  - type: spiderAjax
+    parameters: {context: tekton-dashboard, maxDuration: 15}
+  - type: spider
+    parameters: {context: hubble-ui, maxDuration: 5}
+  - type: spiderAjax
+    parameters: {context: hubble-ui, maxDuration: 15}
+  - type: passiveScan-wait
+    parameters: {maxDuration: 30}
+  - type: activeScan
+    parameters: {context: grafana, user: grafana-admin, maxScanDurationInMins: 25}
+  - type: activeScan
+    parameters: {context: zot, maxScanDurationInMins: 25}
+  - type: activeScan
+    parameters: {context: openbao, maxScanDurationInMins: 25}
+  - type: activeScan
+    parameters: {context: tekton-dashboard, maxScanDurationInMins: 25}
+  - type: activeScan
+    parameters: {context: hubble-ui, maxScanDurationInMins: 25}
+  - type: passiveScan-wait
+    parameters: {maxDuration: 15}
+  - type: report
+    parameters: {template: traditional-md, reportDir: /zap/wrk, reportFile: zap-report}
+  - type: exitStatus
+    parameters: {errorLevel: High}

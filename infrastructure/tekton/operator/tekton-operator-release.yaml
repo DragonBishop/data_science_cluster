@@ -28,7 +28,7 @@ spec:
   values:
     installCRDs: true
     webhook:
-      # Without it, knative looks for config-observability, which this namespace lacks
+      # Prevents knative from looking for "missing" config-observability
       additionalEnvs:
         - name: CONFIG_OBSERVABILITY_NAME
           value: tekton-operator-observability

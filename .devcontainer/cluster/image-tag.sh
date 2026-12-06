@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# image-tag.sh: Prints the cluster devcontainer's tag, a hash of the files it is built from.
+# image-tag.sh: Prints the cluster devcontainer's tag.
 #
 set -euo pipefail
 

@@ -5,7 +5,6 @@ load test_helper
 setup() {
     isolate_path
     fake_host_commands
-    export HOME="$BATS_TEST_TMPDIR"
     export K3S_ACTIVE=yes
 }
 
@@ -21,6 +20,7 @@ EOF
 case "$*" in
     'get --raw=/readyz') exit 0 ;;
     'get cluster postgres-cluster -n databases --ignore-not-found -o name') printf 'cluster.postgresql.cnpg.io/postgres-cluster\n' ;;
+    *'jsonpath={.metadata.annotations.cnpg\.io/hibernation}'*) printf '%s\n' "${HIBERNATION:-}" ;;
     *'.status.conditions'*)
         if [ "${HIBERNATION_CONFIRMED:-no}" = yes ]; then
             printf 'True|PodsReady|Database is hibernated\n'
@@ -41,9 +41,20 @@ EOF
     run "$BATS_TEST_DIRNAME/../../src/bash/stop-cluster.sh"
 
     [ "$status" -eq 0 ]
-    assert_call 'kubectl annotate cluster postgres-cluster -n databases --overwrite cnpg.io/hibernation=on'
+    assert_call 'kubectl cnpg hibernate on postgres-cluster -n databases'
     assert_call "kubectl patch scheduledbackup/nightly -n databases --type merge -p {\"spec\":{\"suspend\":true}}"
     assert_call 'kubectl drain node-1 --ignore-daemonsets --delete-emptydir-data --force --timeout=180s'
+    assert_call 'systemctl disable --now k3s'
+}
+
+@test "a cluster already set to hibernate is not asked again" {
+    export HIBERNATION=on HIBERNATION_CONFIRMED=yes
+    fake_stop_commands
+
+    run "$BATS_TEST_DIRNAME/../../src/bash/stop-cluster.sh"
+
+    [ "$status" -eq 0 ]
+    assert_no_call 'kubectl cnpg hibernate on postgres-cluster -n databases'
     assert_call 'systemctl disable --now k3s'
 }
 

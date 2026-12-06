@@ -1,0 +1,37 @@
+name: e2e-scope
+
+on:
+  workflow_call:
+    outputs:
+      skip:
+        description: true when the pull request changes no file the cluster is built from
+        value: ${{ jobs.files.outputs.skip }}
+
+permissions:
+  contents: read
+
+jobs:
+  files:
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: read
+    outputs:
+      skip: ${{ steps.files.outputs.skip }}
+    steps:
+      - id: files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          RELEASE_FILES: '\.release-please-manifest\.json|docs/CHANGELOG\.md|src/data_science_cluster/__init__\.py|ansible/ansible_collections/dragonbishop/cluster/(galaxy\.yml|CHANGELOG\.md)'
+          E2E_PATHS: '^(ansible|clusters|infrastructure|apps|terraform|src/bash|\.devcontainer|\.github/actions/cluster-[a-z-]+)/|^(ansible\.cfg|pyproject\.toml|uv\.lock|\.trivyignore\.yaml|\.github/workflows/e2e-[a-z]+\.yml)$'
+        run: |
+          cluster_files="$(
+            gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --jq '.[].filename' |
+              grep -v -x -E "$RELEASE_FILES" |
+              grep -E "$E2E_PATHS" || true
+          )"
+          skip=false
+          if [[ -z "$cluster_files" ]]; then
+            skip=true
+          fi
+          echo "skip=$skip" >> "$GITHUB_OUTPUT"

@@ -1,0 +1,24 @@
+name: cluster-vm-load
+description: Gives the VM the cluster's LAN interface and copies the runner's tools and the repository into it.
+
+runs:
+  using: composite
+  steps:
+    - name: Give the VM the cluster's LAN interface
+      shell: bash
+      run: |
+        lan_interface="$(yq '.data.LAN_INTERFACE' infrastructure/cluster-config/networking.yaml)"
+        $ON_NODE sudo ip link add "$lan_interface" type dummy
+
+    - name: Copy the tools into the VM
+      shell: bash
+      run: |
+        for tool_name in uv kubectl kubectl-cnpg helm flux tofu tkn; do
+          tool_path="$(command -v "$tool_name")"
+          rsync --copy-links --executability --rsync-path='sudo rsync' \
+            "$tool_path" "lima-node:/usr/local/bin/$tool_name"
+        done
+
+    - name: Copy the repository into the VM
+      shell: bash
+      run: rsync --archive ./ "lima-node:$REPO_DIR/"

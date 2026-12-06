@@ -4,11 +4,19 @@
 #
 set -uo pipefail
 
-readonly PROMETHEUS_URL=https://localhost:12002
+# Print a section heading, in green on a terminal like the cnpg plugin's headings.
+print_heading() {
+    local heading=$1
+    if [[ -t 1 ]]; then
+        printf '\e[32m== %s ==\e[0m\n' "$heading"
+        return 0
+    fi
+    printf '== %s ==\n' "$heading"
+}
 
 show_flux() {
     local unready
-    echo "== Flux Kustomizations =="
+    print_heading 'Flux Kustomizations'
     if ! flux get kustomizations --all-namespaces --timeout=8s; then
         echo "❌ Flux status unavailable."
         return 1
@@ -23,133 +31,153 @@ show_flux() {
     [[ -z $unready ]]
 }
 
-PROMETHEUS_FILTER=$(cat <<'EOF'
-def response_data:
-    if .status == "success" and (.data | type == "object") then .data
-    else error(.error // "Invalid Prometheus response")
-    end;
-
-def alert_report:
-    # These alerts can be active by design.
-    map(select(.labels.alertname | IN("Watchdog", "InfoInhibitor") | not)) as $active |
-    ($active | map(select(.state == "firing")) | length) as $firing |
-    ($active | map(select(.state == "pending")) | length) as $pending |
-    ($firing == 0),
-    "Firing \($firing)   Pending \($pending)   Expected \(length - ($active | length))",
-    ($active | sort_by(.state, .labels.alertname, .labels.namespace)[] |
-        [.state, (.labels.severity // "-"), .labels.alertname,
-         (.labels.namespace // "-"), (.labels.pod // .labels.instance // "-"),
-         ("active since " + (.activeAt // "-")), (.annotations.summary // "")] | @tsv);
-
-def target_namespace: .labels.namespace // "-";
-def target_job: .labels.job // .scrapePool // "-";
-def count_up: map(select(.health == "up")) | length;
-
-def target_report:
-    (length > 0 and count_up == length),
-    "Up \(count_up)/\(length) active targets",
-    (group_by([target_namespace, target_job])[] |
-        [(.[0] | target_namespace), (.[0] | target_job), ("\(count_up)/\(length) up")] | @tsv),
-    (.[] | select(.health != "up") |
-        [.health, target_namespace, target_job, (.labels.instance // .scrapeUrl // "-"),
-         (.lastError | if . == null or . == "" then "No scrape error reported" else . end)] | @tsv);
-
-def metric_value($unit):
-    (try tonumber catch null) |
-    if . == 0 or isnormal then "\((. * 10 | round) / 10)\($unit)"
-    else "unavailable"
-    end;
-
-def metric_report($title; $label; $unit):
-    true,
-    (if length == 0 then "\($title)  no recent samples"
-     else sort_by(.metric[$label])[] |
-        [$title, .metric[$label], (.value[1] | metric_value($unit))] |
-        map(select(. != null and . != "")) | @tsv
-     end);
-
-# Print a Boolean health flag followed by text lines.
-response_data |
-if $endpoint == "alerts" and (.alerts | type == "array") then
-    .alerts | alert_report
-elif $endpoint == "targets" and (.activeTargets | type == "array") then
-    .activeTargets | target_report
-elif $endpoint == "query" and .resultType == "vector" and (.result | type == "array") then
-    .result | metric_report($title; $label; $unit)
-else
-    error("Unexpected Prometheus response for \($endpoint)")
-end
+# promtool inside the Prometheus pod trusts Prometheus's certificate through the cluster root CA.
+prometheus_query() {
+    local query=$1
+    kubectl exec -i -n observability prometheus-kube-prometheus-stack-prometheus-0 -c prometheus -- \
+        promtool query instant --http.config.file=/dev/stdin https://localhost:9090 "$query" <<'EOF'
+tls_config:
+  ca_file: /etc/prometheus/certs/1_observability_openbao-root-ca_ca.crt
 EOF
-) || exit 1
-readonly PROMETHEUS_FILTER
+}
 
-prometheus_report() {
-    local endpoint=$1 title=$2 query=${3-} label=${4-} unit=${5-}
-    local output
-    local -a request_args=() report_lines
-
-    case "$endpoint" in
-        targets) request_args=(--get --data-urlencode state=active) ;;
-        query) request_args=(--get --data-urlencode "query=$query") ;;
-    esac
-
-    if ! output=$(curl --silent --show-error --fail --connect-timeout 3 --max-time 8 \
-        "${request_args[@]}" "$PROMETHEUS_URL/api/v1/$endpoint" |
-        jq --raw-output --exit-status --arg endpoint "$endpoint" --arg title "$title" \
-            --arg label "$label" --arg unit "$unit" "$PROMETHEUS_FILTER"); then
-        printf '❌ %s unavailable.\n' "$title"
+# Print one aligned row per sample: title, label value (each query groups by at most one label), value and unit.
+show_metric() {
+    local title=$1 query=$2 unit=${3-} output sample label value
+    if ! output=$(prometheus_query "$query"); then
+        echo "❌ $title unavailable."
         return 1
     fi
 
-    # The filter prints one health flag followed by the report lines.
-    mapfile -t report_lines <<< "$output"
-    printf '%s\n' "${report_lines[@]:1}"
-    [[ ${report_lines[0]} == true ]]
+    if [[ -z $output ]]; then
+        printf '%-32s %s\n' "$title" "no recent samples"
+        return 0
+    fi
+
+    while read -r sample; do
+        label=""
+        if [[ $sample =~ ^\{[a-z_]+=\"([^\"]*)\"\}\ =\>\ ([^ ]+) ]]; then
+            label=${BASH_REMATCH[1]}
+            value=${BASH_REMATCH[2]}
+        else
+            value=${sample#*=> }
+            value=${value% @\[*}
+        fi
+        printf '%-32s %-20s %s%s\n' "$title" "$label" "$value" "$unit"
+    done <<< "$output"
 }
 
+# Watchdog and InfoInhibitor are active by design.
 show_alerts() {
-    echo "== Prometheus alerts =="
-    prometheus_report alerts "Prometheus alerts"
+    local active_alerts alert firing_count=0 pending_count=0
+    print_heading 'Prometheus alerts'
+    if ! active_alerts=$(prometheus_query 'ALERTS{alertname!~"Watchdog|InfoInhibitor"}'); then
+        echo "❌ Prometheus alerts unavailable."
+        return 1
+    fi
+
+    while read -r alert; do
+        if [[ $alert == *'alertstate="firing"'* ]]; then
+            firing_count=$((firing_count + 1))
+        elif [[ $alert == *'alertstate="pending"'* ]]; then
+            pending_count=$((pending_count + 1))
+        fi
+    done <<< "$active_alerts"
+
+    echo "Firing $firing_count   Pending $pending_count"
+    if [[ -n $active_alerts ]]; then
+        while read -r alert; do
+            echo "${alert% => *}"
+        done <<< "$active_alerts"
+    fi
+    (( firing_count == 0 ))
 }
 
-show_targets() {
-    echo "== Prometheus scrape targets =="
-    prometheus_report targets "Prometheus target status"
+show_node_resources() {
+    print_heading 'Node resources'
+    show_metric 'CPU busy (5m)' \
+        'round(100 * (1 - avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[5m]))), 0.1)' '%' || return
+    show_metric 'Memory used' \
+        'round(100 * (1 - max by (instance) (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)), 0.1)' '%' || return
+    show_metric 'Root filesystem used' \
+        'round(100 * (1 - max by (instance) (node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"})), 0.1)' '%'
+}
+
+show_cluster_resources() {
+    print_heading 'Cluster resources'
+    show_metric 'CPU requested by pods' \
+        'round(100 * sum(namespace_cpu:kube_pod_container_resource_requests:sum) / sum(kube_node_status_allocatable{resource="cpu"}), 0.1)' '%' || return
+    show_metric 'CPU used by pods' \
+        'round(100 * sum(node_namespace_pod_container:container_cpu_usage_seconds_total:sum_irate) / sum(kube_node_status_allocatable{resource="cpu"}), 0.1)' '%' || return
+    show_metric 'Memory requested by pods' \
+        'round(100 * sum(namespace_memory:kube_pod_container_resource_requests:sum) / sum(kube_node_status_allocatable{resource="memory"}), 0.1)' '%' || return
+    show_metric 'Memory used by pods' \
+        'round(100 * sum(node_namespace_pod_container:container_memory_working_set_bytes) / sum(kube_node_status_allocatable{resource="memory"}), 0.1)' '%' || return
+    show_metric 'Pods by phase' 'sum by (phase) (kube_pod_status_phase == 1)'
 }
 
 show_resources() {
-    echo "== Cluster resources =="
-    prometheus_report query 'CPU busy (5m)' \
-        '100 * (1 - avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[5m])))' instance '%' || return
-    prometheus_report query 'Memory used' \
-        '100 * (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)' instance '%' || return
-    prometheus_report query 'Root filesystem used' \
-        '100 * (1 - node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"})' instance '%' || return
-    prometheus_report query 'Pods by phase' 'sum by (phase) (kube_pod_status_phase == 1)' phase ''
+    show_node_resources || return
+    printf '\n'
+    show_cluster_resources
+}
+
+# Print the CloudNativePG report with its Continuous Backup block last.
+print_cnpg_report() {
+    local report=$1 line current_block="" backup_block="" block
+    local -a blocks=() printed_blocks=()
+    while IFS= read -r line; do
+        if [[ -n $line ]]; then
+            current_block+="$line"$'\n'
+            continue
+        fi
+        blocks+=("$current_block")
+        current_block=""
+    done <<< "$report"
+    blocks+=("$current_block")
+
+    for block in "${blocks[@]}"; do
+        if [[ ${block%%$'\n'*} == *"Continuous Backup status"* ]]; then
+            backup_block=$block
+        elif [[ -n $block ]]; then
+            printed_blocks+=("$block")
+        fi
+    done
+    if [[ -n $backup_block ]]; then
+        printed_blocks+=("$backup_block")
+    fi
+
+    printf '%s' "${printed_blocks[0]}"
+    for block in "${printed_blocks[@]:1}"; do
+        printf '\n%s' "$block"
+    done
 }
 
 show_database() {
-    local cnpg_status=0
-    echo "== Database =="
-    if ! kubectl cnpg status postgres-cluster -n databases; then
+    local database_status=0
+    print_heading 'Database'
+    show_metric 'PostgreSQL backends' \
+        'sum by (pod) (cnpg_backends_total{namespace="databases",pod=~"postgres-cluster-.*"})' || database_status=1
+    show_metric 'Last successful base backup age' \
+        'round((time() - max(barman_cloud_cloudnative_pg_io_last_available_backup_timestamp{namespace="databases",pod=~"postgres-cluster-.*"} > 0)) / 3600, 0.1)' ' h' || database_status=1
+    echo ""
+
+    # The plugin colors its headings only when it writes to a terminal itself.
+    local cnpg_report
+    local -a color_args=()
+    if [[ -t 1 ]]; then
+        color_args=(--color always)
+    fi
+    if ! cnpg_report=$(kubectl cnpg status postgres-cluster -n databases "${color_args[@]}"); then
         echo "❌ CloudNativePG status unavailable."
-        cnpg_status=1
+        return 1
     fi
-
-    if ! command -v jq >/dev/null; then
-        echo "PostgreSQL metrics require jq."
-        return "$cnpg_status"
-    fi
-
-    prometheus_report query 'PostgreSQL backends' \
-        'sum by (pod) (cnpg_backends_total{namespace="databases",pod=~"postgres-cluster-.*"})' pod '' || return 1
-    prometheus_report query 'Last successful base backup age' \
-        '(time() - max(barman_cloud_cloudnative_pg_io_last_available_backup_timestamp{namespace="databases",pod=~"postgres-cluster-.*"} > 0)) / 3600' '' ' h' || return 1
-    return "$cnpg_status"
+    print_cnpg_report "$cnpg_report"
+    return "$database_status"
 }
 
 show_usage() {
-    echo "Usage: $0 [flux] [alerts] [targets] [resources] [database]"
+    echo "Usage: $0 [flux] [alerts] [resources] [database]"
     echo "  Without a section, shows all of them."
 }
 
@@ -158,7 +186,7 @@ run_sections() {
     local -a default_sections=()
     local section report_status=0
 
-    # The handler entries precede --, and the requested sections follow it.
+    # The handler entries precede --
     while [[ $1 != -- ]]; do
         section=${1%%=*}
         handlers[$section]=${1#*=}
@@ -190,7 +218,6 @@ main() {
     local -ar section_handlers=(
         flux=show_flux
         alerts=show_alerts
-        targets=show_targets
         resources=show_resources
         database=show_database
     )

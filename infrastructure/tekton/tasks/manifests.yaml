@@ -58,7 +58,7 @@ spec:
               mkdir -p "$(dirname "$schema_path")"
               jq .schema <<< "$crd_version" > "$schema_path"
             done
-    # kubeconform has no schema for the CustomResourceDefinition kind itself
+    # kubeconform lacks CustomResourceDefinition schema
     - name: kubeconform
       image: alpine/k8s:${ALPINE_K8S_VERSION}
       script: |

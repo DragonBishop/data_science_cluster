@@ -7,7 +7,6 @@ metadata:
 spec:
   selfSigned: {}
 ---
-# Signs service and Hubble certificates through pki_int
 apiVersion: cert-manager.io/v1
 kind: ClusterIssuer
 metadata:
@@ -26,7 +25,6 @@ spec:
         serviceAccountRef:
           name: cert-manager
 ---
-# ClusterIssuer backed by the OpenBao local CA
 apiVersion: cert-manager.io/v1
 kind: ClusterIssuer
 metadata:
@@ -94,7 +92,7 @@ spec:
     name: openbao-selfsigned-bootstrap
     kind: ClusterIssuer
 ---
-# Desktop CA Issuer; logs in as desktop-issuer-gateway-role
+# Logs in as desktop-issuer-gateway-role
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -135,7 +133,6 @@ spec:
   vault:
     server: https://openbao.openbao.svc.cluster.local:8200
     path: pki_desktop/sign/desktop
-    # Synced by Bundle openbao-issuer-ca
     caBundleSecretRef:
       name: openbao-issuer-ca
       key: ca.crt
@@ -146,7 +143,7 @@ spec:
         serviceAccountRef:
           name: openbao-desktop-issuer
 ---
-# Desktop CA Issuer; logs in as desktop-issuer-kube-system-role
+# Logs in as desktop-issuer-kube-system-role
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -187,7 +184,6 @@ spec:
   vault:
     server: https://openbao.openbao.svc.cluster.local:8200
     path: pki_desktop/sign/desktop
-    # Synced by Bundle openbao-issuer-ca
     caBundleSecretRef:
       name: openbao-issuer-ca
       key: ca.crt
@@ -198,7 +194,7 @@ spec:
         serviceAccountRef:
           name: openbao-desktop-issuer
 ---
-# Desktop CA Issuer; logs in as desktop-issuer-observability-role
+# Logs in as desktop-issuer-observability-role
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -239,7 +235,6 @@ spec:
   vault:
     server: https://openbao.openbao.svc.cluster.local:8200
     path: pki_desktop/sign/desktop
-    # Synced by Bundle openbao-issuer-ca
     caBundleSecretRef:
       name: openbao-issuer-ca
       key: ca.crt
@@ -250,7 +245,7 @@ spec:
         serviceAccountRef:
           name: openbao-desktop-issuer
 ---
-# Desktop CA Issuer; logs in as desktop-issuer-seaweedfs-role
+# Logs in as desktop-issuer-seaweedfs-role
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -291,7 +286,6 @@ spec:
   vault:
     server: https://openbao.openbao.svc.cluster.local:8200
     path: pki_desktop/sign/desktop
-    # Synced by Bundle openbao-issuer-ca
     caBundleSecretRef:
       name: openbao-issuer-ca
       key: ca.crt
@@ -302,7 +296,7 @@ spec:
         serviceAccountRef:
           name: openbao-desktop-issuer
 ---
-# Desktop CA Issuer; logs in as desktop-issuer-tekton-pipelines-role
+# Logs in as desktop-issuer-tekton-pipelines-role
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -343,7 +337,6 @@ spec:
   vault:
     server: https://openbao.openbao.svc.cluster.local:8200
     path: pki_desktop/sign/desktop
-    # Synced by Bundle openbao-issuer-ca
     caBundleSecretRef:
       name: openbao-issuer-ca
       key: ca.crt

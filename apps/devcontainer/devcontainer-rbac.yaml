@@ -17,7 +17,6 @@ subjects:
     name: devcontainer
     namespace: devcontainer
 ---
-# kubectl cnpg status, logs, psql and report cluster, beyond what view grants
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:

@@ -3,6 +3,10 @@
   hosts: localhost
   gather_facts: true
   vars:
+    certificate_pattern: "-----BEGIN CERTIFICATE-----[^-]+-----END CERTIFICATE-----"
+    live_openbao_roots: >-
+      {{ live_openbao_root_cas.resources[0].data['ca.crt'] | b64decode
+         | regex_findall(certificate_pattern) | map('trim') | sort }}
     group_vars_dir: "{{ playbook_dir + '/../../../playbooks/group_vars/all' }}"
     routed_variable_names: >-
       {{ query('ansible.builtin.file',
@@ -265,3 +269,48 @@
           ansible.builtin.command: "k3s crictl pull {{ zot_hostname }}/docker.io/library/busybox:{{ zot_cache_tag }}"
           become: true
           changed_when: false
+
+    - name: Read the live OpenBao roots
+      kubernetes.core.k8s_info:
+        kind: Secret
+        namespace: cert-manager
+        name: openbao-root-cas
+      register: live_openbao_root_cas
+
+    - name: It should keep one live OpenBao root
+      ansible.builtin.assert:
+        that: live_openbao_roots | length == 1
+        fail_msg: "openbao-root-cas holds {{ live_openbao_roots | length }} roots"
+
+    - name: List the issuers each PKI mount keeps
+      ansible.builtin.uri:
+        url: "https://localhost:8210/v1/{{ item.key }}/issuers?list=true"
+        ca_path: "{{ openbao_local_dir }}/certs/openbao-internal-ca.crt"
+        use_proxy: false
+      loop: "{{ {'pki': 1, 'pki_int': 2, 'pki_desktop': 2} | dict2items }}"
+      register: pki_issuer_lists
+
+    - name: It should keep only the live generation's issuers in each PKI mount
+      ansible.builtin.assert:
+        that: item.json.data['keys'] | length == item.item.value
+        fail_msg: "{{ item.item.key }} keeps {{ item.json.data['keys'] | length }} issuers, not {{ item.item.value }}"
+      loop: "{{ pki_issuer_lists.results }}"
+      loop_control:
+        label: "{{ item.item.key }}"
+
+    - name: Read SPIRE's bundle
+      kubernetes.core.k8s_exec:
+        namespace: spire
+        pod: spire-server-0
+        container: spire-server
+        command: /opt/spire/bin/spire-server bundle show
+      register: spire_bundle
+      changed_when: false
+
+    - name: It should hold only the live OpenBao root in SPIRE's bundle
+      ansible.builtin.assert:
+        that: spire_bundle_roots == live_openbao_roots
+        fail_msg: SPIRE's bundle holds roots other than the live OpenBao root
+      vars:
+        spire_bundle_roots: >-
+          {{ spire_bundle.stdout | regex_findall(certificate_pattern) | map('trim') | sort }}

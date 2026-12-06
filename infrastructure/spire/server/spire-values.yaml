@@ -58,7 +58,7 @@ spire-server:
         test-keys:
           enabled: false
 spire-agent:
-  # Metrics over TLS with the SVID, admitting only Prometheus
+  # Metrics over TLS with the SVID
   telemetry:
     prometheus:
       enabled: true

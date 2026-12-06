@@ -10,6 +10,6 @@ spec:
   eventSources:
     - kind: Kustomization
       name: "*"
-  # Apply events list only the objects that changed, one "<subject> <action>" per line
+  # Apply events list only the objects that changed
   inclusionList:
     - '^\S+ (created|configured|deleted)'

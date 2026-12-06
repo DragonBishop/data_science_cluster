@@ -29,11 +29,11 @@ spec:
     - kind: ConfigMap
       name: tetragon-values
       valuesKey: values.yaml
-  # Ghostunnel serves metrics to Prometheus; the chart has no extraContainers
+  # Ghostunnel serves metrics to Prometheus
   postRenderers:
     - kustomize:
         patches:
-          # Chart monitors scrape Ghostunnel, not the loopback port; SVIDs are named <namespace>.metrics.spiffe
+          # Chart monitors scrape Ghostunnel
           - target:
               kind: ServiceMonitor
               name: (tetragon|tetragon-operator)
@@ -50,7 +50,7 @@ spec:
                 path: /spec/endpoints/0/tlsConfig
                 value:
                   serverName: kube-system.metrics.spiffe
-          # Host network, so its own host port
+          # Host network and its own host port
           - target:
               kind: DaemonSet
               name: tetragon

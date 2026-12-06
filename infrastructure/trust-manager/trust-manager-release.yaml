@@ -28,11 +28,10 @@ spec:
               scheme: https
               tlsConfig:
                 serverName: cert-manager.metrics.spiffe
-  # Ghostunnel serves metrics to Prometheus; appended last
+  # Ghostunnel serves metrics to Prometheus
   postRenderers:
     - kustomize:
         patches:
-          # Scrape Ghostunnel, not the plaintext port
           - target:
               kind: ServiceMonitor
               name: trust-manager
