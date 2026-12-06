@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Start k3s and restore OpenBao, CNPG, and backups.
 set -eu
+start_script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 use_k3s_kubeconfig() {
     export KUBECONFIG="$HOME/.kube/k3s.yaml"
@@ -48,7 +49,7 @@ wait_for_api() {
 
 wait_for_node_ready() {
     local retries=0
-    while ! kubectl get nodes | grep -q " Ready"; do
+    while ! grep -q " Ready" < <(kubectl get nodes); do
         if ! k3s_alive; then
             echo "❌ ERROR: k3s died while waiting for node Ready."
             return 1
@@ -68,21 +69,12 @@ wait_for_node_ready() {
     echo ""
 }
 
-# Copies k3s's credentials into the workstation kubeconfig and keeps its contexts
+# Refresh k3s credentials without replacing Headlamp's custom context metadata.
 refresh_workstation_kubeconfig() {
     local workstation_kubeconfig="$HOME/.kube/config"
-    local server ca_data certificate_data key_data
-    server=$(kubectl config view --raw -o jsonpath='{.clusters[0].cluster.server}')
-    ca_data=$(kubectl config view --raw -o jsonpath='{.clusters[0].cluster.certificate-authority-data}')
-    certificate_data=$(kubectl config view --raw -o jsonpath='{.users[0].user.client-certificate-data}')
-    key_data=$(kubectl config view --raw -o jsonpath='{.users[0].user.client-key-data}')
 
     echo "🔑 Refreshing the credentials in $workstation_kubeconfig..."
-    if kubectl config set-cluster default --kubeconfig "$workstation_kubeconfig" --server "$server" \
-            --embed-certs --certificate-authority <(base64 --decode <<< "$ca_data") &&
-        kubectl config set-credentials default --kubeconfig "$workstation_kubeconfig" --embed-certs \
-            --client-certificate <(base64 --decode <<< "$certificate_data") \
-            --client-key <(base64 --decode <<< "$key_data"); then
+    if bash "$start_script_dir/refresh-workstation-kubeconfig.sh" "$workstation_kubeconfig"; then
         echo ""
         return 0
     fi
