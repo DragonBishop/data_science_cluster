@@ -37,6 +37,7 @@
         "github.vscode-pull-request-github",
 
         // Syntax
+        "nefrob.vscode-just-syntax",
         "redhat.vscode-yaml",
         "samuelcolvin.jinjahtml",
         "tamasfe.even-better-toml",
