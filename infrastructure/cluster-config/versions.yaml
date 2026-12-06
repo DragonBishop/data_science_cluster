@@ -59,12 +59,12 @@ data:
   # renovate: datasource=helm depName=spire registryUrl=https://spiffe.github.io/helm-charts-hardened
   SPIRE_VERSION: "0.31.1"
   # renovate: datasource=github-releases depName=tektoncd/operator extractVersion=^v(?<version>.+)$
-  TEKTON_OPERATOR_VERSION: "0.82.0"
+  TEKTON_OPERATOR_VERSION: "0.82.1"
   # renovate: datasource=helm depName=tetragon registryUrl=https://helm.cilium.io
   TETRAGON_VERSION: "1.8.0"
   # renovate: datasource=helm depName=trust-manager registryUrl=https://charts.jetstack.io
   TRUST_MANAGER_VERSION: "v0.26.0"
   # renovate: datasource=docker depName=aquasec/trivy
-  TRIVY_VERSION: "0.76.2"
+  TRIVY_VERSION: "0.77.0"
   # renovate: datasource=helm depName=zot registryUrl=https://zotregistry.dev/helm-charts
-  ZOT_VERSION: "0.1.136"
+  ZOT_VERSION: "0.1.137"
