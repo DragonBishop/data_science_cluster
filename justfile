@@ -17,6 +17,10 @@ bootstrap *ARGS:
   uv run ansible-galaxy collection install --upgrade -p ansible ansible/ansible_collections/dragonbishop/cluster
   uv run ansible-playbook dragonbishop.cluster.data_cluster --ask-become-pass {{ARGS}}
 
+# Validate the cluster playbook and its roles without connecting to a host
+ansible-check:
+  uv run ansible-playbook --syntax-check ansible/ansible_collections/dragonbishop/cluster/playbooks/data_cluster.yml
+
 # Trust the cluster's CAs and resolve its Gateway hostnames on this machine
 workstation-trust *ARGS:
   uv run ansible-galaxy collection install --upgrade -p ansible ansible/ansible_collections/dragonbishop/cluster
