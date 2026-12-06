@@ -65,7 +65,7 @@ get_firewalld_lan_zone() {
     fi
 
     zone_config=$(sudo firewall-cmd --zone="$lan_zone" --list-all) || return 1
-    if echo "$zone_config" | grep -qx '  target: ACCEPT'; then
+    if grep -qx '  target: ACCEPT' <<< "$zone_config"; then
         echo "❌ LAN interface $lan_interface uses an ACCEPT zone ($lan_zone). Assign it a filtering zone first." >&2
         return 1
     fi
@@ -132,7 +132,7 @@ print_next_steps() {
 
 # Ubuntu / Debian / Arch (UFW)
 ufw_is_active() {
-    sudo ufw status | grep -q "Status: active"
+    grep -q "Status: active" < <(sudo ufw status)
 }
 
 configure_ufw_default_forward() {
@@ -233,8 +233,9 @@ remove_firewalld_high_ports() {
 }
 
 firewalld_policy_exists() {
-    local policy_name="$1"
-    sudo firewall-cmd --permanent --get-policies | tr ' ' '\n' | grep -qx "$policy_name"
+    local policy_name="$1" policy_names
+    policy_names=$(sudo firewall-cmd --permanent --get-policies) || return 1
+    [[ " $policy_names " == *" $policy_name "* ]]
 }
 
 configure_firewalld_policy() {
@@ -272,7 +273,7 @@ configure_firewalld_trusted_zone() {
 cleanup_legacy_firewalld_policies() {
     local legacy_policy
     for legacy_policy in k8s-host-to-pods k8s-pods-to-host k8s-pods-to-wan; do
-        if sudo firewall-cmd --get-policies | grep -q "$legacy_policy"; then
+        if grep -q "$legacy_policy" < <(sudo firewall-cmd --get-policies); then
             echo "   -> Removing legacy policy '$legacy_policy'..."
             sudo firewall-cmd --permanent --delete-policy="$legacy_policy" >/dev/null || true
         fi
@@ -316,7 +317,7 @@ check_ufw_firewall() {
         return 1
     fi
 
-    if ! sudo ufw status | grep -q "Status: active"; then
+    if ! grep -q "Status: active" < <(sudo ufw status); then
         echo "✅ ufw present and inactive: no rules to check"
         return 0
     fi
@@ -326,7 +327,7 @@ check_ufw_firewall() {
     ufw_rules=$(sudo ufw status verbose)
 
     for interface in cilium_host cilium_net cilium_vxlan "lxc+"; do
-        echo "$ufw_rules" | grep -q "ALLOW IN.*on $interface" || missing_interfaces+=("$interface")
+        grep -q "ALLOW IN.*on $interface" <<< "$ufw_rules" || missing_interfaces+=("$interface")
     done
 
     if [ "$forward_policy" != "ACCEPT" ] || [ ${#missing_interfaces[@]} -gt 0 ]; then
@@ -345,10 +346,10 @@ check_ufw_firewall() {
 firewalld_policy_matches() {
     local policy_name="$1" ingress_zone="$2" egress_zone="$3" policy_config
     policy_config=$(sudo firewall-cmd --policy="$policy_name" --list-all) || return 1
-    echo "$policy_config" | grep -qx "  ingress-zones: $ingress_zone" || return 1
-    echo "$policy_config" | grep -qx "  egress-zones: $egress_zone" || return 1
-    echo "$policy_config" | grep -qx "  target: ACCEPT" || return 1
-    echo "$policy_config" | grep -qx "  priority: -1"
+    grep -qx "  ingress-zones: $ingress_zone" <<< "$policy_config" || return 1
+    grep -qx "  egress-zones: $egress_zone" <<< "$policy_config" || return 1
+    grep -qx "  target: ACCEPT" <<< "$policy_config" || return 1
+    grep -qx "  priority: -1" <<< "$policy_config"
 }
 
 report_missing_firewalld_rules() {
@@ -366,12 +367,12 @@ check_firewalld_lan_rules() {
     local lan_zone="$1" zone_config missing_rules=()
     zone_config=$(sudo firewall-cmd --zone="$lan_zone" --list-all) || return 1
 
-    if echo "$zone_config" | grep -qE '1025-65535/(tcp|udp)'; then
+    if grep -qE '1025-65535/(tcp|udp)' <<< "$zone_config"; then
         echo "❌ LAN zone '$lan_zone' still allows unrestricted high ports; run just setup-firewall"
         return 1
     fi
 
-    echo "$zone_config" | grep -q 'forward: yes' || missing_rules+=("forwarding in LAN zone '$lan_zone'")
+    grep -q 'forward: yes' <<< "$zone_config" || missing_rules+=("forwarding in LAN zone '$lan_zone'")
     sudo firewall-cmd --zone="$lan_zone" --query-port=443/tcp >/dev/null || missing_rules+=("443/tcp in LAN zone '$lan_zone'")
     sudo firewall-cmd --zone="$lan_zone" --query-port=5432/tcp >/dev/null || missing_rules+=("5432/tcp in LAN zone '$lan_zone'")
     sudo firewall-cmd --zone="$lan_zone" --query-service=dns >/dev/null || missing_rules+=("DNS in LAN zone '$lan_zone'")

@@ -90,3 +90,21 @@ EOF
     assert_no_call '--permanent'
     assert_no_call 'ufw allow'
 }
+
+@test "firewalld policy lookup matches complete policy names" {
+    fake firewall-cmd <<'EOF'
+case "$*" in
+    '--permanent --get-policies') printf '%s\n' "${POLICIES:-}" ;;
+    *) exit 0 ;;
+esac
+EOF
+    source "$REPO_ROOT/src/bash/setup-firewall.sh"
+
+    export POLICIES=k8s-forwarding-in-extra
+    run firewalld_policy_exists k8s-forwarding-in
+    [ "$status" -eq 1 ]
+
+    export POLICIES='k8s-forwarding-in k8s-forwarding-out'
+    run firewalld_policy_exists k8s-forwarding-in
+    [ "$status" -eq 0 ]
+}
