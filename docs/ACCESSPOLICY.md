@@ -1,5 +1,7 @@
 # Access Policy
 
+This guide defines identities, Kubernetes permissions, credential handling, and certificate trust. The [Cluster API Reference](CLUSTER_API.md) documents command syntax and required access. This guide defines the underlying grants and policy.
+
 ## The Rules
 
 1. Each caller's access matches its job.
@@ -39,6 +41,7 @@ The in-cluster devcontainer runs as ServiceAccount `devcontainer` in `devcontain
 | --- | --- | --- | --- |
 | `devcontainer` | Cluster-wide | `devcontainer-view` binds the built-in `view` ClusterRole | Read cluster state. |
 | `devcontainer` | `databases` | Role `devcontainer-role` | Read CNPG Clusters and ObjectStores, and exec into and proxy to pods, which `kubectl cnpg status`, `logs`, `psql` and `report cluster` use. |
+| `devcontainer` | `tekton-ci` | Role `devcontainer-tekton-view` | Read Pipelines, Tasks, PipelineRuns, TaskRuns, run pods, pod logs and events. It cannot create or modify runs. |
 
 ### PostgreSQL Administration
 
@@ -86,6 +89,21 @@ OpenBao unseals itself with the `static` seal from Secret `openbao-seal-key`. Ke
 
 ## Workload Credentials
 
+To request a temporary application login, open `just bao-shell --login` and enter a token authorized for the role. The direct `kubectl` form is:
+
+```sh
+kubectl exec -it openbao-0 -n openbao -- sh -c 'unset BAO_TOKEN; BAO_TOKEN=$(bao login -token-only) && export BAO_TOKEN && exec sh'
+```
+
+The token remains in that shell. Request the credential there:
+
+```sh
+bao read database/creds/ds-app-role  # PostgreSQL login
+bao read seaweedfs/creds/loki        # S3 key pair scoped to Loki's bucket
+```
+
+If permitted, `bao list database/roles` and `bao list seaweedfs/roles` show the available roles. Keep returned secrets out of Git, task output, command arguments and reports.
+
 | Consumer | Delivery | Lifetime and refresh |
 | --- | --- | --- |
 | CNPG Barman Cloud | OpenBao CSI provider, using the named Barman ServiceAccount and S3 role | Four-day S3 lease. The issuing token covers that lease. Daily refresh and reload |
@@ -118,7 +136,7 @@ Trust a certificate that identifies the service or workload you expected, is val
 | PostgreSQL verifying replication and PgBouncer authentication client certificates | CloudNativePG-managed client CA in `postgres-cluster-ca` |
 | Flux controller mTLS and workload identity consumers | SPIRE's workload API trust bundle |
 | Prometheus scraping a Ghostunnel metrics sidecar or kube-state-metrics | SPIRE's trust bundle, written to file by Prometheus's spiffe-helper sidecar. Prometheus checks the DNS name `<namespace>.metrics.spiffe` that ClusterSPIFFEID `metrics-targets` puts in the target's SVID, and the sidecar (or kube-state-metrics' own web config) admits only Prometheus's SPIFFE ID |
-| Prometheus scraping the SPIRE server and agent | Prometheus presents its SVID and uses `insecureSkipVerify`; SPIRE validates Prometheus's SPIFFE ID. TLS certificate verification by SPIFFE ID awaits [prometheus/common#840](https://github.com/prometheus/common/pull/840) |
+| Prometheus scraping the SPIRE server and agent | Prometheus presents its SVID and uses `insecureSkipVerify`. SPIRE validates Prometheus's SPIFFE ID. TLS certificate verification by SPIFFE ID awaits [prometheus/common#840](https://github.com/prometheus/common/pull/840). |
 | Prometheus scraping native-TLS metrics, Grafana's datasources, and the Gateway's backend connection to Grafana | `openbao-root-ca` |
 | Prometheus scraping the kubelet | `kube-root-ca.crt`, the k3s cluster CA |
 | SeaweedFS internal HTTPS/gRPC | SeaweedFS's chart-owned CA |
@@ -148,6 +166,22 @@ The two CAs a workstation may trust are public certificates. Their keys stay in 
 | SPIRE upstream authority | OpenBao `pki/root/sign-intermediate` | SPIRE intermediates and workload identities in trust domain `cluster.internal`. | `SPIRE_CA_TTL` for intermediates |
 
 OpenBao enforces the shared profile's DNS names, SAN types and lifetime. Wildcard certificates are permitted for the Gateway and Hubble. The CA issuers sign with their configured CA directly, outside OpenBao's leaf-role restrictions.
+
+### Rotate PKI generations
+
+Change `pki_generations` in `terraform/openbao/pki.tf` in two stages, running `just trust-rotate` after each:
+
+1. Add the new generation while retaining the old one. For example, change the list to:
+
+   ```hcl
+   pki_generations = ["1", "2"]
+   ```
+
+   OpenTofu creates the new roots and intermediates and makes them current. Rotation then updates SPIRE, reissues OpenBao-signed certificates, restarts dependent workloads and PostgreSQL, updates Zot's containerd CA, runs `core-test`, and refreshes workstation trust. Both roots remain trusted during this rollout.
+
+2. Once consumers use the new generation, change the list to only the new generation, such as `pki_generations = ["2"]`, and run `just trust-rotate` again. OpenTofu removes the old roots, intermediates, and keys. Rotation removes the old SPIRE trust and restarts dependent workloads.
+
+`just trust-rotate` prompts for the OpenBao root token and OpenTofu inputs. cert-manager's self-signed CAs are independent of these generations. See the [Cluster API Reference](CLUSTER_API.md#provisioning-with-ansible-and-opentofu) for playbook inputs and [Installation](INSTALLATION.md#deploy-and-validate-changes) for deployment workflow.
 
 Hubble's Cilium chart uses one issuer for four certificates: its server requests both server and client authentication, Relay's client and Hubble UI's client request client authentication, and Relay's server requests server authentication.
 
@@ -181,7 +215,7 @@ Use the shared Gateway wildcard (from the desktop CA) for HTTPS routes and SPIRE
 
 [cert-manager defaults](https://cert-manager.io/docs/usage/certificate/#x509-key-usages-and-extended-key-usages) request digital signature, key encipherment and server authentication. The signing role determines the issued certificate's permitted capabilities. That limit comes from the role, and a request's usages work within it.
 
-## Operations and Sources
+## PKI Configuration and Sources
 
 OpenBao's leaf profile and issuer authentication live in [`terraform/openbao/pki.tf`](../terraform/openbao/pki.tf) and [`kubernetes-auth.tf`](../terraform/openbao/kubernetes-auth.tf). The shared ClusterIssuer, the desktop Issuers and their RBAC grants live in [`openbao-issuers.yaml`](../infrastructure/openbao/security/openbao-issuers.yaml). The workstation's tasks live in the `workstation_trust` role. Hubble's chart issuer is configured in [`hubble-values.yaml`](../infrastructure/cilium/hubble/hubble-values.yaml).
 
@@ -189,4 +223,4 @@ Apply profile changes through the OpenTofu provisioning path. cert-manager and S
 
 When changing credential delivery or expiry, check that a consumer receives its replacement and can use it for the required period. Coordinate deliberate revocation with affected consumers. Keep provisioning credentials, runtime credentials and recovery responsibilities distinct.
 
-See [Operations](OPERATIONS.md) for provisioning and interactive access, [Verification](VERIFICATION.md) for operator checks, and [Backups and Restore](BACKUPS_RESTORE.md) for recovery procedures.
+See the [Cluster API Reference](CLUSTER_API.md) for control-node commands and in-cluster CLI permissions, [Installation](INSTALLATION.md) for setup and development workflows, [Verification](VERIFICATION.md) for operator checks, and [Backups and Restore](BACKUPS_RESTORE.md) for recovery procedures.

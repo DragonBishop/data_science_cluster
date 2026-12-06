@@ -11,9 +11,27 @@ Grafana's dashboards and settings live in database `grafana` in the same CNPG Cl
 
 Workstation-specific command notebooks, dump files and saved recovery manifests belong outside this repository.
 
+The [Cluster API Reference](CLUSTER_API.md#database-commands) defines the database command signatures and execution context. This guide covers export choices, retention, and restore procedures.
+
 ## Logical Exports
 
-Run the database tools inside the current primary Pod so their versions match PostgreSQL. Binary archives require `kubectl exec` without a TTY. The shell redirection below writes to the current directory on the workstation, rather than into the Pod:
+`just dump` runs `pg_dump` inside the current primary Pod so its version matches PostgreSQL, writes a timestamped archive under `$XDG_DATA_HOME/data_science_cluster/dumps/` (or `~/.local/share/data_science_cluster/dumps/`), and verifies the archive's table of contents with `pg_restore --list`. It never overwrites an existing file. Pass an explicit destination outside this repository when you want to choose its name or location:
+
+```bash
+just dump
+just dump /mnt/backup/data_science.dump
+# Or export another database:
+just dump /mnt/backup/grafana.dump grafana
+```
+
+For selective exports or other `pg_dump` options, `just pg-dump` runs the PostgreSQL-matched client in the primary pod and forwards its output:
+
+```bash
+just pg-dump -U postgres -d data_science --format=custom --compress=6 -n public \
+  > /mnt/backup/data_science-public.dump
+```
+
+For the direct manual alternative, run `pg_dump` through `kubectl exec` without a TTY. Shell redirection writes the archive to the workstation:
 
 ```bash
 primary=$(kubectl get pods -n databases \
@@ -21,14 +39,13 @@ primary=$(kubectl get pods -n databases \
   -o jsonpath='{.items[0].metadata.name}')
 kubectl exec -n databases "$primary" -c postgres -- \
   pg_dump -U postgres -d data_science --format=custom --compress=6 \
-  > data_science.dump
+  > /mnt/backup/data_science.dump
 ```
 
-The format flag selects the archive type. Changing a `.sql` suffix to `.dump` does not convert an existing SQL file. Custom archives are compressed and support selective restoration. List the archive's contents through the same container:
+The format flag selects the archive type. Changing a `.sql` suffix to `.dump` does not convert an existing SQL file. Custom archives are compressed and support selective restoration. List the archive's contents with `just pg-restore`, which runs the matching PostgreSQL client in the current primary pod:
 
 ```bash
-kubectl exec -i -n databases "$primary" -c postgres -- \
-  pg_restore --list < data_science.dump > data_science.toc
+just pg-restore --list < data_science.dump > data_science.toc
 ```
 
 This listing checks that the archive header and table of contents are readable. A test restore followed by data checks establishes recoverability.

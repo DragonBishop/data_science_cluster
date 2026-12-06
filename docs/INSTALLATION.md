@@ -18,6 +18,7 @@ Once host-side prerequisites are met, running `just bootstrap` orchestrates the 
   * [Step 1: Clone Repository](#step-1-clone-repository)
   * [Step 2: Execute Ansible Bootstrap](#step-2-execute-ansible-bootstrap)
   * [Step 3: Secure OpenBao Credentials and Recovery Keys](#step-3-secure-openbao-credentials-and-recovery-keys)
+* [Cluster Development](#cluster-development)
 * [Flux Dependency Graph](#flux-dependency-graph)
 
 ---
@@ -26,7 +27,9 @@ Once host-side prerequisites are met, running `just bootstrap` orchestrates the 
 
 ### Host Tooling
 
-Most tools below install from a package repository that the system's regular `dnf upgrade` or `apt upgrade` keeps current. Each tool also lists the project's own install. `just preflight` checks for each tool and prints the shortest dnf or apt commands that install a missing one. A missing fzf or Tekton CLI is a warning, and preflight checks the GitHub CLI when `GITHUB_APP_ID` is unset. `just start` reports a kubectl that has fallen more than one minor version behind k3s and a cnpg plugin on a different minor version than the CNPG operator.
+This guide is the detailed reference for required and optional host tools, installation methods, and alternatives. The [Cluster API Reference](CLUSTER_API.md#optional-host-tools) notes which optional clients complement its recipes. `just preflight` checks baseline tools and warns if optional `fzf`, `bats`, `weed`, `logcli`, or `k9s` is missing. Preflight checks GitHub CLI authentication when `GITHUB_APP_ID` is unset. `just start` warns if kubectl is more than one minor version from k3s or the CNPG plugin is on a different minor version from the CNPG operator.
+
+Workstation tasks that bootstrap the host, manage the repository, or use privileged Kubernetes credentials still need their host tooling.
 
 #### Shared Package Repositories
 
@@ -34,11 +37,19 @@ Some tools come from third-party repositories, each run by one maintainer. The t
 
 Each repository is limited to the packages this page installs from it. The distribution and the official repositories supply everything else.
 
-* **Fedora**: the [krouma/kubernetes](https://copr.fedorainfracloud.org/coprs/krouma/kubernetes/) COPR provides the Flux CLI and the Tekton CLI.
+#### Optional terminal clients
+
+These clients are conveniences, not cluster prerequisites. `just preflight` reports their absence as warnings and points to these vendor installation instructions.
+
+* [K9s installation](https://k9scli.io/topics/install/) provides an interactive Kubernetes terminal UI.
+
+* [Grafana LogCLI installation](https://grafana.com/docs/loki/latest/query/logcli/getting-started/) provides direct Loki queries. Match its version to the deployed Loki release. Grafana also provides log queries through its UI.
+
+* **Fedora**: the [krouma/kubernetes](https://copr.fedorainfracloud.org/coprs/krouma/kubernetes/) COPR provides the Flux CLI.
 
   ```bash
   sudo dnf copr enable -y krouma/kubernetes
-  sudo dnf config-manager setopt 'copr:copr.fedorainfracloud.org:krouma:kubernetes.includepkgs=flux2-cli,tektoncd-cli'
+  sudo dnf config-manager setopt 'copr:copr.fedorainfracloud.org:krouma:kubernetes.includepkgs=flux2-cli'
   ```
 
 * **Ubuntu / Debian**: [WakeMeOps](https://docs.wakemeops.com/) provides the Flux CLI and krew.
@@ -255,7 +266,7 @@ chmod +x install-opentofu.sh
   rm install-opentofu.sh
   ```
 
-#### SeaweedFS CLI (`weed`)
+#### SeaweedFS CLI (`weed`, conditional)
 
 `just uninstall` runs `weed` on the SeaweedFS storage you keep, to delete the S3 users the old OpenBao created. SeaweedFS ships no Fedora or Ubuntu package. Install the release the cluster runs, which is the `appVersion` of the chart `SEAWEEDFS_VERSION` pins. `just preflight` prints these commands with that version filled in:
 
@@ -269,23 +280,6 @@ tar -xzf linux_amd64.tar.gz
 sudo install -m 0755 weed /usr/local/bin/weed
 weed version
 ```
-
-#### Tekton CLI (`tkn`)
-
-Lists and follows PipelineRuns, TaskRuns and their logs.
-
-* **Ubuntu / Debian** (project's own install, [Tekton's release package](https://tekton.dev/docs/cli/)). It updates when you run it again:
-
-  ```bash
-  TKN_DEB=$(curl -fsSL https://api.github.com/repos/tektoncd/cli/releases/latest | grep -o 'https://[^"]*_Linux-64bit\.deb')
-  curl -fsSLo /tmp/tektoncd-cli.deb "$TKN_DEB" && sudo apt install -y /tmp/tektoncd-cli.deb
-  ```
-
-* **Fedora** (third-party, krouma/kubernetes COPR), after [enabling the shared repository](#shared-package-repositories):
-
-  ```bash
-  sudo dnf install -y tektoncd-cli
-  ```
 
 * **Fedora, project's own install** ([Tekton's release package](https://tekton.dev/docs/cli/)). It updates when you run it again:
 
@@ -440,7 +434,7 @@ sudo reboot
 
 The stores are SeaweedFS, Prometheus, Alertmanager, Loki's local WAL and compactor state, Alloy's log collection positions and the devcontainer's workspace. SeaweedFS stores its buckets together. Clearing it deletes every bucket, including the PostgreSQL backups, Loki's stored logs and the OCI registry images. To clear all Loki data, also select its local state.
 
-When SeaweedFS is kept, the uninstall deletes the `vault-*` S3 users the old OpenBao created, since the next OpenBao can't revoke them. After k3s is gone, it starts [`weed`](#seaweedfs-cli-weed) on the kept storage, deletes those users and stops it again. This works whether or not the cluster was healthy.
+When SeaweedFS is kept, the uninstall deletes the `vault-*` S3 users the old OpenBao created, since the next OpenBao can't revoke them. After k3s is gone, it starts [`weed`](#seaweedfs-cli-weed-conditional) on the kept storage, deletes those users and stops it again. This works whether or not the cluster was healthy.
 
 ### Data Migration (if restoring an existing database)
 
@@ -508,9 +502,44 @@ just workstation-trust
 
 The playbook trusts the cluster's desktop and OpenBao CAs in the system trust store, VS Code and Flatpak Firefox, resolves the Gateway's hostnames, such as `grafana.<INTERNAL_DOMAIN>`, on this machine, and writes the Postgres CA to `.local/postgres/ca.crt` for desktop clients on `127.0.0.1:5432`. Answer `no` at its prompt to remove the trust instead. See [Access Policy](ACCESSPOLICY.md#workstation-trust) for what it installs.
 
+## Cluster Development
+
+### Deploy and validate changes
+
+Render a manifest change with `just render` before committing it. Push to the branch Flux follows. Run `just reconcile` to start reconciliation immediately. `just core-test` runs the integration pipeline against the revision Flux has applied. The [Cluster API Reference](CLUSTER_API.md) documents recipe arguments and PipelineRun behavior. The [Access Policy](ACCESSPOLICY.md#pipeline-access) describes protected PipelineRun identities.
+
+Flux follows `main` by default. To test another branch, set `FLUX_GIT_BRANCH=<branch>` when running `just bootstrap --tags flux`. Omit the variable on the next run to return to `main`. Each applied commit on that branch starts `core-test-<sha>` through the `pull-request` Trigger. GitHub e2e runs `code-quality` after provisioning.
+
+`kubectl kustomize` cannot render `apps/databases/objectstore/`, because its generator reads `../cluster/databases-cluster.yaml`. Use `just render` for that directory. Troubleshooting details are in [Deploy and Reconcile](TROUBLESHOOTING.md#deploy-and-reconcile).
+
+### Build and use images
+
+Workloads pull images through Zot. `just image-build <repository>` builds a Flux `GitRepository` artifact and pushes it to `zot.<INTERNAL_DOMAIN>/images/<name>:<tag>`. It also updates `latest` to the built manifest. The recipe supports `images/<name>/`, the cluster devcontainer, and other repositories with a root `Containerfile`. Private repositories use `provider: github`. If a tag already exists, assign a new one when the source changes. Images in `images/` run as non-root. Their build policies allow only the required HTTPS registries and package sources.
+
+Register a source in `flux-system` with its name, URL and tag:
+
+```yaml
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata:
+  name: <name>
+  namespace: flux-system
+spec:
+  interval: 10m
+  url: https://github.com/<owner>/<repository>
+  ref:
+    tag: <tag>
+```
+
+The GitHub Actions `devcontainer` workflow separately publishes the cluster devcontainer to `ghcr.io/dragonbishop/data-science-cluster-devcontainer` with a content-hash tag and `latest`. Workstations pull that image from GHCR. The cluster build uses `images/cluster-devcontainer`.
+
+### Use the cluster devcontainer
+
+`just devcontainer start` creates a persistent workspace at `DEVCONTAINER_HOST_PATH` and starts Pod `devcontainer`. Use `kubectl logs -n devcontainer devcontainer -f` to get the VS Code tunnel login code. `just devcontainer stop` removes the Pod and asks whether to delete the workspace. Deleting it removes the PV, PVC, and files. The kubelet removes old images according to `KUBELET_IMAGE_MAXIMUM_GC_AGE`. The [Cluster API Reference](CLUSTER_API.md#tekton-commands-and-permissions) documents the devcontainer's Tekton CLI and permissions.
+
 ## Flux Dependency Graph
 
-Arrows point from prerequisite to dependent Kustomization. `cluster-config`, `namespaces`, `kube-prometheus-stack-crds` and `secrets-store-csi-driver` each appear in many `dependsOn` chains; the graph shows their primary connections only. Full details are under Dependency Details.
+Arrows point from each prerequisite to its dependent Kustomization. `cluster-config`, `namespaces`, `kube-prometheus-stack-crds`, and `secrets-store-csi-driver` appear in many `dependsOn` chains. The graph shows their primary connections. See Dependency Details for the full list.
 
 ```mermaid
 flowchart TD
