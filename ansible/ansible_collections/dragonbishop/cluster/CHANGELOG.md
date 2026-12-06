@@ -1,3 +1,37 @@
+## [3.1.0](https://github.com/DragonBishop/data_science_cluster/compare/v3.0.0...v3.1.0) - 2026-12-06
+
+### 🚀 Features
+
+- *(k3s)* Keep names clients store in the workstation kubeconfig ([a24b412](https://github.com/DragonBishop/data_science_cluster/commit/a24b4123e9630e3029d212d5f2c87fa5b870111c))
+
+### 🐛 Bug Fixes
+
+- *(ansible)* Ask for the bootstrap secrets first and report only OpenBao's credentials ([bda1f9c](https://github.com/DragonBishop/data_science_cluster/commit/bda1f9cdaf5878085e07ad2301139ef6a1de6761))
+- *(workstation-trust)* Accept y/n answers and write the Postgres CA ([7745a80](https://github.com/DragonBishop/data_science_cluster/commit/7745a80ce69efb5466e7aea8c4c8e64429974290))
+- *(devcontainer)* Clear the image-build scan findings ([f9dbec7](https://github.com/DragonBishop/data_science_cluster/commit/f9dbec71d43c49f1829f082218a260d26fcc2bb9))
+- *(openbao)* Warn that lost seal keys and tokens lock out OpenBao ([1909109](https://github.com/DragonBishop/data_science_cluster/commit/1909109fe00a2ff37f647f230a06472765666499))
+- *(k3s)* Give PostgreSQL time to stop at a host shutdown ([0499ed6](https://github.com/DragonBishop/data_science_cluster/commit/0499ed6f45ad38e6fae986f41c354e3856bf9dd1))
+- *(k3s)* Preserve workstation kubeconfig metadata ([3929c58](https://github.com/DragonBishop/data_science_cluster/commit/3929c58894f15ac05105fddfacfdf39249c9c394))
+
+### 📚 Documentation
+
+- Describe the up-front prompts, the trust answers and the Postgres CA file ([92915ed](https://github.com/DragonBishop/data_science_cluster/commit/92915ed65517d4755b40d1e5c0e2c181867d403c))
+- Describe ansible-core, Python 3.15, the collection requirements and the image-build SVID name ([1155409](https://github.com/DragonBishop/data_science_cluster/commit/1155409521bcc2d39b3af6f670e1d093d1e8acbb))
+- Describe the CNPG resources, per-OS e2e and workstation kubeconfig ([8553f35](https://github.com/DragonBishop/data_science_cluster/commit/8553f35ae16256afa3b84126c538645069e92cb2))
+
+### ♻️ Refactor
+
+- *(ansible)* Remove the SPIRE rotation diagnostics ([7997d3d](https://github.com/DragonBishop/data_science_cluster/commit/7997d3d7dd7c06786563ba502912daa684202bf6))
+- *(ansible)* Run the bootstrap and rotation playbooks as role lists ([850f6d0](https://github.com/DragonBishop/data_science_cluster/commit/850f6d0739551a299db82d8e55335009781c6bc9))
+
+### 🧪 Testing
+
+- *(molecule)* Streamline PKI rotation checks ([bdf0c53](https://github.com/DragonBishop/data_science_cluster/commit/bdf0c5315171d7303e31e9ce48d91470c5be254f))
+
+### ⚙️ Miscellaneous Tasks
+
+- Trim comments across repository ([d7e8471](https://github.com/DragonBishop/data_science_cluster/commit/d7e847106d7540e3ce7a77f377e56b45b269d5ee))
+
 ## [3.0.0](https://github.com/DragonBishop/data_science_cluster/compare/v2.9.0...v3.0.0) - 2026-12-01
 
 ### 🚀 Features
