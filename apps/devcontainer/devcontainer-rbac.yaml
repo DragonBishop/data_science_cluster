@@ -20,6 +20,33 @@ subjects:
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
+  name: devcontainer-tekton-view
+  namespace: tekton-ci
+rules:
+  - apiGroups: [tekton.dev]
+    resources: [pipelines, tasks, pipelineruns, taskruns]
+    verbs: [get, list, watch]
+  - apiGroups: [""]
+    resources: [pods, pods/log, events]
+    verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: devcontainer-tekton-view
+  namespace: tekton-ci
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: devcontainer-tekton-view
+subjects:
+  - kind: ServiceAccount
+    name: devcontainer
+    namespace: devcontainer
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
   name: devcontainer-role
   namespace: databases
 rules:

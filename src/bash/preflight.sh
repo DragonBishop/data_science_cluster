@@ -112,13 +112,8 @@ EOF
             ;;
         flux:dnf) print_krouma_copr_setup; echo "   sudo dnf install -y flux2-cli" ;;
         flux:apt) print_wakemeops_setup; echo "   sudo apt install -y flux" ;;
-        tkn:dnf) print_krouma_copr_setup; echo "   sudo dnf install -y tektoncd-cli" ;;
-        tkn:apt)
-            cat <<'EOF'
-   TKN_DEB=$(curl -fsSL https://api.github.com/repos/tektoncd/cli/releases/latest | grep -o 'https://[^"]*_Linux-64bit\.deb')
-   curl -fsSLo /tmp/tektoncd-cli.deb "$TKN_DEB" && sudo apt install -y /tmp/tektoncd-cli.deb
-EOF
-            ;;
+        k9s:*) echo "   Optional terminal UI; install from https://k9scli.io/topics/install/. See docs/INSTALLATION.md (Optional terminal clients)." ;;
+        logcli:*) echo "   Optional Loki query client; install the version matching Loki from https://grafana.com/docs/loki/latest/query/logcli/getting-started/. See docs/INSTALLATION.md (Optional terminal clients)." ;;
         kubectl:dnf) echo "   sudo dnf install -y kubernetes$(get_kubectl_minor_version)-client" ;;
         kubectl:apt) print_kubernetes_apt_setup "$(get_kubectl_minor_version)" ;;
         kubectl-cnpg:dnf)
@@ -199,12 +194,12 @@ check_host_tooling() {
     echo "🔎 Running preflight checks..."
     echo ""
     echo "== Host tooling =="
-    check_commands_present "❌" tofu helm flux git uv just weed
+    check_commands_present "❌" tofu helm flux git uv just
 }
 
 check_optional_tooling() {
     echo "== Optional tooling =="
-    check_commands_present "⚠️ " fzf tkn bats
+    check_commands_present "⚠️ " fzf bats weed logcli k9s
 }
 
 get_minor_version() {
