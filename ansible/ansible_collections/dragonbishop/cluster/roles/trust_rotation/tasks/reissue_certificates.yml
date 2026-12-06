@@ -12,7 +12,6 @@
     kind: Certificate
   register: trust_rotation_certificates
 
-# cert-manager issues a new certificate from the newest generation when its Secret is gone
 - name: Delete the Secret of each certificate an OpenBao issuer signed
   kubernetes.core.k8s:
     state: absent

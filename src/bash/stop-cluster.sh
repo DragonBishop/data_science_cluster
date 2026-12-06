@@ -32,16 +32,15 @@ acquire_sudo() {
 }
 
 exit_if_k3s_not_running() {
-    if ! systemctl is-active --quiet k3s 2>/dev/null; then
-        if systemctl is-enabled --quiet k3s 2>/dev/null; then
-            sudo systemctl disable k3s 2>/dev/null || true
+    if ! systemctl is-active --quiet k3s; then
+        if systemctl is-enabled --quiet k3s; then
+            sudo systemctl disable k3s || true
         fi
         echo "ℹ️  k3s.service is already inactive."
         exit 0
     fi
 }
 
-# Halts execution on error, or continues if --force is set
 halt() {
     echo ""
     echo "❌ ERROR: $*"
@@ -58,7 +57,7 @@ halt() {
 
 pause_scheduled_backups() {
     local scheduled_backups
-    scheduled_backups=$(kubectl get scheduledbackup -n "$CLUSTER_NS" -o name 2>/dev/null) || scheduled_backups=""
+    scheduled_backups=$(kubectl get scheduledbackup -n "$CLUSTER_NS" -o name) || scheduled_backups=""
     [ -n "$scheduled_backups" ] || return 0
 
     echo "⏸️  Pausing scheduled backups..."
@@ -69,14 +68,12 @@ pause_scheduled_backups() {
     done
 }
 
-# Polls up to 300s for the operator to confirm hibernation, or halts.
 wait_for_hibernation() {
     local hibernation_status hibernation_reason hibernation_message
     local condition_raw condition_remainder instance_pods retries=0
     while [ $retries -lt 60 ]; do
         condition_raw=$(kubectl get cluster "$CLUSTER_NAME" -n "$CLUSTER_NS" \
-            -o jsonpath='{range .status.conditions[?(@.type=="cnpg.io/hibernation")]}{.status}|{.reason}|{.message}{end}' \
-            2>/dev/null) || condition_raw=""
+            -o jsonpath='{range .status.conditions[?(@.type=="cnpg.io/hibernation")]}{.status}|{.reason}|{.message}{end}') || condition_raw=""
         hibernation_status=${condition_raw%%|*}
         condition_remainder=${condition_raw#*|}
         hibernation_reason=${condition_remainder%%|*}
@@ -86,7 +83,7 @@ wait_for_hibernation() {
             echo "  ✅ Operator reports hibernated: ${hibernation_message:-Cluster has been hibernated}"
             return 0
         fi
-        if instance_pods=$(kubectl get pods -n "$CLUSTER_NS" -l "cnpg.io/cluster=$CLUSTER_NAME" -o name 2>/dev/null); then
+        if instance_pods=$(kubectl get pods -n "$CLUSTER_NS" -l "cnpg.io/cluster=$CLUSTER_NAME" -o name); then
             if [ -z "$instance_pods" ]; then
                 echo "  ✅ All instance pods removed."
                 return 0
@@ -108,8 +105,25 @@ wait_for_hibernation() {
           kubectl logs -n $CNPG_NS -l app.kubernetes.io/name=cloudnative-pg --tail=50"
 }
 
+# The plugin refuses to hibernate a cluster already set to hibernate
+request_hibernation() {
+    local hibernation_annotation
+    hibernation_annotation=$(kubectl get cluster "$CLUSTER_NAME" -n "$CLUSTER_NS" \
+        -o jsonpath='{.metadata.annotations.cnpg\.io/hibernation}')
+    if [[ $hibernation_annotation == on ]]; then
+        echo "💤 $CLUSTER_NAME is already set to hibernate."
+        return 0
+    fi
+
+    echo "💤 Hibernating $CLUSTER_NAME..."
+    if ! kubectl cnpg hibernate on "$CLUSTER_NAME" -n "$CLUSTER_NS"; then
+        halt "$CLUSTER_NAME hibernation request failed."
+        return 1
+    fi
+}
+
 attempt_hibernate_databases() {
-    if ! kubectl get --raw='/readyz' &>/dev/null; then
+    if ! kubectl get --raw='/readyz' >/dev/null; then
         halt "$CLUSTER_NAME cannot be hibernated, Kubernetes API is unreachable.
    Check: sudo tail -n 50 /var/log/k3s.log   (or: journalctl -u k3s -n 50)"
         return 0
@@ -124,11 +138,7 @@ attempt_hibernate_databases() {
         return 0
     fi
 
-    echo "💤 Hibernating $CLUSTER_NAME..."
-    if ! kubectl annotate cluster "$CLUSTER_NAME" -n "$CLUSTER_NS" --overwrite cnpg.io/hibernation=on; then
-        halt "$CLUSTER_NAME hibernation annotation failed."
-        return 0
-    fi
+    request_hibernation || return 0
 
     pause_scheduled_backups
     wait_for_hibernation
@@ -175,7 +185,7 @@ stop_k3s() {
 }
 
 main() {
-    export KUBECONFIG="$HOME/.kube/config"
+    export KUBECONFIG="$HOME/.kube/k3s.yaml"
 
     parse_args "$@"
     acquire_sudo

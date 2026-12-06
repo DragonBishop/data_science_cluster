@@ -1,0 +1,23 @@
+name: cluster-vm-start
+description: Installs Lima and starts the VM named node from a Lima template.
+
+inputs:
+  template:
+    description: The Lima template to start, such as fedora-44
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - uses: lima-vm/lima-actions/setup@55627e31b78637bf254a8b2a14da8ea7d12564e5 # v1.1.0
+      with:
+        # renovate: datasource=github-releases depName=lima-vm/lima
+        version: v2.3.0
+
+    - name: Start the VM
+      shell: bash
+      env:
+        LIMA_TEMPLATE: ${{ inputs.template }}
+      run: |
+        limactl start --plain --name=node \
+          --cpus=4 --memory=12 --disk=60 "template:$LIMA_TEMPLATE"

@@ -18,11 +18,15 @@
   retries: 60
   delay: 5
 
-# Two live roots mean a generation was added, one means the old generation was removed
+# zot_mirror and workstation_trust run after this role only during a rollout
+- name: Record whether this run rolls out a new generation
+  ansible.builtin.set_fact:
+    trust_rotation_rolling_out: "{{ trust_rotation_live_roots | length > 1 }}"
+
 - name: Move the cluster onto the newest generation
   ansible.builtin.include_tasks: roll_out.yml
-  when: trust_rotation_live_roots | length > 1
+  when: trust_rotation_rolling_out
 
 - name: Clear the removed generation out of the cluster
   ansible.builtin.include_tasks: retire.yml
-  when: trust_rotation_live_roots | length == 1
+  when: not trust_rotation_rolling_out

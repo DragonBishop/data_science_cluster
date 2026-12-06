@@ -9,7 +9,7 @@
 5. Limit certificate signing to the required names, uses and lifetimes. Trust bundles hold public CA certificates. Private keys stay with their issuers.
 6. Deliver usable replacement credentials before expiry. Distribute replacement CA trust before switching issuers.
 
-This single-node cluster trusts its human administrator and the configured Flux, cert-manager and credential-delivery controllers. Workloads authenticate through their named identities. Receiving services enforce their permissions. [Network Policy](NETWORKPOLICY.md) governs connection reachability.
+[Network Policy](NETWORKPOLICY.md) governs connection reachability.
 
 ## Permissions
 
@@ -27,7 +27,7 @@ Each pipeline uses a ServiceAccount in `tekton-ci`. ClusterRoleBindings grant re
 | `code-quality` | Cluster-wide | ClusterRole `code-quality-view` | `get` GitRepositories and `get` and `list` CustomResourceDefinitions. |
 | `image-build` | Cluster-wide | ClusterRole `image-build-view` | `get` GitRepositories. |
 
-Tekton runs a PipelineRun as the named ServiceAccount without checking the creator's permissions. ValidatingAdmissionPolicy `run-serviceaccounts` ([`infrastructure/tekton/pipelines/tekton-ci-admission.yaml`](../infrastructure/tekton/pipelines/tekton-ci-admission.yaml)) restricts runs naming `core-test`, `code-quality` or `image-build` to `system:admin`, EventListener `el-flux-events`, the Tekton Pipelines controller and the Tekton Dashboard. The Dashboard has no login. Its ServiceAccount `tekton-dashboard` can create, change and delete Tekton objects in every namespace.
+Tekton runs a PipelineRun as the named ServiceAccount without checking the creator's permissions. ValidatingAdmissionPolicy `run-serviceaccounts` ([`infrastructure/tekton/pipelines/tekton-ci-admission.yaml`](../infrastructure/tekton/pipelines/tekton-ci-admission.yaml)) restricts runs naming `core-test`, `code-quality` or `image-build` to `system:admin`, EventListener `el-flux-events`, the Tekton Pipelines controller and the Tekton Dashboard. The Dashboard's ServiceAccount `tekton-dashboard` can create, change and delete Tekton objects in every namespace.
 
 Credentials travel in Secrets or CSI mounts. A Pipeline that can create pods in `tekton-ci` can mount that namespace's Secrets and run as any of its ServiceAccounts. `tekton-ci` holds only the Secrets and ServiceAccounts its Pipelines use. Tekton's controllers, their ServiceAccounts and their webhook keys live in `tekton-pipelines`. Pipelines and Tasks come from `main` through Flux, and a run tests a branch's revision with them.
 
@@ -44,25 +44,23 @@ The in-cluster devcontainer runs as ServiceAccount `devcontainer` in `devcontain
 
 The `postgres` superuser password is supplied during bootstrap and managed in Secret `postgres-superuser-credentials`. OpenBao uses it to create temporary database users.
 
-Workload logins use the stable `NOLOGIN` owner role `app_readwrite`. CNPG initializes the data-science database with default table and sequence privileges for it before installing PostGIS. OpenBao's temporary logins switch to this owner role by default, so objects they create keep a stable owner after the login expires.
+Workload logins use the stable `NOLOGIN` owner role `app_readwrite`, declared as a `DatabaseRole` in [`apps/databases/cluster/databases-roles.yaml`](../apps/databases/cluster/databases-roles.yaml). CNPG initializes the data-science database with default table and sequence privileges for it before creating its extensions. OpenBao's temporary logins switch to this owner role by default, so objects they create keep a stable owner after the login expires.
 
-Grafana's database `grafana` follows the same pattern with its own `NOLOGIN` owner role, `grafana_readwrite`, declared in [`apps/databases/cluster/databases-cluster.yaml`](../apps/databases/cluster/databases-cluster.yaml). Its logins come from OpenBao role `grafana-app-role` and switch to `grafana_readwrite`. Grafana connects through `postgres-pooler-session-rw.databases.svc.cluster.local:5432`. Session pooling preserves the PostgreSQL advisory lock used during migrations.
+Grafana's database `grafana` follows the same pattern with its own `NOLOGIN` owner role, `grafana_readwrite`, declared in the same file. Its logins come from OpenBao role `grafana-app-role` and switch to `grafana_readwrite`. Grafana connects through `postgres-pooler-session-rw.databases.svc.cluster.local:5432`. Session pooling preserves the PostgreSQL advisory lock used during migrations.
 
 PostgreSQL requires TLS on every connection. The `hostnossl all all all reject` rule in `pg_hba` rejects any connection before a password check. Desktop clients need `sslmode=verify-full` and the `postgres-ca` certificate.
 
 #### Connecting through PgBouncer
 
-Use `postgres-pooler-rw.databases.svc.cluster.local:5432` for short in-cluster transactions. Add `data-cluster/postgres-client: "true"` to an application pod template to allow both this pool and the direct primary endpoint. In a namespace labelled `data-cluster/ca-bundles: "true"`, mount `ca.crt` from ConfigMap `postgres-ca`. Use the application's existing database credentials with `sslmode=verify-full`. With the database username in `PGUSER` and the CA mounted at `/ca/postgres/ca.crt`, this command prompts for the password and runs a query against the default data-science database.
+Use `postgres-pooler-rw.databases.svc.cluster.local:5432` for short in-cluster transactions. Add `data-cluster/postgres-client: "true"` to an application pod template to allow both this pool and the direct primary endpoint. In a namespace labelled `data-cluster/ca-bundles: "true"`, mount `ca.crt` from ConfigMap `postgres-ca`. Use the application's existing database credentials with `sslmode=verify-full`. With the CA mounted at `/ca/postgres/ca.crt`, the application connects to the data-science database with these settings:
 
-```bash
-psql "host=postgres-pooler-rw.databases.svc.cluster.local port=5432 dbname=data_science sslmode=verify-full sslrootcert=/ca/postgres/ca.crt" \
-  --password --command 'SELECT current_user'
+```text
+host=postgres-pooler-rw.databases.svc.cluster.local port=5432 dbname=data_science sslmode=verify-full sslrootcert=/ca/postgres/ca.crt
 ```
 
 PgBouncer verifies the primary's certificate and returns each backend connection to the pool when the transaction ends. It accepts up to 200 client connections and opens up to 10 backend connections per database and login, with a cap of 30 backend connections per database. Idle backends close after 30 seconds so a login that finishes can free slots for other logins.
 
 * **pgiscluster.** Host connectors discover the existing loopback redirect at `127.0.0.1:5432` and verify it with `sslmode=verify-full` and `sslrootcert=.local/postgres/ca.crt`, which `just workstation-trust` writes. In-cluster connectors default to `postgres-cluster-rw.databases.svc.cluster.local:5432` and connect through PgBouncer with `use_pooler=True`. Keep the same OpenBao settings and set `PGSSLMODE=verify-full` and `PGSSLROOTCERT` to the mounted CA path.
-* **Cluster Connect (planned).** Use `svc/postgres-pooler-rw` with namespace `databases` for an in-cluster Job or for the connector configured in the FastAPI deployment. Both use the same Service, credential source, and PostgreSQL options. Pass `sslmode=verify-full` and the CA path as `sslrootcert`. The Service DNS name `postgres-pooler-rw.databases.svc` is covered by the certificate. HTTP clients continue to call the API with their API credentials.
 
 Pooling helps most when the same login runs several transactions. A fresh OpenBao username per transaction gets its own pool, so use the direct primary when that lease lifetime is required. Use the direct primary for session state that must survive a transaction boundary, such as `LISTEN` or session-level advisory locks. PgBouncer supports protocol-level named prepared statements. The locked psycopg binary driver supports them through the pooler.
 
@@ -84,7 +82,7 @@ The OpenTofu role verifies OpenBao's listener certificate using the public CA in
 
 Ansible installs trust-manager and OpenBao's listener certificates and Bundle before OpenTofu and Flux. The listener CA is independent of the service PKI managed by OpenTofu.
 
-OpenBao unseals itself with the `static` seal from Secret `openbao-seal-key`. Keep an external copy of that key, the recovery shares and the root token. Bootstrap generates a random key on a fresh installation, prints it at the end, and preserves an existing Secret. When the Secret is missing while storage exists, supply the original key through `openbao_seal_key` or `OPENBAO_SEAL_KEY`.
+OpenBao unseals itself with the `static` seal from Secret `openbao-seal-key`. Keep an external copy of that key, the recovery keys and the root token. Bootstrap generates a random key on a fresh installation, prints it at the end, and preserves an existing Secret. When the Secret is missing while storage exists, supply the original key through `openbao_seal_key` or `OPENBAO_SEAL_KEY`.
 
 ## Workload Credentials
 

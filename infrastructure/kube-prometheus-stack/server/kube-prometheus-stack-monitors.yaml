@@ -16,7 +16,7 @@ spec:
           - helm-controller
           - notification-controller
   podMetricsEndpoints:
-    # Ghostunnel; SVIDs are named <namespace>.metrics.spiffe
+    # Ghostunnel
     - port: metrics-tls
       scheme: https
       tlsConfig:

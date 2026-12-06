@@ -1,0 +1,99 @@
+name: cluster-test
+description: Runs the full-playbook Molecule scenario, then Tekton core-test and code-quality, on the node ON_NODE reaches.
+
+inputs:
+  flux-github-app-id:
+    description: The Flux GitHub App's ID
+    required: true
+  flux-github-app-installation-id:
+    description: The Flux GitHub App's installation ID
+    required: true
+  flux-github-app-private-key:
+    description: The Flux GitHub App's private key
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Install the Python environment
+      shell: bash
+      run: $ON_NODE uv --directory "$REPO_DIR" sync --frozen
+
+    - name: Install the collection
+      shell: bash
+      run: |
+        $ON_NODE uv --directory "$REPO_DIR" run ansible-galaxy collection install \
+          --upgrade -p ansible ansible/ansible_collections/dragonbishop/cluster
+
+    - name: Write the Flux GitHub App private key
+      shell: bash
+      env:
+        FLUX_GITHUB_APP_PRIVATE_KEY: ${{ inputs.flux-github-app-private-key }}
+      run: |
+        $ON_NODE install --mode=600 /dev/null /tmp/flux-github-app.pem
+        printf '%s\n' "$FLUX_GITHUB_APP_PRIVATE_KEY" | $ON_NODE tee /tmp/flux-github-app.pem > /dev/null
+
+    - name: Complete the full-playbook Molecule scenario
+      shell: bash
+      env:
+        GITHUB_APP_ID: ${{ inputs.flux-github-app-id }}
+        GITHUB_APP_INSTALLATION_ID: ${{ inputs.flux-github-app-installation-id }}
+        FLUX_GIT_BRANCH: ${{ github.head_ref || github.ref_name }}
+      run: |
+        {
+          printf 'export %s=%q\n' \
+            GITHUB_APP_ID "$GITHUB_APP_ID" \
+            GITHUB_APP_INSTALLATION_ID "$GITHUB_APP_INSTALLATION_ID" \
+            FLUX_GIT_BRANCH "$FLUX_GIT_BRANCH" \
+            REPO_DIR "$REPO_DIR"
+          cat <<'SCRIPT'
+        export GITHUB_APP_PRIVATE_KEY_PATH=/tmp/flux-github-app.pem
+        export FLUX_CI_MANAGED_TESTS=true
+        export OPENTOFU_BINARY="$(command -v tofu)"
+        env --unset=GITHUB_ACTIONS uv --directory "$REPO_DIR/ansible/ansible_collections/dragonbishop/cluster" \
+          run molecule test --scenario-name full-playbook
+        SCRIPT
+        } | $ON_NODE bash -se
+
+    - name: Wait for Flux to apply tekton-ci
+      shell: bash
+      run: |
+        $ON_NODE flux reconcile source git flux-system
+        $ON_NODE kubectl -n flux-system wait --for=create --for=condition=Ready --timeout=20m \
+          kustomization/tekton-ci
+
+    - name: Read the revision Flux applied
+      id: flux-revision
+      shell: bash
+      run: |
+        revision="$($ON_NODE kubectl -n flux-system get gitrepository flux-system \
+          -o jsonpath='{.status.artifact.revision}')"
+        [[ -n "$revision" ]]
+        echo "revision=$revision" >> "$GITHUB_OUTPUT"
+
+    - name: Run Tekton core-test
+      shell: bash
+      env:
+        REVISION: ${{ steps.flux-revision.outputs.revision }}
+      run: |
+        $ON_NODE tkn pipeline start core-test -n tekton-ci --serviceaccount core-test \
+          --param "revision=$REVISION" --showlog --exit-with-pipelinerun-error
+
+    - name: Write the code-quality workspace template
+      shell: bash
+      run: |
+        workspace_size="$($ON_NODE kubectl -n flux-system get configmap cluster-config \
+          -o jsonpath='{.data.TEKTON_SOURCE_WORKSPACE_SIZE}')"
+        [[ -n "$workspace_size" ]]
+        printf 'spec:\n  accessModes: [ReadWriteOnce]\n  resources:\n    requests:\n      storage: "%s"\n' "$workspace_size" |
+          $ON_NODE tee /tmp/code-quality-workspace.yaml
+
+    - name: Run Tekton code-quality
+      shell: bash
+      env:
+        REVISION: ${{ steps.flux-revision.outputs.revision }}
+      run: |
+        $ON_NODE tkn pipeline start code-quality -n tekton-ci --serviceaccount code-quality \
+          --param "revision=$REVISION" \
+          --workspace name=source,volumeClaimTemplateFile=/tmp/code-quality-workspace.yaml \
+          --showlog --exit-with-pipelinerun-error

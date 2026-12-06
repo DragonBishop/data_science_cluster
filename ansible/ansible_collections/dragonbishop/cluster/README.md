@@ -74,7 +74,7 @@ uv run ansible-playbook dragonbishop.cluster.workstation_trust --ask-become-pass
 uv run ansible-playbook dragonbishop.cluster.trust_rotation --ask-become-pass
 ```
 
-`just trust-rotate` applies `terraform/openbao` with the `opentofu` role, then runs the `trust_rotation`, `zot_mirror`, `core_test` and `workstation_trust` roles ([Operations](https://github.com/DragonBishop/data_science_cluster/blob/main/docs/OPERATIONS.md#rotate-the-pki)).
+`just trust-rotate` applies `terraform/openbao` with the `opentofu` role, then runs the `trust_rotation` and `core_test` roles. The `zot_mirror` and `workstation_trust` roles run only when a new generation rolls out ([Operations](https://github.com/DragonBishop/data_science_cluster/blob/main/docs/OPERATIONS.md#rotate-the-pki)).
 
 Each role has its own tag, except `zot_mirror` and `core_test`, which carry `flux`. `opentofu` also carries `openbao`:
 
@@ -101,7 +101,7 @@ The `opentofu` role prompts for the state-encryption passphrase and the Postgres
 
 `playbooks/group_vars/all/` holds the variables Ansible loads beside the playbook:
 
-* `ansible.yml`: `repo_root`, `kubeconfig_path`, the OpenBao namespace and pod, and `cluster_config`, which merges every fragment of the repository's `infrastructure/cluster-config/`
+* `ansible.yml`: `repo_root`, `kubeconfig_path`, `k3s_kubeconfig_path`, the OpenBao namespace and pod, and `cluster_config`, which merges every fragment of the repository's `infrastructure/cluster-config/`
 * `certificates.yml`, `cpu_memory.yml`, `networking.yml`, `replicas.yml`, `retention.yml`, `storage.yml` and `versions.yml`: the cluster-config keys the roles use, one file per cluster-config category, routed to lowercase variables such as `k3s_version` and `cilium_version`. Flux reads the same keys. Ansible and Flux install the same versions and values.
 
 The role defaults:
@@ -116,6 +116,8 @@ The role defaults:
 ## State on the Host
 
 * `/etc/rancher/k3s/config.yaml`: the k3s config
+* `~/.kube/k3s.yaml`: the kubeconfig k3s writes each time it starts.
+* `~/.kube/config`: the workstation kubeconfig, copied from `~/.kube/k3s.yaml` once per bootstrap. `start-cluster.sh` refreshes its credentials and keeps its contexts.
 * `/etc/rancher/k3s/kubelet.conf`: graceful shutdown and `imageMaximumGCAge`, read when k3s starts.
 * `DEVCONTAINER_HOST_PATH` (`/var/lib/data-cluster/devcontainer`), owned `1000:1000`.
 * `PROMETHEUS_HOST_PATH` and `ALERTMANAGER_HOST_PATH` default to `/var/lib/data-cluster/prometheus` and `/var/lib/data-cluster/alertmanager`. The playbook prepares both paths and the database subdirectories with ownership `1000:2000`.
@@ -136,7 +138,7 @@ At the end of provisioning, the `openbao` role's handler prints the generated se
 | Scenario | Proves |
 | --- | --- |
 | `unit-cert-manager-values` | The pinned cert-manager chart renders with the values the role renders, and its schema accepts them |
-| `unit-k3s-config` | `config.yaml` disables flannel, kube-proxy, network policy, Traefik, ServiceLB and the bundled Gateway API CRDs, enables secrets encryption, and sets `write-kubeconfig`, and `kubelet.conf` sets `imageMaximumGCAge` |
+| `unit-k3s-config` | `config.yaml` disables flannel, kube-proxy, network policy, Traefik, ServiceLB and the bundled Gateway API CRDs, enables secrets encryption, and sets `write-kubeconfig` to `~/.kube/k3s.yaml`, and `kubelet.conf` sets `imageMaximumGCAge` |
 | `unit-k3s-newer-version` | With a k3s newer than `K3S_VERSION` installed, the install refuses the downgrade and leaves that k3s in place |
 | `unit-k3s-stale-cilium-dir` | With `/run/cilium` present and k3s absent, the install refuses, naming `/run/cilium` |
 | `unit-k3s-stale-cilium-interface` | With a `cilium_host` interface and no `/run/cilium`, the install refuses, naming `/sys/class/net/cilium_host` |
@@ -151,7 +153,7 @@ The unit scenarios share one podman container, which `default` creates and destr
 molecule test --all --exclude full-playbook
 ```
 
-`full-playbook` provisions the machine it runs on, and the repository's `e2e.yml` runs it on a throwaway GitHub runner. Lint the collection from the repository root:
+`full-playbook` provisions the machine it runs on, and the repository's `e2e-ubuntu.yml`, `e2e-fedora.yml` and `e2e-arch.yml` workflows run it on throwaway GitHub runners. Lint the collection from the repository root:
 
 ```bash
 uv run ansible-lint --offline ansible/ansible_collections/dragonbishop/cluster
@@ -208,12 +210,13 @@ uv run ansible-lint --offline ansible/ansible_collections/dragonbishop/cluster
 
 * **`galaxy.yml`**: Collection metadata. Declares `ansible.posix`, `kubernetes.core` and `cloud.terraform` as Galaxy dependencies and links `README.md`, `.ansible-lint`, `LICENSE` and `CHANGELOG.md` as collection-level files.
 * **`playbooks/data_cluster.yml`**: The bootstrap playbook, run as `ansible-playbook dragonbishop.cluster.data_cluster` on the implicit localhost. Runs roles in order: `k3s` → `cilium` → `cert_manager` → `trust_manager` → `openbao` → `opentofu` → `spire` → `flux` → `zot_mirror` → `core_test`. Each role installs a release before Flux exists; Flux adopts it on first reconcile. The credentials print last, even after a failure. On a pull request branch, Ansible waits for the Trigger's `core-test-<sha>` run when it started first.
-* **`playbooks/trust_rotation.yml`**: The PKI rotation (`just trust-rotate`): the `opentofu` role, the `trust_rotation` role, the `zot_mirror` role, the `core_test` role, then the `workstation_trust` role.
+* **`playbooks/trust_rotation.yml`**: The PKI rotation (`just trust-rotate`): the `opentofu` role, the `trust_rotation` role, the `zot_mirror` role during a rollout, the `core_test` role, then the `workstation_trust` role during a rollout.
 * **`playbooks/workstation_trust.yml`**: The optional workstation playbook (`just workstation-trust`). It runs the `workstation_trust` role.
 * **`playbooks/group_vars/all/`**: Variables Ansible loads beside the playbook. One file per `infrastructure/cluster-config/` fragment (`certificates.yml`, `cpu_memory.yml`, `networking.yml`, `replicas.yml`, `storage.yml`, `versions.yml`) lists the keys Ansible uses from it, lowercased. `ansible.yml` holds Ansible-only values and merges the fragments.
 * **`roles/`**: The twelve roles. Each role's `tasks/main.yml` imports named task files. Each role that installs a chart renders its values with `flux envsubst --strict` in `tasks/render.yml`.
   * **`zot_mirror/tasks/main.yml`** (tagged `flux`): Runs after Flux deploys Zot. Configures k3s's containerd to mirror docker.io, ghcr.io, quay.io and registry.k8s.io through `zot.${INTERNAL_DOMAIN}`, and to pull images named `zot.${INTERNAL_DOMAIN}/...`, such as `images/**`, trusting the Gateway's CA.
   * **`k3s/tasks/inotify.yml`**: Raises the host's inotify limits, which k3s and its pods share.
+  * **`k3s/tasks/kubeconfig.yml`**: Waits for k3s to write `~/.kube/k3s.yaml`, then copies it to `~/.kube/config`.
   * **`trust_rotation/`**: Run by `trust_rotation.yml`.
     * **`vars/main.yml`**: The selections the steps read when they run: the live roots in Secret `openbao-root-cas`, the `openbao-root-ca` ConfigMaps that differ from them, the Certificates OpenBao issuers signed, and SPIRE's authorities.
     * **`tasks/main.yml`**: Waits for every `openbao-root-ca` ConfigMap to hold exactly the live roots, then runs `roll_out.yml` for two live roots or `retire.yml` for one.
@@ -230,7 +233,7 @@ uv run ansible-lint --offline ansible/ansible_collections/dragonbishop/cluster
     * **`tasks/vscode_trust.yml`**: Installs or removes both CAs in the NSS database VS Code reads.
     * **`tasks/firefox.yml`**: Writes or removes the Flatpak Firefox policy.
     * **`tasks/gateway_hosts.yml`**: Waits for every Flux Kustomization, then points each HTTPRoute hostname at `GATEWAY_IP` in one `/etc/hosts` block.
-* **`extensions/molecule/`**: The Molecule scenarios. `config.yml` holds shared settings. `default/` creates and destroys the shared podman container. `molecule test --all --exclude full-playbook` runs the unit scenarios. `full-playbook/` runs the whole playbook for `e2e.yml`; its `verify.yml` checks Ansible variables against cluster-config, the PKI chain, cert-manager token grants, WAL archiving and Gateway routing. Its `side_effect.yml` verifies seal-key recovery, then adds a PKI generation, runs `trust_rotation.yml`, removes the old generation and runs it again.
+* **`extensions/molecule/`**: The Molecule scenarios. `config.yml` holds shared settings. `default/` creates and destroys the shared podman container. `molecule test --all --exclude full-playbook` runs the unit scenarios. `full-playbook/` runs the whole playbook for the e2e workflows; its `verify.yml` checks Ansible variables against cluster-config, the PKI chain, cert-manager token grants, WAL archiving and Gateway routing. Its `side_effect.yml` verifies seal-key recovery, then adds a PKI generation, runs `trust_rotation.yml`, removes the old generation and runs it again.
 
 ## License
 

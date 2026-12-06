@@ -7,7 +7,6 @@
     name: openbao-ca-bundle
   register: workstation_trust_openbao_ca_bundle
 
-# Public endpoint, verified with the bootstrap's OpenBao CA
 - name: Read the desktop CA from OpenBao
   ansible.builtin.uri:
     url: https://localhost:8210/v1/pki_desktop/ca/pem

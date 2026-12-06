@@ -33,7 +33,7 @@ kubectl exec -i -n databases "$primary" -c postgres -- \
 
 This listing checks that the archive header and table of contents are readable. A test restore followed by data checks establishes recoverability.
 
-A logical dump covers the named database. Cluster roles are provisioned separately through CNPG and OpenBao. When restoring into a newly provisioned database, use `--no-owner --no-privileges --role=app_readwrite` (`--role=grafana_readwrite` for database `grafana`) and explicitly select application schemas or a reviewed archive list. CNPG manages the PostGIS extensions and their schemas. Dumped event triggers require superuser privileges and should be reviewed separately from application data. `--single-transaction --exit-on-error` makes a selected logical restore roll back if a statement fails.
+A logical dump covers the named database. Cluster roles are provisioned separately through CNPG and OpenBao. When restoring into a newly provisioned database, use `--no-owner --no-privileges --role=app_readwrite` (`--role=grafana_readwrite` for database `grafana`) and explicitly select application schemas or a reviewed archive list. CNPG manages the extensions and their schemas. Dumped event triggers require superuser privileges and should be reviewed separately from application data. `--single-transaction --exit-on-error` makes a selected logical restore roll back if a statement fails.
 
 ## Physical Backups to SeaweedFS
 
@@ -52,7 +52,7 @@ An interrupted base backup leaves an unfinished multipart upload in SeaweedFS. T
 
 `just uninstall` keeps the SeaweedFS data directory by default. Each bootstrap continues the backup history stored there. Selecting SeaweedFS for deletion during uninstall removes that history along with all other buckets.
 
-The `postgres-bootstrap` Job in the `databases-objectstore` Kustomization creates `postgres-cluster` once, before Flux manages it. The Job asks Barman what the archive at `s3://cnpg-backups/postgres-cluster/` contains:
+The `postgres-bootstrap` Job in the `databases-objectstore` Kustomization creates `postgres-cluster` once, before Flux manages it. The Job reads the Barman archive at `s3://cnpg-backups/postgres-cluster/` with the `aws` CLI:
 
 * When the archive holds a completed base backup, the Job creates the Cluster with `bootstrap.recovery`. PostgreSQL replays all archived WAL after the newest base backup.
 * When the archive is empty, the Job creates the Cluster with `bootstrap.initdb`, which gives an empty database.
@@ -77,14 +77,12 @@ Prerequisites:
 
 * The CNPG operator, Barman Cloud Plugin, SeaweedFS and credential-delivery components are running.
 * The `postgres-backups` ObjectStore, its `barman-s3-credentials` Secret and the `openbao-root-ca` ConfigMap exist in `databases`.
-* The recovery image matches the backup's PostgreSQL major version and required extensions. Storage is at least as large as the source volume.
+* The catalog `major` and `extensions` match the backup's PostgreSQL major version and the extensions it uses. Storage is at least as large as the source volume.
 * The separate recovery cluster has the receiver-side network permissions shown below.
 
 Save this manifest as `postgres-restore.yaml` in a local directory:
 
 ```yaml
-# A Cluster custom resource, using the CRD already installed by CNPG.
-# Match imageName to the physical backup's PostgreSQL major and extensions.
 apiVersion: postgresql.cnpg.io/v1
 kind: Cluster
 metadata:
@@ -92,8 +90,16 @@ metadata:
   namespace: databases
 spec:
   instances: 1
-  # renovate: datasource=docker depName=ghcr.io/cloudnative-pg/postgis
-  imageName: ghcr.io/cloudnative-pg/postgis:19.0-3.7.0-system-trixie
+  imageCatalogRef:
+    apiGroup: postgresql.cnpg.io
+    kind: ImageCatalog
+    name: postgres
+    major: 19
+  postgresql:
+    extensions:
+      - name: postgis
+      - name: pgrouting
+      - name: pgvector
   storage:
     size: 100Gi
     storageClass: local-path
@@ -201,12 +207,13 @@ These commands delete the recovery cluster's local data. They leave the source c
 
 PostgreSQL and SeaweedFS currently share one host. SeaweedFS recovery also depends on surviving object-store data and the working OpenBao/CSI credential-delivery path.
 
-`POSTGIS_IMAGE_TAG` in `infrastructure/cluster-config/versions.yaml` holds the complete operand tag. Renovate tracks that pin, the README version and the recovery example above. Its regex rule compares both component versions and retains `system-trixie`. New PostgreSQL major and PostGIS minor or major versions can be proposed for review. PostgreSQL major upgrades require a migration, and PostGIS upgrades may require updating the installed extensions. Local recovery files do not change when Renovate updates the repository. Review their image against the backup being restored.
+`POSTGRES_IMAGE_TAG` in `infrastructure/cluster-config/versions.yaml` holds the `minimal` operand tag, and `POSTGRES_MAJOR` selects its entry in `ImageCatalog` `postgres`. `POSTGIS_EXTENSION_TAG`, `PGROUTING_EXTENSION_TAG` and `PGVECTOR_EXTENSION_TAG` hold the extension image tags. Renovate tracks those pins and the README versions. Its regex rules retain `minimal-trixie` and `19-trixie`. PostgreSQL major upgrades require a migration, and extension upgrades may require updating the installed extensions. Local recovery files do not change when Renovate updates the repository. Review their catalog major and extensions against the backup being restored.
 
 ## Sources
 
 * [PostgreSQL 18: pg_dump](https://www.postgresql.org/docs/18/app-pgdump.html)
 * [PostgreSQL 18: pg_restore](https://www.postgresql.org/docs/18/app-pgrestore.html)
 * [Using the Barman Cloud Plugin](https://cloudnative-pg.io/plugin-barman-cloud/docs/usage/)
-* [CNPG PostGIS Container Images](https://github.com/cloudnative-pg/postgis-containers)
+* [CNPG Image Catalog](https://cloudnative-pg.io/documentation/current/image_catalog/)
+* [CNPG Extension Images](https://github.com/cloudnative-pg/postgres-extensions-containers)
 * [Renovate: Regular Expression Versioning](https://docs.renovatebot.com/modules/versioning/regex/)

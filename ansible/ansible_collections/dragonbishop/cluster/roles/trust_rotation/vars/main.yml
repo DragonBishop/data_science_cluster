@@ -1,5 +1,5 @@
 ---
-# Each value is read when a task uses it, from the result that task's step registered
+# Each value is read when a task uses it
 
 trust_rotation_certificate_pattern: "-----BEGIN CERTIFICATE-----[^-]+-----END CERTIFICATE-----"
 
@@ -7,7 +7,7 @@ trust_rotation_live_roots: >-
   {{ trust_rotation_root_source.resources[0].data['ca.crt'] | b64decode
      | regex_findall(trust_rotation_certificate_pattern) | map('trim') | sort }}
 
-# OpenTofu writes the roots in generation order, newest last
+# OpenTofu writes the roots in generation order
 trust_rotation_newest_root: >-
   {{ trust_rotation_root_source.resources[0].data['ca.crt'] | b64decode
      | regex_findall(trust_rotation_certificate_pattern) | last | trim }}
@@ -29,7 +29,7 @@ trust_rotation_stale_bundles: >-
      | map(attribute='value') | map('regex_findall', trust_rotation_certificate_pattern)
      | map('map', 'trim') | map('sort') | reject('equalto', trust_rotation_live_roots) | list }}
 
-# Pods a Deployment, StatefulSet or DaemonSet runs, leaving out pods already shutting down
+# Pods a Deployment, StatefulSet or DaemonSet runs
 trust_rotation_workload_pods: >-
   {{ trust_rotation_pods.resources | selectattr('metadata.ownerReferences', 'defined')
      | selectattr('metadata.ownerReferences.0.kind', 'in', ['ReplicaSet', 'StatefulSet', 'DaemonSet'])

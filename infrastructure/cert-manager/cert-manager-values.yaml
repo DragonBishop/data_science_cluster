@@ -1,6 +1,5 @@
 # Helm values for cert-manager
 
-# cert-manager manages the metrics CA Secret.
 config:
   metricsTLSConfig:
     dynamic:

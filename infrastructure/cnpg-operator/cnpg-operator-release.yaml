@@ -15,11 +15,10 @@ metadata:
 spec:
   driftDetection:
     mode: enabled
-  # Ghostunnel serves metrics to Prometheus; appended last
+  # Ghostunnel serves metrics to Prometheus
   postRenderers:
     - kustomize:
         patches:
-          # The monitor verifies Ghostunnel's SPIRE DNS name.
           - target:
               kind: PodMonitor
               name: cnpg-cloudnative-pg

@@ -37,10 +37,17 @@ data:
   OPENBAO_SECRETS_AWS_VERSION: "v0.3.3@sha256:d930da29a004415c489c4d242a1985d211ca8b507887e35aa097719d95f6e574"
   # renovate: datasource=helm depName=openbao registryUrl=https://openbao.github.io/openbao-helm
   OPENBAO_VERSION: "0.30.8"
-  # renovate: datasource=docker depName=ghcr.io/cloudnative-pg/postgis
-  POSTGIS_IMAGE_TAG: "19.0-3.7.0-system-trixie"
   # renovate: datasource=docker depName=registry.k8s.io/pause
   PAUSE_IMAGE_TAG: "3.10.2"
+  # renovate: datasource=docker depName=ghcr.io/cloudnative-pg/pgrouting
+  PGROUTING_EXTENSION_TAG: "4.0.3-19-trixie"
+  # renovate: datasource=docker depName=ghcr.io/cloudnative-pg/pgvector
+  PGVECTOR_EXTENSION_TAG: "0.8.7-19-trixie"
+  # renovate: datasource=docker depName=ghcr.io/cloudnative-pg/postgis-extension
+  POSTGIS_EXTENSION_TAG: "3.7.0-19-trixie"
+  # renovate: datasource=docker depName=ghcr.io/cloudnative-pg/postgresql
+  POSTGRES_IMAGE_TAG: "19.0-minimal-trixie"
+  POSTGRES_MAJOR: "19"
   # renovate: datasource=helm depName=seaweedfs registryUrl=https://seaweedfs.github.io/seaweedfs/helm
   SEAWEEDFS_VERSION: "4.55.0"
   # renovate: datasource=helm depName=secrets-store-csi-driver registryUrl=https://kubernetes-sigs.github.io/secrets-store-csi-driver/charts

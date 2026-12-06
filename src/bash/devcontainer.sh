@@ -18,7 +18,7 @@ delete_workspace() {
     "$(dirname "${BASH_SOURCE[0]}")/devcontainer-workspace.sh"
 }
 
-# The k3s role creates the host directory, and apply leaves an existing PV and PVC in place
+# Apply leaves an existing PV and PVC in place
 create_workspace_volume() {
     local settings host_path storage_size
     settings=$(kubectl get configmap cluster-config -n flux-system \

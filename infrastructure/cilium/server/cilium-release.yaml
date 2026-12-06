@@ -34,7 +34,7 @@ spec:
       name: hubble-values
       valuesKey: values.yaml
       optional: true
-  # The operator's chart monitor has no TLS settings
+  # Adds TLS settings
   postRenderers:
     - kustomize:
         patches:
@@ -53,7 +53,7 @@ spec:
                     configMap:
                       name: openbao-root-ca
                       key: ca.crt
-          # Terminate HTTPS inside the Hubble UI pod
+          # Terminate HTTPS inside pod
           - target:
               kind: Deployment
               name: hubble-ui

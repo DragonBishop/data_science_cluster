@@ -76,19 +76,19 @@ spec:
           [[ $configmaps != *"PRIVATE KEY"* ]]
         done
     - name: openbao-server
-      image: ghcr.io/cloudnative-pg/postgis:${POSTGIS_IMAGE_TAG}
+      image: ghcr.io/cloudnative-pg/postgresql:${POSTGRES_IMAGE_TAG}
       script: |
         #!/usr/bin/env bash
         openssl s_client -brief -connect openbao.openbao.svc.cluster.local:8200 \
           -verify_hostname openbao.openbao.svc.cluster.local -verify_return_error -CAfile /ca/openbao/ca.crt </dev/null
     - name: seaweedfs-server
-      image: ghcr.io/cloudnative-pg/postgis:${POSTGIS_IMAGE_TAG}
+      image: ghcr.io/cloudnative-pg/postgresql:${POSTGRES_IMAGE_TAG}
       script: |
         #!/usr/bin/env bash
         openssl s_client -brief -connect seaweedfs-all-in-one.seaweedfs.svc.cluster.local:${SEAWEEDFS_S3_PORT} \
           -verify_hostname seaweedfs-all-in-one.seaweedfs.svc.cluster.local -verify_return_error -CAfile /ca/root/ca.crt </dev/null
     - name: postgres-server
-      image: ghcr.io/cloudnative-pg/postgis:${POSTGIS_IMAGE_TAG}
+      image: ghcr.io/cloudnative-pg/postgresql:${POSTGRES_IMAGE_TAG}
       script: |
         #!/usr/bin/env bash
         openssl s_client -brief -connect postgres-cluster-rw.databases.svc.cluster.local:5432 -starttls postgres \

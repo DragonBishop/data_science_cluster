@@ -27,11 +27,11 @@ detect_distro() {
     echo "$firewall_family $distro_id"
 }
 
-# Read the configuration Flux will use, before the cluster exists.
+# Read the configuration Flux will use.
 get_cluster_config_value() {
     local config_key="$1" script_directory config_value
     script_directory="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-    config_value=$(kubectl kustomize "$script_directory/../../infrastructure/cluster-config" 2>/dev/null \
+    config_value=$(kubectl kustomize "$script_directory/../../infrastructure/cluster-config" \
         | awk -v config_prefix="  $config_key: " 'index($0, config_prefix) == 1 { config_value = substr($0, length(config_prefix) + 1); gsub(/"/, "", config_value); print config_value; exit }') || return 1
 
     if [ -z "$config_value" ]; then
@@ -43,12 +43,12 @@ get_cluster_config_value() {
 }
 
 require_firewalld() {
-    if ! command -v firewall-cmd >/dev/null 2>&1; then
+    if ! command -v firewall-cmd >/dev/null; then
         echo "❌ firewall-cmd is not installed. Install and enable firewalld first." >&2
         return 1
     fi
 
-    if ! sudo firewall-cmd --state >/dev/null 2>&1; then
+    if ! sudo firewall-cmd --state >/dev/null; then
         echo "❌ firewalld is inactive. Enable it before configuring the firewall." >&2
         return 1
     fi
@@ -58,7 +58,7 @@ get_firewalld_lan_zone() {
     local lan_interface lan_zone zone_config
     lan_interface=$(get_cluster_config_value LAN_INTERFACE) || return 1
     ip link show dev "$lan_interface" >/dev/null || return 1
-    lan_zone=$(sudo firewall-cmd --get-zone-of-interface="$lan_interface" 2>/dev/null || true)
+    lan_zone=$(sudo firewall-cmd --get-zone-of-interface="$lan_interface" || true)
 
     if [ -z "$lan_zone" ] || [ "$lan_zone" = "no zone" ]; then
         lan_zone=$(sudo firewall-cmd --get-default-zone) || return 1
@@ -132,7 +132,7 @@ print_next_steps() {
 
 # Ubuntu / Debian / Arch (UFW)
 ufw_is_active() {
-    sudo ufw status 2>/dev/null | grep -q "Status: active"
+    sudo ufw status | grep -q "Status: active"
 }
 
 configure_ufw_default_forward() {
@@ -183,7 +183,7 @@ reload_ufw() {
 setup_ufw_firewall() {
     local pod_cidr="$1"
 
-    if ! command -v ufw >/dev/null 2>&1; then
+    if ! command -v ufw >/dev/null; then
         echo "ℹ️  ufw is not installed on this system. Skipping."
         return 0
     fi
@@ -212,13 +212,13 @@ configure_networkmanager_unmanaged() {
 [keyfile]
 unmanaged-devices=interface-name:cilium*;interface-name:lxc*
 CONF
-    sudo systemctl reload NetworkManager 2>/dev/null || true
+    sudo systemctl reload NetworkManager || true
 }
 
 configure_firewalld_base_zone() {
     local lan_zone="$1"
     echo "   -> Configuring LAN zone '$lan_zone' (DNS, Gateway HTTPS/PostgreSQL, forward)..."
-    # Masquerade is Cilium's job, not firewalld's.
+    # Masquerade is Cilium's job.
     sudo firewall-cmd --zone="$lan_zone" --add-service=dns --permanent >/dev/null
     sudo firewall-cmd --zone="$lan_zone" --add-port=443/tcp --permanent >/dev/null
     sudo firewall-cmd --zone="$lan_zone" --add-port=5432/tcp --permanent >/dev/null
@@ -272,9 +272,9 @@ configure_firewalld_trusted_zone() {
 cleanup_legacy_firewalld_policies() {
     local legacy_policy
     for legacy_policy in k8s-host-to-pods k8s-pods-to-host k8s-pods-to-wan; do
-        if sudo firewall-cmd --get-policies 2>/dev/null | grep -q "$legacy_policy"; then
+        if sudo firewall-cmd --get-policies | grep -q "$legacy_policy"; then
             echo "   -> Removing legacy policy '$legacy_policy'..."
-            sudo firewall-cmd --permanent --delete-policy="$legacy_policy" >/dev/null 2>&1 || true
+            sudo firewall-cmd --permanent --delete-policy="$legacy_policy" >/dev/null || true
         fi
     done
 }
@@ -310,20 +310,20 @@ setup_firewalld_firewall() {
 
 # Read-only checks of the rules the setup functions apply
 check_ufw_firewall() {
-    if ! command -v ufw >/dev/null 2>&1; then
+    if ! command -v ufw >/dev/null; then
         echo "⚠️  ufw not found on a Debian, Ubuntu or Arch host. Inspect the firewall's INPUT policy with:"
         echo "   sudo iptables -L INPUT -n -v"
         return 1
     fi
 
-    if ! sudo ufw status 2>/dev/null | grep -q "Status: active"; then
+    if ! sudo ufw status | grep -q "Status: active"; then
         echo "✅ ufw present and inactive: no rules to check"
         return 0
     fi
 
     local forward_policy ufw_rules missing_interfaces=() interface
-    forward_policy=$(grep -E '^DEFAULT_FORWARD_POLICY' /etc/default/ufw 2>/dev/null | cut -d'"' -f2)
-    ufw_rules=$(sudo ufw status verbose 2>/dev/null)
+    forward_policy=$(grep -E '^DEFAULT_FORWARD_POLICY' /etc/default/ufw | cut -d'"' -f2)
+    ufw_rules=$(sudo ufw status verbose)
 
     for interface in cilium_host cilium_net cilium_vxlan "lxc+"; do
         echo "$ufw_rules" | grep -q "ALLOW IN.*on $interface" || missing_interfaces+=("$interface")
@@ -344,7 +344,7 @@ check_ufw_firewall() {
 
 firewalld_policy_matches() {
     local policy_name="$1" ingress_zone="$2" egress_zone="$3" policy_config
-    policy_config=$(sudo firewall-cmd --policy="$policy_name" --list-all 2>/dev/null) || return 1
+    policy_config=$(sudo firewall-cmd --policy="$policy_name" --list-all) || return 1
     echo "$policy_config" | grep -qx "  ingress-zones: $ingress_zone" || return 1
     echo "$policy_config" | grep -qx "  egress-zones: $egress_zone" || return 1
     echo "$policy_config" | grep -qx "  target: ACCEPT" || return 1
@@ -414,7 +414,7 @@ dispatch_firewall_setup() {
     local firewall_family="$1" distro_id="$2" pod_cidr="$3"
     local setup_function="setup_${firewall_family}_firewall"
 
-    if ! declare -f "$setup_function" >/dev/null 2>&1; then
+    if ! declare -f "$setup_function" >/dev/null; then
         print_unsupported_firewall "$firewall_family" "$distro_id"
         return 0
     fi
@@ -426,7 +426,7 @@ dispatch_firewall_check() {
     local firewall_family="$1" distro_id="$2"
     local check_function="check_${firewall_family}_firewall"
 
-    if ! declare -f "$check_function" >/dev/null 2>&1; then
+    if ! declare -f "$check_function" >/dev/null; then
         echo "⚠️  Unrecognized distro '$distro_id'; inspect the host firewall manually."
         return 1
     fi
@@ -434,7 +434,6 @@ dispatch_firewall_check() {
     "$check_function"
 }
 
-# Main entrypoint
 main() {
     local distro_info
     local firewall_family

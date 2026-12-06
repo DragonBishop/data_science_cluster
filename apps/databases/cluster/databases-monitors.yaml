@@ -10,7 +10,6 @@ spec:
       cnpg.io/cluster: postgres-cluster
       cnpg.io/podRole: instance
   podMetricsEndpoints:
-    # monitoring.tls serves the PostgreSQL server certificate
     - port: metrics
       scheme: https
       tlsConfig:
@@ -20,7 +19,7 @@ spec:
             key: ca.crt
         serverName: postgres-cluster-rw
 ---
-# Barman Cloud plugin metrics, served on the instances' metrics port
+# Barman Cloud plugin metrics
 apiVersion: monitoring.coreos.com/v1
 kind: PrometheusRule
 metadata:

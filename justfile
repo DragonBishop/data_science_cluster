@@ -28,7 +28,7 @@ workstation-trust *ARGS:
 start:
   ./src/bash/start-cluster.sh
 
-# Show the cluster snapshot: flux, alerts, targets, resources, database, or all of them
+# Show the cluster snapshot: flux, alerts, resources, database, or all of them
 [positional-arguments]
 status *SECTIONS:
   ./src/bash/status.sh "$@"

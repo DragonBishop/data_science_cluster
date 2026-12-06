@@ -28,7 +28,7 @@ spec:
         echo "$target_count active targets"
         (( target_count > 0 ))
     - name: targets-up
-      # Sidecars may still await their SVID; 60s is the longest chart scrape interval
+      # Sidecars may still await their SVID
       timeout: 3m
       script: |
         #!/usr/bin/env bash

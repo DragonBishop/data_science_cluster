@@ -8,7 +8,11 @@ spec:
   instances: ${POSTGRES_INSTANCES}
   smartShutdownTimeout: ${POSTGRES_SMART_SHUTDOWN_TIMEOUT}
   stopDelay: ${POSTGRES_STOP_DELAY}
-  imageName: ghcr.io/cloudnative-pg/postgis:${POSTGIS_IMAGE_TAG}
+  imageCatalogRef:
+    apiGroup: postgresql.cnpg.io
+    kind: ImageCatalog
+    name: postgres
+    major: ${POSTGRES_MAJOR}
 
   resources:
     requests:
@@ -25,13 +29,11 @@ spec:
     tls:
       enabled: true
 
-  managed:
-    roles:
-      - name: grafana_readwrite
-        ensure: present
-        login: false
-
   postgresql:
+    extensions:
+      - name: postgis
+      - name: pgrouting
+      - name: pgvector
     pg_hba:
       - hostnossl all all all reject
 
@@ -39,13 +41,9 @@ spec:
     size: ${POSTGRES_STORAGE_SIZE}
     storageClass: ${POSTGRES_STORAGE_CLASS}
 
-  # cert-manager supplies server TLS. CNPG issues replication and pooler client certificates.
   certificates:
     serverTLSSecret: postgres-server-cert
     serverCASecret: postgres-server-cert
-    # Clear overrides on clusters originally created by postgres-bootstrap's field manager.
-    clientCASecret: ""
-    replicationTLSSecret: ""
 
   plugins:
     - name: barman-cloud.cloudnative-pg.io
@@ -53,7 +51,7 @@ spec:
       parameters:
         barmanObjectName: postgres-backups
 
-  # Recovery reads the same archive the cluster writes, continuing it on a new timeline
+  # Recovery reads the same archive the cluster writes
   externalClusters:
     - name: postgres-backup-store
       plugin:

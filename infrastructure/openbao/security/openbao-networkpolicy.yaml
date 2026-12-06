@@ -28,7 +28,7 @@ spec:
         - ports:
             - port: "8200"
               protocol: TCP
-    # Metrics-only listener, served without a token
+    # Serve metrics-only listener without a token
     - fromEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: observability

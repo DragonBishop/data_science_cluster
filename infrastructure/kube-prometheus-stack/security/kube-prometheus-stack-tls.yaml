@@ -8,7 +8,6 @@ spec:
   dnsNames:
     - kube-prometheus-stack-prometheus.observability.svc.cluster.local
     - prometheus-operated.observability.svc.cluster.local
-    # config-reloader and the workstation
     - localhost
   usages:
     - server auth
@@ -54,7 +53,6 @@ spec:
   secretName: grafana-tls
   dnsNames:
     - kube-prometheus-stack-grafana.observability.svc.cluster.local
-    # Provisioning sidecars
     - localhost
   usages:
     - server auth

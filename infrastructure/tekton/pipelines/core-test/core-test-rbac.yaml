@@ -18,7 +18,8 @@ subjects:
     name: core-test
     namespace: tekton-ci
 ---
-# core-test creates and deletes its probe pods, and issues its own token for client-login's wrong-account-refused
+# core-test creates and deletes its probe pods
+# Issues its own token for client-login's wrong-account-refused
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:

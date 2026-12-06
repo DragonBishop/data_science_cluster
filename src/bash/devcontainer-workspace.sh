@@ -19,7 +19,6 @@ delete_workspace_volume() {
     kubectl delete pv devcontainer-workspace --ignore-not-found --wait
 }
 
-# The k3s role owns the directory itself, so its contents go
 delete_workspace_files() {
     local host_path
     host_path=$(kubectl get configmap cluster-config -n flux-system -o 'jsonpath={.data.DEVCONTAINER_HOST_PATH}')

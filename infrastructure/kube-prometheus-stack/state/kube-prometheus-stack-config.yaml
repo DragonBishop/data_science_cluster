@@ -13,7 +13,7 @@ data:
     svid_key_file_name = "svid_key.pem"
     svid_bundle_file_name = "bundle.pem"
     daemon_mode = true
-  # kube-state-metrics admits only Prometheus; files re-read per connection
+  # kube-state-metrics admits only Prometheus
   kube-state-metrics-web.yaml: |
     tls_server_config:
       cert_file: /svid/svid.pem

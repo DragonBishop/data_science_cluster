@@ -40,7 +40,6 @@
     kind: Pod
   register: trust_rotation_pods
 
-# The Tekton operator and Triggers rewrite their Deployments' pod templates, which removes the restart annotation
 - name: Delete each workload pod the rollout left running so its controller replaces it
   kubernetes.core.k8s:
     state: absent

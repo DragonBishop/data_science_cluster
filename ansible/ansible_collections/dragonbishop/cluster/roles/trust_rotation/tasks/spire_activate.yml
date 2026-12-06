@@ -1,5 +1,4 @@
 ---
-# SPIRE's CA is signed by pki's default issuer, which OpenTofu moves to the newest root
 - name: Wait for pki's default issuer to be the newest root
   ansible.builtin.uri:
     url: https://localhost:8210/v1/pki/ca/pem
