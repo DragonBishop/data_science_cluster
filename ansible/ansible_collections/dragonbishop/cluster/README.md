@@ -74,7 +74,7 @@ uv run ansible-playbook dragonbishop.cluster.workstation_trust --ask-become-pass
 uv run ansible-playbook dragonbishop.cluster.trust_rotation --ask-become-pass
 ```
 
-`just trust-rotate` applies `terraform/openbao` with the `opentofu` role, then runs the `trust_rotation` and `core_test` roles. The `zot_mirror` and `workstation_trust` roles run only when a new generation rolls out ([Operations](https://github.com/DragonBishop/data_science_cluster/blob/main/docs/OPERATIONS.md#rotate-the-pki)).
+`just trust-rotate` applies `terraform/openbao` with the `opentofu` role, then runs the `trust_rotation` and `core_test` roles. The `zot_mirror` and `workstation_trust` roles run only when a new generation rolls out ([Access Policy: Rotate PKI generations](https://github.com/DragonBishop/data_science_cluster/blob/main/docs/ACCESSPOLICY.md#rotate-pki-generations)).
 
 Each role has its own tag, except `zot_mirror` and `core_test`, which carry `flux`. `opentofu` also carries `openbao`:
 

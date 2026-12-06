@@ -21,7 +21,7 @@ Cilium enforces network policy at the eBPF layer, with monitoring provided by Te
 * [Access Policy](docs/ACCESSPOLICY.md)
 * [Backups and Restore](docs/BACKUPS_RESTORE.md)
 * [Changelog](docs/CHANGELOG.md)
-* [Cluster Operations](docs/OPERATIONS.md)
+* [Cluster API Reference](docs/CLUSTER_API.md)
 * [Installation](docs/INSTALLATION.md)
 * [License](LICENSE)
 * [Network Policy](docs/NETWORKPOLICY.md)
@@ -32,9 +32,7 @@ Cilium enforces network policy at the eBPF layer, with monitoring provided by Te
 ## Table of Contents
 
 * [Cluster Architecture](#cluster-architecture)
-  * [Provisioning Tools](#provisioning-tools)
-  * [Source Control](#source-control)
-  * [Cluster Operation Tools](#cluster-operation-tools)
+  * [Cluster Command Interface](#cluster-command-interface)
   * [Host Database Access](#host-database-access)
   * [Platform](#platform)
   * [Networking](#networking)
@@ -43,10 +41,14 @@ Cilium enforces network policy at the eBPF layer, with monitoring provided by Te
   * [Testing](#testing)
   * [Observability](#observability)
   * [Workstation UIs](#workstation-uis)
+* [Host Tooling](#host-tooling)
+  * [Provisioning Tools](#provisioning-tools)
+  * [Source Control](#source-control)
+  * [Cluster Operation Tools](#cluster-operation-tools)
+    * [Required tools](#required-tools)
+    * [Optional tools](#optional-tools)
+    * [In-cluster CLIs](#in-cluster-clis)
 * [Official Documentation](#official-documentation)
-  * [Provisioning Tools](#provisioning-tools-1)
-  * [Source Control](#source-control-1)
-  * [Cluster Operation Tools](#cluster-operation-tools-1)
   * [Host Database Access](#host-database-access-1)
   * [Platform](#platform-1)
   * [Networking](#networking-1)
@@ -62,44 +64,9 @@ Cilium enforces network policy at the eBPF layer, with monitoring provided by Te
 
 Ansible bootstraps one k3s node, and Flux reconciles it from Git. Cilium handles networking, OpenBao supplies secrets and certificates, and CloudNativePG runs PostgreSQL with PostGIS, pgRouting and pgvector. SeaweedFS stores backups, logs, and registry images.
 
-### Provisioning Tools
+### Cluster Command Interface
 
-| Tool | Version / Package | Purpose |
-| --- | --- | --- |
-| Ansible | `ansible-core`, from `uv.lock` | Idempotent cluster bootstrap playbook and host setup (`dragonbishop.cluster.data_cluster`). `just bootstrap` runs it through `uv run` and first installs the collections that the `dragonbishop.cluster` `galaxy.yml` depends on. |
-| Flux CLI | `flux2-cli` / `flux` (the `gotk-components.yaml` Flux Version) | Creates Flux's Git credentials during bootstrap (`flux create secret`), and inspects and reconciles Flux afterwards. |
-| GitHub CLI (`gh`) | `gh` | Fallback GitHub authentication for automated repository access if a GitHub App is not configured. |
-| DuckDB CLI | `.devcontainer/install-tools.sh` | Local analytical SQL over project data, including Parquet files. Version is grouped with the other devcontainer CLI pins in Renovate. |
-| Helm | `helm` | Installs Cilium during bootstrap, before Flux exists, and reads chart metadata for `just preflight`. |
-| OpenTofu | `tofu` (OpenTofu's package repository) | Declarative secrets, PKI engine, and Kubernetes auth management in OpenBao (`terraform/openbao/`). |
-| SeaweedFS CLI (`weed`) | Release binary at the SeaweedFS chart's `appVersion` | Deletes the old OpenBao's S3 users from the SeaweedFS storage `just uninstall` keeps. |
-| uv | `astral-sh/uv` | Builds `.venv` from `uv.lock`, Python included. `just bootstrap` and the dev recipes run through it. |
-
-### Source Control
-
-**Git** initializes a source download for `just setup`:
-
-| Tool | Version / Package | Purpose |
-| --- | --- | --- |
-| Git | `git` | `just setup` runs `git init` in a source download that lacks `.git`. The GitHub CLI fallback reads the `origin` URL. |
-
-### Cluster Operation Tools
-
-#### Required tools
-
-| Tool | Version / Package | Purpose |
-| --- | --- | --- |
-| just | `just` | Command runner orchestrating cluster lifecycle, database, and dev recipes (`justfile`). |
-| kubectl | `v1.37.3` <!-- renovate: datasource=github-releases depName=kubernetes/kubernetes --> | Kubernetes CLI for every cluster operation and recipe. |
-| kubectl cnpg plugin | `kubectl-cnpg` / krew | CloudNativePG status, backups, restarts, and `psql` sessions that run inside the primary pod (`kubectl cnpg ...`). |
-
-#### Optional tools
-
-| Tool | Version / Package | Purpose |
-| --- | --- | --- |
-| fzf | `fzf` | Interactive pod picker for `just fuzzypods`. |
-| bats-core | `bats` | Runs the bash scripts' tests in `tests/bash/` (`just test-bash`). |
-| Tekton CLI (`tkn`) | `tektoncd-cli` | Starts and follows PipelineRuns for `just core-test` and `just image-build`. |
+Cluster management spans several interfaces. Ansible bootstraps the host and cluster. OpenTofu configures OpenBao, Flux reconciles Git, and Kubernetes APIs manage running resources. The Justfile brings repeatable provisioning, lifecycle, database, diagnostic, and development workflows together. The [Cluster API Reference](docs/CLUSTER_API.md) documents recipe contracts, Gateway routes, and service endpoints. [Installation](docs/INSTALLATION.md) covers host setup.
 
 ### Host Database Access
 
@@ -178,7 +145,7 @@ The Gateway API's kinds:
 | PostGIS extension image | `3.7.0-19-trixie` <!-- renovate: datasource=docker depName=ghcr.io/cloudnative-pg/postgis-extension --> | PostGIS extension the Cluster mounts from `ImageCatalog` `postgres`. |
 | PostgreSQL image | `19.0-minimal-trixie` <!-- renovate: datasource=docker depName=ghcr.io/cloudnative-pg/postgresql --> | PostgreSQL `minimal` operand image. |
 | SeaweedFS | `4.56.0` <!-- renovate: datasource=helm depName=seaweedfs registryUrl=https://seaweedfs.github.io/seaweedfs/helm --> | In-cluster all-in-one S3-compatible object store with TLS issued by `openbao-pki-issuer`. CNPG streams WAL and writes scheduled base backups to it over HTTPS (`https://seaweedfs-all-in-one.seaweedfs.svc:9000`). Its IAM API lets OpenBao create and delete Barman's key pairs. |
-| Zot | `0.1.137` <!-- renovate: datasource=helm depName=zot registryUrl=https://zotregistry.dev/helm-charts --> | OCI registry in `zot`. Stores images in the SeaweedFS bucket `zot` and serves them at `zot.${INTERNAL_DOMAIN}` through the shared Gateway. Acts as a pull-through cache for ghcr.io, docker.io, quay.io and registry.k8s.io. k3s's containerd resolves image pulls for those four registries through it. `tekton-builder` may push to `images/**` and `dev/**`. Each `images/**` repository keeps its 10 newest tags. Its web UI browses repositories and tags at the same address (`just ui zot`). S3 credentials and the push htpasswd come from the CSI driver; a `credential-watch` sidecar restarts the pod when the S3 key pair rotates. |
+| Zot | `0.1.137` <!-- renovate: datasource=helm depName=zot registryUrl=https://zotregistry.dev/helm-charts --> | Zot is the OCI registry in namespace `zot`. It stores images in the SeaweedFS bucket `zot` and serves them at `zot.${INTERNAL_DOMAIN}` through the shared Gateway. It caches pulls from ghcr.io, docker.io, quay.io, and registry.k8s.io, and k3s containerd resolves pulls for those registries through Zot. `tekton-builder` can push to `images/**` and `dev/**`. Each `images/**` repository retains its 10 newest tags. The web UI at the same address (`just ui zot`) browses repositories and tags. The CSI driver provides S3 credentials and push htpasswd data. A `credential-watch` sidecar restarts the pod when the S3 key pair rotates. |
 
 ### Testing
 
@@ -211,53 +178,68 @@ The **Tekton Operator** installs **Tekton Pipelines** and **Tekton Triggers**, w
 
 ### Workstation UIs
 
-These are the graphical tools for the cluster on the workstation. Each opens in a browser or in VS Code's Simple Browser except Headlamp, which is a desktop app. Their names resolve and their certificates verify after `just workstation-trust` ([Access Policy](docs/ACCESSPOLICY.md#workstation-trust)).
-
-Hubble UI and the Tekton Dashboard serve plain HTTP without authentication, so each pod gets a `localhost-tls` container: Ghostunnel serving HTTPS from a `localhost` certificate (desktop CA) and forwarding locally to the UI. A CiliumLocalRedirectPolicy sends the workstation's `127.0.0.1:12000` (Hubble UI) or `127.0.0.1:12001` (Tekton Dashboard) to that container. Both are reachable from the local workstation only.
-
-| UI | Version | Address | Description |
-| --- | --- | --- | --- |
-| Grafana | Same as kube-prometheus-stack | `https://grafana.cluster.internal` (`just ui grafana`) | Dashboards, logs and alerts, through the shared Gateway with its certificate from the desktop CA. Grafana has its own login. |
-| Headlamp | Desktop app | `~/.kube/config` | Kubernetes GUI on the host, reading the admin kubeconfig. Its plugins assist with cluster management. A cluster name set in Headlamp lasts until the next bootstrap. |
-| Hubble UI | Via Cilium | `https://localhost:12000` (`just ui hubble`) | Service map and flow browser, through its `localhost-tls` container. |
-| OpenBao UI | Same as OpenBao | `https://localhost:8210/ui` (`just ui openbao`) | OpenBao's own UI through its existing loopback redirect, serving its own certificate from the name-constrained `openbao-local-ca`. OpenBao has its own login. |
-| Prometheus | Same as kube-prometheus-stack | `https://localhost:12002` (`just ui prometheus`) | Prometheus's own UI and HTTP API through a loopback redirect, serving its certificate from the desktop CA. Query the time series database at `https://localhost:12002/api/v1/` from any client that uses the system trust store. It does not ask for a login. |
-| SeaweedFS admin UI | Same as SeaweedFS | `https://localhost:12003` (`just ui seaweedfs`) | SeaweedFS's web admin interface for buckets, S3 users and the cluster's volumes. It serves HTTPS itself with its certificate from the desktop CA. Its login is the password you typed at the bootstrap prompt. |
-| Tekton Dashboard | Bundled with the Tekton Operator | `https://localhost:12001` (`just ui tekton`) | View, start, rerun and cancel Pipelines and runs, and read their logs, through its `localhost-tls` container. |
-| Zot UI | Same as Zot | `https://zot.cluster.internal` (`just ui zot`) | Zot's own UI for browsing repositories, tags and manifests, through the shared Gateway with its certificate from the desktop CA. Reading needs no login. |
+Grafana, Hubble, OpenBao, Prometheus, SeaweedFS, Tekton and Zot provide workstation interfaces. The [Cluster API Reference](docs/CLUSTER_API.md#workstation-ui-and-service-endpoints) lists their addresses and access methods. `just workstation-trust` configures workstation name resolution and certificate trust ([Access Policy](docs/ACCESSPOLICY.md#workstation-trust)). Headlamp is an optional desktop Kubernetes client.
 
 ---
 
-## Official Documentation
+## Host Tooling
+
+The [Cluster API Reference](docs/CLUSTER_API.md) defines recipe arguments, execution contexts, and in-cluster CLI alternatives. [Installation](docs/INSTALLATION.md#host-tooling) covers host requirements, installation methods, and platform-specific version guidance.
 
 ### Provisioning Tools
 
-| Tool | Documentation |
-| --- | --- |
-| Ansible | [https://docs.ansible.com/](https://docs.ansible.com/) |
-| Flux CLI | [https://fluxcd.io/flux/cmd/](https://fluxcd.io/flux/cmd/) |
-| GitHub CLI (`gh`) | [https://cli.github.com/manual/](https://cli.github.com/manual/) |
-| Helm | [https://helm.sh/docs/](https://helm.sh/docs/) |
-| OpenTofu | [https://opentofu.org/docs/](https://opentofu.org/docs/) |
-| SeaweedFS CLI (`weed`) | [https://github.com/seaweedfs/seaweedfs/wiki](https://github.com/seaweedfs/seaweedfs/wiki) |
-| uv | [https://docs.astral.sh/uv/](https://docs.astral.sh/uv/) |
+| Tool | Version / package | Purpose |
+| --- | --- | --- |
+| [Ansible](https://docs.ansible.com/) | `ansible-core` from `uv.lock` | Runs the `dragonbishop.cluster` bootstrap, workstation-trust, and PKI rotation playbooks through `just`. `just bootstrap` installs collection dependencies first. |
+| [Flux CLI](https://fluxcd.io/flux/cmd/) | `flux` at the version in `gotk-components.yaml` | Creates Flux Git credentials during bootstrap and renders, inspects, and reconciles resources. |
+| [GitHub CLI (`gh`)](https://cli.github.com/manual/) | `gh` | Conditional fallback authentication for Flux when a GitHub App is not configured. |
+| [Helm](https://helm.sh/docs/) | `helm` | Installs Cilium before Flux exists and reads chart metadata for `just preflight`. |
+| [OpenTofu](https://opentofu.org/docs/) | `tofu` | The Ansible `opentofu` role applies `terraform/openbao/` to manage OpenBao secrets, PKI, and Kubernetes auth. |
+| [uv](https://docs.astral.sh/uv/) | `astral-sh/uv` | Builds `.venv` from `uv.lock`, including Python, and runs Ansible and repository development commands. |
 
 ### Source Control
 
-| Tool | Documentation |
-| --- | --- |
-| Git | [https://git-scm.com/doc](https://git-scm.com/doc) |
+| Tool | Version / package | Purpose |
+| --- | --- | --- |
+| [Git](https://git-scm.com/doc) | `git` | Supports repository workflows and `just setup`. The GitHub CLI fallback reads the clone's `origin` URL. |
 
 ### Cluster Operation Tools
 
-| Tool | Documentation |
+#### Required tools
+
+| Tool | Version / package | Purpose |
+| --- | --- | --- |
+| [just](https://just.systems/man/en/) | `just` | Runs the cluster command API defined in `justfile`. |
+| [kubectl](https://kubernetes.io/docs/reference/kubectl/) | `kubectl` at `KUBECTL_VERSION` in `infrastructure/cluster-config/versions.yaml` | Kubernetes transport for cluster recipes and in-pod CLI wrappers. |
+| [kubectl cnpg plugin](https://cloudnative-pg.io/documentation/current/kubectl-plugin/) | `kubectl-cnpg` | CNPG status, lifecycle, backup, and interactive `psql` operations used by cluster recipes. |
+
+#### Optional tools
+
+| Tool | Version / package | Purpose |
+| --- | --- | --- |
+| [DuckDB CLI](https://duckdb.org/docs/stable/clients/cli/overview) | `.devcontainer/install-tools.sh` pin | Optional local analytical SQL over project data, including Parquet files. |
+| [fzf](https://junegunn.github.io/fzf/) | `fzf` | Interactive pod picker for `just fuzzypods`. |
+| [bats-core](https://bats-core.readthedocs.io/) | `bats` | Runs shell-script checks with `just test-bash`. |
+| [SeaweedFS CLI (`weed`)](https://github.com/seaweedfs/seaweedfs/wiki) | Release binary matching the chart `appVersion` | Needed by `just uninstall` when retaining SeaweedFS data so it can clean up S3 users after the service pod is gone. |
+| [Grafana LogCLI](https://grafana.com/docs/loki/latest/query/logcli/getting-started/) | `logcli` matching the deployed Loki version | Optional direct Loki queries. Grafana also provides log queries. |
+| [K9s](https://k9scli.io/topics/install/) / [Headlamp](https://headlamp.dev/docs/latest/) | Optional workstation clients | Interactive Kubernetes browsing. The Justfile does not require them. |
+
+`just preflight` reports missing `fzf`, `bats`, `weed`, `logcli`, and `k9s` as warnings.
+
+#### In-cluster CLIs
+
+The Justfile runs these service-matched binaries in their owning pods, so they do not need host installations. Host `kubectl` remains the transport. `weed` is the exception when `just uninstall` must clean retained SeaweedFS storage after removing the cluster.
+
+| CLI | Just recipe |
 | --- | --- |
-| bats-core | [https://bats-core.readthedocs.io/](https://bats-core.readthedocs.io/) |
-| fzf | [https://junegunn.github.io/fzf/](https://junegunn.github.io/fzf/) |
-| just | [https://just.systems/man/en/](https://just.systems/man/en/) |
-| kubectl | [https://kubernetes.io/docs/reference/kubectl/](https://kubernetes.io/docs/reference/kubectl/) |
-| kubectl cnpg plugin | [https://cloudnative-pg.io/documentation/current/kubectl-plugin/](https://cloudnative-pg.io/documentation/current/kubectl-plugin/) |
-| Tekton CLI (`tkn`) | [https://tekton.dev/docs/cli/](https://tekton.dev/docs/cli/) |
+| `cilium`, `cilium-dbg`, `hubble` | `just cilium-agent`, `just cilium-dbg`, `just hubble` |
+| `tetra` | `just tetra` |
+| `promtool`, `amtool` | `just promtool`, `just amtool` |
+| `bao` | `just bao`, `just bao-shell` |
+| `pg_dump`, `pg_restore` | `just pg-dump`, `just pg-restore`, `just dump` |
+| `weed` | `just weed` while the SeaweedFS pod is running |
+
+## Official Documentation
 
 ### Host Database Access
 

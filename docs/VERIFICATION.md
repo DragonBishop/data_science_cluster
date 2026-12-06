@@ -13,7 +13,7 @@
   * [Gateway TCPRoute Binding](#gateway-tcproute-binding)
   * [Restored Schemas (if migrating data)](#restored-schemas-if-migrating-data)
 * [Verify Gateway Routing](#verify-gateway-routing)
-* [Hubble Observability Access](#hubble-observability-access)
+* [Workstation Access](#workstation-access)
 * [Verify Observability](#verify-observability)
 * [Host Firewall Network Checks](#host-firewall-network-checks)
 * [Verify Certificate Issuance](#verify-certificate-issuance)
@@ -135,25 +135,11 @@ In `cluster-default`, the ingress rule selecting all pods should allow `host`. T
 
 ---
 
-## Hubble Observability Access
+## Workstation Access
 
-Verify network visibility with the Hubble CLI:
+The [Cluster API Reference](CLUSTER_API.md#workstation-ui-and-service-endpoints) lists workstation endpoints, opening methods, and access requirements. After `just workstation-trust`, verify that the hostname resolves, its certificate chains to the installed CA, and the application presents its expected sign-in page or content. These checks validate the workstation path. They complement the service and network checks in this guide.
 
-* **CLI Flow Streaming**: `just hubble status` and `just hubble observe --follow` run the Hubble CLI inside the Cilium agent and stream its flows.
-* **Hubble UI**: `just ui hubble` opens `https://localhost:12000`, whose service map shows live flows.
-
-## Workstation UIs
-
-After `just workstation-trust`, each of these opens without a certificate warning in a browser and in VS Code's Simple Browser:
-
-| UI | Command | Expected result |
-| --- | --- | --- |
-| Hubble UI | `just ui hubble` | The namespace list and a live service map |
-| Tekton Dashboard | `just ui tekton` | PipelineRuns in `tekton-ci` |
-| OpenBao UI | `just ui openbao` | OpenBao's sign-in page |
-| SeaweedFS admin UI | `just ui seaweedfs` | The admin UI's sign-in page |
-| Grafana | `https://grafana.<INTERNAL_DOMAIN>` | Grafana's sign-in page |
-| Zot UI | `just ui zot` | The repository list, browsable without a login |
+For live flow diagnosis, use the Hubble methods documented in the [Cluster API Reference](CLUSTER_API.md#in-cluster-cli-wrappers). Verify that the UI is reachable and shows namespaces and flows when validating Hubble access.
 
 The installed anchors carry only their permitted names:
 
@@ -204,8 +190,7 @@ Run these checks before changing the firewall and repeat them afterward. Compare
 
 ```bash
 kubectl get pods -n kube-system -l k8s-app=hubble-relay
-kubectl exec -n kube-system ds/cilium -c cilium-agent -- \
-  hubble observe --since 5m --from-label k8s-app=hubble-relay --to-port 4244 --last 3
+just hubble observe --since 5m --from-label k8s-app=hubble-relay --to-port 4244 --last 3
 
 curl --fail --silent --show-error --max-time 10 \
   --cacert <(kubectl get configmap -n openbao openbao-ca-bundle -o jsonpath='{.data.ca\.crt}') \
