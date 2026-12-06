@@ -49,7 +49,7 @@ data:
   POSTGRES_IMAGE_TAG: "19.0-minimal-trixie"
   POSTGRES_MAJOR: "19"
   # renovate: datasource=helm depName=seaweedfs registryUrl=https://seaweedfs.github.io/seaweedfs/helm
-  SEAWEEDFS_VERSION: "4.55.0"
+  SEAWEEDFS_VERSION: "4.56.0"
   # renovate: datasource=helm depName=secrets-store-csi-driver registryUrl=https://kubernetes-sigs.github.io/secrets-store-csi-driver/charts
   SECRETS_STORE_CSI_DRIVER_VERSION: "1.6.2"
   # renovate: datasource=docker depName=ghcr.io/spiffe/spiffe-helper
