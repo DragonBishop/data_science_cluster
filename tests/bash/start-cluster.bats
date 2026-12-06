@@ -31,6 +31,7 @@ case "$*" in
     config\ view\ --raw\ -o\ jsonpath=*-data}) printf 'cGVt' ;;
     config\ set-*) [ "${WORKSTATION_KUBECONFIG_WRITABLE:-yes}" = yes ] ;;
     'get nodes -o jsonpath={.items[*].metadata.name}') printf 'node-1\n' ;;
+    'get pods -A --field-selector=status.phase=Failed -o jsonpath='*) printf '%s' "${REJECTED_PODS:-}" ;;
     'exec -n openbao openbao-0 -- bao status -format=json')
         if [ "$BAO_STATE" = sealed ]; then exit 2; fi
         exit 0
@@ -92,6 +93,16 @@ EOF
     [ "$status" -eq 1 ]
     [[ "$output" == *"scheduled backups remain suspended"* ]]
     assert_no_call 'kubectl patch scheduledbackup/nightly -n databases --type merge -p {"spec":{"suspend":false}}'
+}
+
+@test "start deletes the pods the kubelet rejected at shutdown" {
+    export REJECTED_PODS=$'kube-system cilium-operator-1\nkube-system cilium-operator-2\n'
+
+    run "$BATS_TEST_DIRNAME/../../src/bash/start-cluster.sh"
+
+    [ "$status" -eq 0 ]
+    assert_call 'kubectl delete pod cilium-operator-1 -n kube-system'
+    assert_call 'kubectl delete pod cilium-operator-2 -n kube-system'
 }
 
 @test "a sealed OpenBao makes start report failure" {

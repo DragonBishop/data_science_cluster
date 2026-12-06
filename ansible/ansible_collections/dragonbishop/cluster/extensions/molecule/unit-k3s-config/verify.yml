@@ -56,12 +56,13 @@
         that:
           - k3s_config['secrets-encryption']
         fail_msg: Encryption at rest is not enabled.
-    - name: It should stop pods gracefully when the host shuts down
+    - name: It should give PostgreSQL time to shut down cleanly when the host shuts down
       ansible.builtin.assert:
         that:
           - "'config=/etc/rancher/k3s/kubelet.conf' in k3s_config['kubelet-arg']"
-          - kubelet_config.shutdownGracePeriod == '30s'
-        fail_msg: The kubelet does not stop pods before the host shuts down.
+          - kubelet_config.shutdownGracePeriod == '90s'
+          - kubelet_config.shutdownGracePeriodCriticalPods == '10s'
+        fail_msg: A host shutdown stops PostgreSQL before it finishes shutting down.
     - name: It should remove images unused for KUBELET_IMAGE_MAXIMUM_GC_AGE
       ansible.builtin.assert:
         that:

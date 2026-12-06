@@ -38,7 +38,7 @@
   become: true
   notify: Restart k3s
 
-# Pods stopped at shutdown are replaced on start with fresh CSI mounts
+# Regular pods get 80s to stop at shutdown, past PostgreSQL's 60s stopDelay
 - name: Write the kubelet config
   ansible.builtin.copy:
     dest: /etc/rancher/k3s/kubelet.conf
@@ -46,7 +46,7 @@
     content: |
       apiVersion: kubelet.config.k8s.io/v1beta1
       kind: KubeletConfiguration
-      shutdownGracePeriod: 30s
+      shutdownGracePeriod: 90s
       shutdownGracePeriodCriticalPods: 10s
       imageMaximumGCAge: {{ k3s_image_maximum_gc_age }}
   become: true
