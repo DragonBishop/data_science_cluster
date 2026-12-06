@@ -1,3 +1,54 @@
+## [3.1.0](https://github.com/DragonBishop/data_science_cluster/compare/v3.0.0...v3.1.0) - 2026-12-06
+
+### 🚀 Features
+
+- *(bash)* Use promtool to read status metrics split between node and cluster resources ([23967e3](https://github.com/DragonBishop/data_science_cluster/commit/23967e39ed9c0de111ff622c8388308b0c64f5a7))
+- *(k3s)* Keep names clients store in the workstation kubeconfig ([a24b412](https://github.com/DragonBishop/data_science_cluster/commit/a24b4123e9630e3029d212d5f2c87fa5b870111c))
+- *(databases)* Declare the owner roles as CNPG DatabaseRoles ([9a68f8e](https://github.com/DragonBishop/data_science_cluster/commit/9a68f8e07f220bf5cbabeda7ff98fe1af09c3ae1))
+- *(databases)* Run PostgreSQL on the CNPG minimal image with extension images ([5c7a216](https://github.com/DragonBishop/data_science_cluster/commit/5c7a216d2ae1777c7a494f81e9e7fee5fabbfc10))
+
+### 🐛 Bug Fixes
+
+- *(ansible)* Ask for the bootstrap secrets first and report only OpenBao's credentials ([bda1f9c](https://github.com/DragonBishop/data_science_cluster/commit/bda1f9cdaf5878085e07ad2301139ef6a1de6761))
+- *(workstation-trust)* Accept y/n answers and write the Postgres CA ([7745a80](https://github.com/DragonBishop/data_science_cluster/commit/7745a80ce69efb5466e7aea8c4c8e64429974290))
+- *(image-build)* Get image-build through fetch, plan and build ([175c445](https://github.com/DragonBishop/data_science_cluster/commit/175c445b158e28a739e075990ed82d895dcacf16))
+- *(devcontainer)* Clear the image-build scan findings ([f9dbec7](https://github.com/DragonBishop/data_science_cluster/commit/f9dbec71d43c49f1829f082218a260d26fcc2bb9))
+- *(bash)* Wait for the CNPG operator before resuming scheduled backups ([a7befdd](https://github.com/DragonBishop/data_science_cluster/commit/a7befdda348c054887f4616b13cd64215729e0a0))
+- *(openbao)* Warn that lost seal keys and tokens lock out OpenBao ([1909109](https://github.com/DragonBishop/data_science_cluster/commit/1909109fe00a2ff37f647f230a06472765666499))
+- *(databases)* Let Flux remove Cluster fields the bootstrap Job created ([8420577](https://github.com/DragonBishop/data_science_cluster/commit/8420577d68025e2f4fbec981cf595547bc5adb7d))
+- *(k3s)* Give PostgreSQL time to stop at a host shutdown ([0499ed6](https://github.com/DragonBishop/data_science_cluster/commit/0499ed6f45ad38e6fae986f41c354e3856bf9dd1))
+- *(k3s)* Preserve workstation kubeconfig metadata ([3929c58](https://github.com/DragonBishop/data_science_cluster/commit/3929c58894f15ac05105fddfacfdf39249c9c394))
+- *(shellcheck)* Avoid grep pipelines under pipefail ([4a53c4c](https://github.com/DragonBishop/data_science_cluster/commit/4a53c4c646fa1ca4c48868aaa5173d8473f20911))
+
+### 📚 Documentation
+
+- Describe the up-front prompts, the trust answers and the Postgres CA file ([92915ed](https://github.com/DragonBishop/data_science_cluster/commit/92915ed65517d4755b40d1e5c0e2c181867d403c))
+- Describe ansible-core, Python 3.15, the collection requirements and the image-build SVID name ([1155409](https://github.com/DragonBishop/data_science_cluster/commit/1155409521bcc2d39b3af6f670e1d093d1e8acbb))
+- Show dnf errors in the config-manager install step ([d7d6086](https://github.com/DragonBishop/data_science_cluster/commit/d7d60860ead3308e7681f7669020ace4d0412d61))
+- Describe the CNPG resources, per-OS e2e and workstation kubeconfig ([8553f35](https://github.com/DragonBishop/data_science_cluster/commit/8553f35ae16256afa3b84126c538645069e92cb2))
+
+### ♻️ Refactor
+
+- *(ansible)* Remove the SPIRE rotation diagnostics ([7997d3d](https://github.com/DragonBishop/data_science_cluster/commit/7997d3d7dd7c06786563ba502912daa684202bf6))
+- *(ansible)* Run the bootstrap and rotation playbooks as role lists ([850f6d0](https://github.com/DragonBishop/data_science_cluster/commit/850f6d0739551a299db82d8e55335009781c6bc9))
+- *(bash)* Hibernate and resume postgres-cluster with kubectl cnpg ([9728c60](https://github.com/DragonBishop/data_science_cluster/commit/9728c6050ddbee5ab6c0475f4c3174b0cc6ec5b2))
+- *(databases)* Split databases-backups.yaml by resource ([1189c54](https://github.com/DragonBishop/data_science_cluster/commit/1189c545b05f5506261512e041b1de82484b8f8a))
+
+### 🧪 Testing
+
+- *(molecule)* Streamline PKI rotation checks ([bdf0c53](https://github.com/DragonBishop/data_science_cluster/commit/bdf0c5315171d7303e31e9ce48d91470c5be254f))
+- *(ansible)* Add cluster playbook syntax check ([4e43ff8](https://github.com/DragonBishop/data_science_cluster/commit/4e43ff8ed7ee6e3c0afaff280b9f570a34159af0))
+
+### ⚙️ Miscellaneous Tasks
+
+- Test the OpenBao credentials handler and switch the devcontainers to ty ([2ba09d1](https://github.com/DragonBishop/data_science_cluster/commit/2ba09d1979e3d2ca7e867e898a5b69dd20655256))
+- Trim comments across repository ([d7e8471](https://github.com/DragonBishop/data_science_cluster/commit/d7e847106d7540e3ce7a77f377e56b45b269d5ee))
+- Add cluster-tools, cluster-test and cluster-diagnostics actions ([1ffd77c](https://github.com/DragonBishop/data_science_cluster/commit/1ffd77c89b01336c2fc3a8b6c63c028825f86fb0))
+- Add cluster-vm-start and cluster-vm-load actions ([084f295](https://github.com/DragonBishop/data_science_cluster/commit/084f295c767768212e8f5ae18066fc76f49ba8e5))
+- Replace e2e.yml with per-OS e2e workflows ([d3c508e](https://github.com/DragonBishop/data_science_cluster/commit/d3c508ef381633462c9adfc34af2f59d47251613))
+- Run ZAP from a cluster-zap action ([39b0cc1](https://github.com/DragonBishop/data_science_cluster/commit/39b0cc12b208d936732cddc7664aaddc8c83fdb5))
+- *(renovate)* Group updates by component area ([6c55f2a](https://github.com/DragonBishop/data_science_cluster/commit/6c55f2a833bd15fedeecf407a38d0e6ce003cf1e))
+
 ## [3.0.0](https://github.com/DragonBishop/data_science_cluster/compare/v2.9.0...v3.0.0) - 2026-12-01
 
 ### 🚀 Features
