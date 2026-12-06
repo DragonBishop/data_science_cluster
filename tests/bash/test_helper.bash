@@ -1,12 +1,15 @@
 #!/usr/bin/env bash
 
+# Tests never reach the user's home directory or kubeconfig
 isolate_path() {
     local tool tool_path
     local bin="$BATS_TEST_TMPDIR/bin"
+    export HOME="$BATS_TEST_TMPDIR"
+    export KUBECONFIG="$BATS_TEST_TMPDIR/.kube/config"
     REPO_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
     export REPO_ROOT
     mkdir -p "$bin" "$BATS_TEST_TMPDIR/fakes"
-    for tool in bash awk sed grep sort head tail tr cat cut mktemp dirname basename rm chmod; do
+    for tool in bash awk sed grep sort head tail tr cat cut mktemp dirname basename rm chmod base64; do
         tool_path=$(type -P "$tool")
         ln -s "$tool_path" "$bin/$tool"
     done

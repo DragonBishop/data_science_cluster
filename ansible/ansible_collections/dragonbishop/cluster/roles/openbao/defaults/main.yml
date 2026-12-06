@@ -1,4 +1,3 @@
 ---
-# Optional for first install; required to restore a missing Secret with existing storage.
-# An existing Secret remains authoritative and is never overwritten here.
+# Optional for first install.
 openbao_seal_key: "{{ lookup('ansible.builtin.env', 'OPENBAO_SEAL_KEY') }}"

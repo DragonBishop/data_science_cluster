@@ -38,7 +38,7 @@ spec:
     - name: containers-config
       configMap:
         name: image-build-config
-  # Rootless, so Buildah 1.44+ can mount its build-context overlay
+  # Rootless allows Buildah 1.44+ to mount its build-context overlay
   stepTemplate:
     workingDir: $(workspaces.source.path)
     securityContext:
@@ -231,7 +231,7 @@ spec:
           --user "tekton-builder:$(< /login/password)" --header "Accept: application/vnd.oci.image.manifest.v1+json" \
           --output /var/tmp/manifest.json "https://$ZOT/v2/images/$IMAGE_NAME/manifests/$TAG"
 
-    # The same manifest bytes under latest, so both tags name one image
+    # Both tags name one image
     - name: tag-latest
       image: alpine/k8s:${ALPINE_K8S_VERSION}
       env:

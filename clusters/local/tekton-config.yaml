@@ -9,7 +9,6 @@ spec:
   dependsOn:
     - name: tekton-operator
     - name: cluster-config
-    # openbao-desktop-issuer signs the Dashboard's certificate
     - name: openbao
   sourceRef:
     kind: GitRepository

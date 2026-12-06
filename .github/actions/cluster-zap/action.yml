@@ -1,0 +1,38 @@
+name: cluster-zap
+description: Scans the cluster's web UIs with ZAP's automation plan and adds the report to the job summary.
+
+runs:
+  using: composite
+  steps:
+    - name: Read the cluster's internal domain
+      id: cluster
+      shell: bash
+      run: echo "internal-domain=$(yq '.data.INTERNAL_DOMAIN' infrastructure/cluster-config/networking.yaml)" >> "$GITHUB_OUTPUT"
+
+    # The ZAP container's user writes the report here
+    - name: Make the report folder
+      shell: bash
+      run: install -d -m 777 "$RUNNER_TEMP/zap-report"
+
+    # The host network gives ZAP the runner's /etc/hosts, where the playbook put the Gateway hostnames
+    - name: Run the ZAP plan
+      shell: bash
+      env:
+        # renovate: datasource=docker depName=ghcr.io/zaproxy/zaproxy
+        ZAP_VERSION: 2.17.1
+        INTERNAL_DOMAIN: ${{ steps.cluster.outputs.internal-domain }}
+      run: |
+        GRAFANA_ADMIN_USER="$(kubectl -n observability get secret grafana-admin -o go-template='{{index .data "admin-user" | base64decode}}')"
+        GRAFANA_ADMIN_PASSWORD="$(kubectl -n observability get secret grafana-admin -o go-template='{{index .data "admin-password" | base64decode}}')"
+        echo "::add-mask::$GRAFANA_ADMIN_PASSWORD"
+        export GRAFANA_ADMIN_USER GRAFANA_ADMIN_PASSWORD
+        docker run --rm --network host \
+          --volume "$GITHUB_ACTION_PATH/zap-plan.yaml:/zap/plan/zap-plan.yaml:ro" \
+          --volume "$RUNNER_TEMP/zap-report:/zap/wrk:rw" \
+          --env INTERNAL_DOMAIN --env GRAFANA_ADMIN_USER --env GRAFANA_ADMIN_PASSWORD \
+          "ghcr.io/zaproxy/zaproxy:$ZAP_VERSION" zap.sh -cmd -autorun /zap/plan/zap-plan.yaml
+
+    - name: Add the ZAP report to the job summary
+      if: always()
+      shell: bash
+      run: cat "$RUNNER_TEMP/zap-report/zap-report.md" >> "$GITHUB_STEP_SUMMARY"

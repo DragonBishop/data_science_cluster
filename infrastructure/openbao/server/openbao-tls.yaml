@@ -31,7 +31,7 @@ spec:
 apiVersion: trust.cert-manager.io/v1alpha1
 kind: Bundle
 metadata:
-  name: openbao-ca-bundle           # Target ConfigMaps use this name
+  name: openbao-ca-bundle
 spec:
   sources:
     - secret:
@@ -47,7 +47,7 @@ spec:
 apiVersion: trust.cert-manager.io/v1alpha1
 kind: Bundle
 metadata:
-  name: openbao-root-ca             # Target ConfigMaps use this name
+  name: openbao-root-ca
 spec:
   sources:
     # OpenTofu writes every live PKI root here

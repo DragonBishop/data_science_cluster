@@ -32,6 +32,6 @@
   roles:
     - dragonbishop.cluster.opentofu
     - dragonbishop.cluster.trust_rotation
-    - dragonbishop.cluster.zot_mirror
+    - { role: dragonbishop.cluster.zot_mirror, when: trust_rotation_rolling_out }
     - { role: dragonbishop.cluster.core_test, when: not flux_ci_managed_tests }
-    - dragonbishop.cluster.workstation_trust
+    - { role: dragonbishop.cluster.workstation_trust, when: trust_rotation_rolling_out }

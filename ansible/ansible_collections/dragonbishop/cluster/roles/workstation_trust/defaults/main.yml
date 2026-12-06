@@ -16,7 +16,6 @@ workstation_trust_nss_tools_packages:
   Debian: libnss3-tools
   Archlinux: nss
   Cachyos: nss
-# Chromium prefers the legacy path when present
 workstation_trust_chromium_legacy_nssdb: "{{ ansible_facts.env.HOME }}/.pki/nssdb"
 workstation_trust_chromium_nssdb_default: "{{ ansible_facts.env.HOME }}/.local/share/pki/nssdb"
 workstation_trust_firefox_policy_file: >-

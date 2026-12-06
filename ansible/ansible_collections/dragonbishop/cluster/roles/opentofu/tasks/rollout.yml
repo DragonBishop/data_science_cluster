@@ -1,5 +1,4 @@
 ---
-# On a fresh cluster Flux deploys both UIs after this role, with the typed passwords
 - name: Move Grafana to the typed admin password
   when: opentofu_grafana_admin_changed
   block:
@@ -10,7 +9,6 @@
         name: kube-prometheus-stack-grafana
       register: opentofu_grafana_deployment
 
-    # Grafana reads its admin password from the Secret on first start
     - name: Set Grafana's stored admin password to the typed one
       ansible.builtin.command:
         argv: [kubectl, exec, -i, -n, observability, deploy/kube-prometheus-stack-grafana, -c, grafana, --,

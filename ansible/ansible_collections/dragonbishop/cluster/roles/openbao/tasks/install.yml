@@ -5,7 +5,6 @@
     release_namespace: "{{ openbao_namespace }}"
   register: openbao_release
 
-# A sealed OpenBao never turns Ready; Helm doesn't wait for it
 - name: Install the OpenBao server
   kubernetes.core.helm:
     name: openbao

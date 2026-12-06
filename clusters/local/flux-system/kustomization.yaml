@@ -109,7 +109,7 @@ patches:
     - op: add
       path: /spec/template/spec/containers/0/args/-
       value: --authorized-notifier-spiffe-id=spiffe://cluster.internal/ns/flux-system/sa/helm-controller
-# Metrics stay on loopback behind Ghostunnel
+# Metrics Ghostunnel
 - target:
     kind: Deployment
     name: (source-controller|kustomize-controller|helm-controller|notification-controller)
@@ -117,7 +117,7 @@ patches:
     - op: add
       path: /spec/template/spec/containers/0/args/-
       value: --metrics-addr=127.0.0.1:8080
-# openbao-root-ca Secret target for Provider el-flux-events
+# Secret target for Provider el-flux-events
 - target:
     kind: Namespace
     name: flux-system

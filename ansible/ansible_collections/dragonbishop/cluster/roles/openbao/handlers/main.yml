@@ -2,7 +2,7 @@
 - name: Report OpenBao credentials
   ansible.builtin.debug:
     msg:
-      - Store these in your external secret store.
+      - ⚠️ Store keys and tokens securely or risk losing Bao access and integrity.
       - "Seal Key:"
       - "{{ openbao_effective_seal_key | default('Not generated') }}"
       - "Root Token:"

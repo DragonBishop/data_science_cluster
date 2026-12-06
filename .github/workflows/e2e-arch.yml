@@ -1,0 +1,73 @@
+name: e2e-arch
+
+on:
+  workflow_dispatch:
+  pull_request:
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-arch-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  e2e-scope:
+    if: ${{ github.event_name == 'pull_request' }}
+    permissions:
+      contents: read
+      pull-requests: read
+    uses: $/.github/workflows/e2e-scope.yml
+
+  bootstrap-arch:
+    needs: e2e-scope
+    if: ${{ !cancelled() && needs.e2e-scope.outputs.skip != 'true' }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 90
+    env:
+      ON_NODE: ssh lima-node
+      REPO_DIR: repo
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install the cluster's tools
+        uses: $/.github/actions/cluster-tools
+
+      - name: Start the Arch VM
+        uses: $/.github/actions/cluster-vm-start
+        with:
+          template: archlinux
+
+      - name: Install the VM's packages
+        run: $ON_NODE sudo pacman -Syu --needed --noconfirm rsync ufw git gnupg jq openssl
+
+      # pacman -Syu removes the running kernel's modules
+      - name: Reboot the VM into the upgraded kernel
+        run: limactl stop node && limactl start node
+
+      - name: Turn on ufw in the VM
+        run: |
+          $ON_NODE sudo ufw allow 22/tcp
+          $ON_NODE sudo systemctl enable --now ufw
+          $ON_NODE sudo ufw --force enable
+
+      - name: Load the VM
+        uses: $/.github/actions/cluster-vm-load
+
+      - name: Bootstrap and test the cluster
+        uses: $/.github/actions/cluster-test
+        with:
+          flux-github-app-id: ${{ secrets.FLUX_GITHUB_APP_ID }}
+          flux-github-app-installation-id: ${{ secrets.FLUX_GITHUB_APP_INSTALLATION_ID }}
+          flux-github-app-private-key: ${{ secrets.FLUX_GITHUB_APP_PRIVATE_KEY }}
+
+      - name: Show the cluster's state
+        uses: $/.github/actions/cluster-diagnostics
+        if: failure() || cancelled()
+
+      - name: Show ufw's rules and blocked packets
+        if: failure() || cancelled()
+        run: |
+          $ON_NODE sudo ufw status verbose || true
+          $ON_NODE sudo journalctl -k --grep='UFW BLOCK' --no-pager | tail -n 100

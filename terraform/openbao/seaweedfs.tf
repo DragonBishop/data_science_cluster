@@ -13,7 +13,7 @@ ephemeral "random_password" "seaweedfs_admin_secret_key" {
   special = false
 }
 
-# SeaweedFS's static identity, the admin the secrets-aws plugin creates IAM users with
+# SeaweedFS Admin to create IAM users with the secrets-aws plugin
 resource "kubernetes_secret_v1" "seaweedfs_credentials" {
   metadata {
     name      = "seaweedfs-credentials"
