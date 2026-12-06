@@ -22,7 +22,7 @@ data:
   # renovate: datasource=docker depName=ghostunnel/ghostunnel
   GHOSTUNNEL_VERSION: "v1.11.5"
   # renovate: datasource=github-releases depName=k3s-io/k3s
-  K3S_VERSION: "v1.37.2+k3s1"
+  K3S_VERSION: "v1.37.3+k3s1"
   # renovate: datasource=helm depName=kube-prometheus-stack registryUrl=https://prometheus-community.github.io/helm-charts
   KUBE_PROMETHEUS_STACK_VERSION: "94.2.2"
   # renovate: datasource=github-releases depName=kubernetes/kubernetes
