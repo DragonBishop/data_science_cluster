@@ -13,7 +13,7 @@ runs:
     - name: Copy the tools into the VM
       shell: bash
       run: |
-        for tool_name in uv kubectl kubectl-cnpg helm flux tofu tkn; do
+        for tool_name in uv kubectl kubectl-cnpg helm flux tofu; do
           tool_path="$(command -v "$tool_name")"
           rsync --copy-links --executability --rsync-path='sudo rsync' \
             "$tool_path" "lima-node:/usr/local/bin/$tool_name"
