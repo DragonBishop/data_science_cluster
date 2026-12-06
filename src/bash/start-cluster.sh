@@ -105,6 +105,26 @@ uncordon_nodes() {
     echo ""
 }
 
+# Pods recreated during a host shutdown stay Failed
+delete_shutdown_rejected_pods() {
+    local rejected_pods namespace pod
+    if ! rejected_pods=$(kubectl get pods -A --field-selector=status.phase=Failed \
+            -o jsonpath='{range .items[?(@.status.reason=="NodeShutdown")]}{.metadata.namespace} {.metadata.name}{"\n"}{end}'); then
+        echo "⚠️  Could not list the pods the kubelet rejected at shutdown."
+        return 1
+    fi
+    [[ -n $rejected_pods ]] || return 0
+
+    echo "🧹 Deleting the pods the kubelet rejected at shutdown..."
+    while read -r namespace pod; do
+        if ! kubectl delete pod "$pod" -n "$namespace"; then
+            echo "⚠️  Could not delete $pod in $namespace."
+            return 1
+        fi
+    done <<< "$rejected_pods"
+    echo ""
+}
+
 incluster_seal_state() {
     local exit_code=0
     kubectl exec -n openbao openbao-0 -- bao status -format=json >/dev/null || exit_code=$?
@@ -254,6 +274,7 @@ main() {
     refresh_workstation_kubeconfig || had_warnings=true
     wait_for_node_ready
     uncordon_nodes
+    delete_shutdown_rejected_pods || had_warnings=true
 
     check_openbao || had_warnings=true
     echo ""
