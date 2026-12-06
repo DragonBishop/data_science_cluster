@@ -74,7 +74,7 @@ uv run ansible-playbook dragonbishop.cluster.workstation_trust --ask-become-pass
 uv run ansible-playbook dragonbishop.cluster.trust_rotation --ask-become-pass
 ```
 
-`just trust-rotate` applies `terraform/openbao` with the `opentofu` role, then runs the `trust_rotation`, `zot_mirror`, `core_test` and `workstation_trust` roles ([Operations](https://github.com/DragonBishop/data_science_cluster/blob/main/docs/OPERATIONS.md#rotate-the-pki)).
+`just trust-rotate` applies `terraform/openbao` with the `opentofu` role, then runs the `trust_rotation` and `core_test` roles. The `zot_mirror` and `workstation_trust` roles run only when a new generation rolls out ([Operations](https://github.com/DragonBishop/data_science_cluster/blob/main/docs/OPERATIONS.md#rotate-the-pki)).
 
 Each role has its own tag, except `zot_mirror` and `core_test`, which carry `flux`. `opentofu` also carries `openbao`:
 
@@ -210,7 +210,7 @@ uv run ansible-lint --offline ansible/ansible_collections/dragonbishop/cluster
 
 * **`galaxy.yml`**: Collection metadata. Declares `ansible.posix`, `kubernetes.core` and `cloud.terraform` as Galaxy dependencies and links `README.md`, `.ansible-lint`, `LICENSE` and `CHANGELOG.md` as collection-level files.
 * **`playbooks/data_cluster.yml`**: The bootstrap playbook, run as `ansible-playbook dragonbishop.cluster.data_cluster` on the implicit localhost. Runs roles in order: `k3s` → `cilium` → `cert_manager` → `trust_manager` → `openbao` → `opentofu` → `spire` → `flux` → `zot_mirror` → `core_test`. Each role installs a release before Flux exists; Flux adopts it on first reconcile. The credentials print last, even after a failure. On a pull request branch, Ansible waits for the Trigger's `core-test-<sha>` run when it started first.
-* **`playbooks/trust_rotation.yml`**: The PKI rotation (`just trust-rotate`): the `opentofu` role, the `trust_rotation` role, the `zot_mirror` role, the `core_test` role, then the `workstation_trust` role.
+* **`playbooks/trust_rotation.yml`**: The PKI rotation (`just trust-rotate`): the `opentofu` role, the `trust_rotation` role, the `zot_mirror` role during a rollout, the `core_test` role, then the `workstation_trust` role during a rollout.
 * **`playbooks/workstation_trust.yml`**: The optional workstation playbook (`just workstation-trust`). It runs the `workstation_trust` role.
 * **`playbooks/group_vars/all/`**: Variables Ansible loads beside the playbook. One file per `infrastructure/cluster-config/` fragment (`certificates.yml`, `cpu_memory.yml`, `networking.yml`, `replicas.yml`, `storage.yml`, `versions.yml`) lists the keys Ansible uses from it, lowercased. `ansible.yml` holds Ansible-only values and merges the fragments.
 * **`roles/`**: The twelve roles. Each role's `tasks/main.yml` imports named task files. Each role that installs a chart renders its values with `flux envsubst --strict` in `tasks/render.yml`.
