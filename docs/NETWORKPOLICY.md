@@ -1,5 +1,7 @@
 # Cluster Network Policy
 
+This guide defines which network paths workloads, the host and the LAN may use, and how to change those rules. For control-node command syntax and service endpoints, see the [Cluster API Reference](CLUSTER_API.md).
+
 ## The Rules
 
 **Start closed, allow shared infrastructure in the baseline, and let each component declare its additional connections.**
@@ -66,7 +68,7 @@ Each numbered comment in the [baseline manifest](../infrastructure/cilium/securi
 
 **6. The LAN and the node reach the Gateway.** The second entry selects the Gateway's Envoy (`reserved:ingress`) and admits `LAN_CIDR` and the node's loopback. The Gateway's listeners and routes decide where that traffic goes next.
 
-Rule 6 covers traffic arriving from outside the pod network. Pod connections to the Gateway take a different path: for HTTPS, Cilium redirects the pod's egress into Envoy, which forwards to the backend with the `ingress` identity; for raw TCP, Cilium's load balancer routes directly to the backend, which sees the caller's own identity.
+Rule 6 covers traffic arriving from outside the pod network. Pod connections to the Gateway take a different path. For HTTPS, Cilium redirects pod egress into Envoy, which forwards to the backend with the `ingress` identity. For raw TCP, Cilium's load balancer routes directly to the backend, which sees the caller's identity.
 
 ```mermaid
 flowchart LR

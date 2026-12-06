@@ -83,12 +83,12 @@ install_tofu() {
     install -m 0755 "$download_directory/tofu" /usr/local/bin/
 }
 
-install_tkn() {
-    install_deb "https://github.com/tektoncd/cli/releases/download/${TEKTON_CLI_VERSION}/tektoncd-cli-${TEKTON_CLI_VERSION#v}_Linux-64bit.deb"
-}
-
 install_duckdb() {
     install_from_tarball "https://github.com/duckdb/duckdb/releases/download/${DUCKDB_VERSION}/duckdb-cli-linux-amd64.tar.gz" duckdb
+}
+
+install_just_lsp() {
+    install_from_tarball "https://github.com/terror/just-lsp/releases/download/${JUST_LSP_VERSION}/just-lsp-${JUST_LSP_VERSION}-x86_64-unknown-linux-gnu.tar.gz" ./just-lsp
 }
 
 # weed matches the SeaweedFS the cluster's chart deploys
@@ -105,8 +105,9 @@ print_runtime_versions() {
     kubectl version --client
     kubectl cnpg version
     flux version --client
-    tkn version
     duckdb --version
+    just --version
+    just-lsp --version
 }
 
 print_host_versions() {
@@ -123,8 +124,8 @@ main() {
     install_kubectl
     install_cnpg_plugin
     install_flux
-    install_tkn
     install_duckdb
+    install_just_lsp
     print_runtime_versions
     [[ $profile == host ]] || return 0
 
