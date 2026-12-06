@@ -71,29 +71,16 @@ runs:
         [[ -n "$revision" ]]
         echo "revision=$revision" >> "$GITHUB_OUTPUT"
 
-    - name: Run Tekton core-test
+    - name: Run Tekton core-test through Kubernetes
       shell: bash
       env:
         REVISION: ${{ steps.flux-revision.outputs.revision }}
       run: |
-        $ON_NODE tkn pipeline start core-test -n tekton-ci --serviceaccount core-test \
-          --param "revision=$REVISION" --showlog --exit-with-pipelinerun-error
+        $ON_NODE bash "$REPO_DIR/src/bash/tekton-run.sh" core-test "$REVISION"
 
-    - name: Write the code-quality workspace template
-      shell: bash
-      run: |
-        workspace_size="$($ON_NODE kubectl -n flux-system get configmap cluster-config \
-          -o jsonpath='{.data.TEKTON_SOURCE_WORKSPACE_SIZE}')"
-        [[ -n "$workspace_size" ]]
-        printf 'spec:\n  accessModes: [ReadWriteOnce]\n  resources:\n    requests:\n      storage: "%s"\n' "$workspace_size" |
-          $ON_NODE tee /tmp/code-quality-workspace.yaml
-
-    - name: Run Tekton code-quality
+    - name: Run Tekton code-quality through Kubernetes
       shell: bash
       env:
         REVISION: ${{ steps.flux-revision.outputs.revision }}
       run: |
-        $ON_NODE tkn pipeline start code-quality -n tekton-ci --serviceaccount code-quality \
-          --param "revision=$REVISION" \
-          --workspace name=source,volumeClaimTemplateFile=/tmp/code-quality-workspace.yaml \
-          --showlog --exit-with-pipelinerun-error
+        $ON_NODE bash "$REPO_DIR/src/bash/tekton-run.sh" code-quality "$REVISION"

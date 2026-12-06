@@ -1,5 +1,5 @@
 name: cluster-tools
-description: Installs uv, flux, tofu, tkn and the kubectl cnpg plugin on the runner.
+description: Installs uv, flux, tofu and the kubectl cnpg plugin on the runner.
 
 runs:
   using: composite
@@ -13,27 +13,6 @@ runs:
       with:
         tofu_version: v1.13.11
         tofu_wrapper: false
-    - name: Download the pinned Tekton CLI
-      shell: bash
-      working-directory: ${{ runner.temp }}
-      env:
-        GH_TOKEN: ${{ github.token }}
-        # renovate: datasource=github-releases depName=tektoncd/cli
-        TKN_VERSION: v0.47.1
-      run: |
-        gh release download "$TKN_VERSION" --repo tektoncd/cli \
-          --pattern "tkn_${TKN_VERSION#v}_Linux_x86_64.tar.gz" --pattern checksums.txt
-
-    - name: Verify the Tekton CLI checksum
-      shell: bash
-      working-directory: ${{ runner.temp }}
-      run: sha256sum --check --ignore-missing checksums.txt
-
-    - name: Install the Tekton CLI
-      shell: bash
-      working-directory: ${{ runner.temp }}
-      run: sudo tar -xzf tkn_*_Linux_x86_64.tar.gz -C /usr/local/bin tkn
-
     # The plugin matches the operator the CNPG chart deploys
     - name: Read the CNPG chart's operator version
       id: cnpg-operator
