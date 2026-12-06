@@ -10,7 +10,7 @@ ENV REPOSITORY=${REPOSITORY} \
 
 # Install prerequisites
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    git ca-certificates curl just fzf gnupg openssl unzip sudo bats \
+    build-essential git ca-certificates curl just fzf gnupg openssl unzip sudo bats \
  && rm -rf /var/lib/apt/lists/*
 
 ENV UV_INSTALL_DIR="/usr/local/bin" \
