@@ -1,3 +1,13 @@
+## [3.2.0](https://github.com/DragonBishop/data_science_cluster/compare/v3.1.0...v3.2.0) - 2026-12-06
+
+### ♻️ Refactor
+
+- *(ansible)* Run the bootstrap and rotation playbooks as role lists ([fca121c](https://github.com/DragonBishop/data_science_cluster/commit/fca121c5d5a84cbf504addd5cc71b64793b848ef))
+
+### ⚙️ Miscellaneous Tasks
+
+- Test the OpenBao credentials handler and switch the devcontainers to ty ([6444254](https://github.com/DragonBishop/data_science_cluster/commit/6444254c695fe8bd3b1a645d19d800dc0b0f1962))
+
 ## [3.1.0](https://github.com/DragonBishop/data_science_cluster/compare/v3.0.0...v3.1.0) - 2026-12-01
 
 ### 🐛 Bug Fixes
