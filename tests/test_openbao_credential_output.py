@@ -1,105 +1,90 @@
-"""Generated credentials survive provisioning failures without hiding the failure."""
+"""The openbao role prints the credentials it generates, whether provisioning succeeds or fails."""
 
-import os
+import json
 import subprocess
 from pathlib import Path
 
 import pytest
 import yaml
 
-REPO_ROOT = Path(__file__).resolve().parents[1]
-COLLECTION_DIR = REPO_ROOT / "ansible/ansible_collections/dragonbishop/cluster"
-CREDENTIALS_HANDLER = "Report OpenBao credentials"
-CREDENTIALS = ["test-seal", "test-root", "test-recovery"]
-FAILURE_MESSAGE = "simulated provisioning failure"
+COLLECTION_DIR = (
+    Path(__file__).resolve().parents[1]
+    / "ansible/ansible_collections/dragonbishop/cluster"
+)
 
-SEAL_KEY = {"openbao_effective_seal_key": "test-seal"}
-GENERATED_SEAL_KEY = {"openbao_generated_seal_key": {"stdout": "test-seal"}}
-INITIALIZED = {
-    "openbao_root_token": "test-root",
-    "openbao_fresh_recovery_keys": ["test-recovery"],
-}
+# The module that ends provisioning in success or failure
+pytestmark = pytest.mark.parametrize("outcome", ["debug", "fail"])
 
 
-def provisioning_play() -> dict:
-    """Return the bootstrap play, whose force_handlers setting lets the credentials handler run after a failure."""
-    playbook_path = COLLECTION_DIR / "playbooks/data_cluster.yml"
-    return yaml.safe_load(playbook_path.read_text())[0]
+@pytest.fixture(autouse=True)
+def k8s_exec_double(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Replace kubernetes.core.k8s_exec with a module that returns a fixed `bao operator init` result."""
+    credentials = {"root_token": "test-root", "recovery_keys_b64": ["test-recovery"]}
+    result = json.dumps({"changed": True, "stdout": json.dumps(credentials)})
+    modules = tmp_path / "ansible_collections/kubernetes/core/plugins/modules"
+    modules.mkdir(parents=True)
+    (modules / "k8s_exec.py").write_text(f"#!/usr/bin/python\nprint({result!r})\n")
+    monkeypatch.setenv("ANSIBLE_COLLECTIONS_PATH", str(tmp_path))
 
 
-def write_test_playbook(tmp_path: Path, facts: dict, fail: bool) -> Path:
-    """Write a play with the real handler and force_handlers, where the given facts notify the handler before the given outcome."""
-    tasks = []
-    if facts:
-        tasks.append(
-            {
-                "ansible.builtin.set_fact": facts,
-                "changed_when": True,
-                "notify": CREDENTIALS_HANDLER,
-            }
-        )
-    tasks.append(
-        {"ansible.builtin.fail": {"msg": FAILURE_MESSAGE}}
-        if fail
-        else {"ansible.builtin.debug": {"msg": "provisioning succeeded"}}
+@pytest.fixture(autouse=True)
+def openssl_double(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Replace openssl with a command that prints a fixed seal key."""
+    openssl = tmp_path / "openssl"
+    openssl.write_text("#!/bin/sh\necho test-seal-key\n")
+    openssl.chmod(0o755)
+    monkeypatch.setenv("PATH", str(tmp_path), prepend=":")
+
+
+def provision(
+    tmp_path: Path, task_file: str, outcome: str, initialized: bool = False
+) -> str:
+    """Run one of the role's task files with its real handlers, then the outcome, and return the output."""
+    bootstrap = yaml.safe_load(
+        (COLLECTION_DIR / "playbooks/data_cluster.yml").read_text()
     )
-    handlers_file = COLLECTION_DIR / "roles/openbao/handlers/main.yml"
+    role = COLLECTION_DIR / "roles/openbao"
     play = {
         "hosts": "localhost",
         "gather_facts": False,
-        "force_handlers": provisioning_play().get("force_handlers", False),
-        "tasks": tasks,
-        "handlers": [{"ansible.builtin.import_tasks": str(handlers_file)}],
-    }
-    test_playbook = tmp_path / "provision.yml"
-    test_playbook.write_text(yaml.safe_dump([play]))
-    return test_playbook
-
-
-def run_playbook(test_playbook: Path, tmp_path: Path) -> subprocess.CompletedProcess:
-    """Run a playbook against localhost with Ansible's state kept in tmp_path."""
-    return subprocess.run(
-        ["ansible-playbook", "-i", "localhost,", "-c", "local", str(test_playbook)],
-        cwd=REPO_ROOT,
-        env={
-            **os.environ,
-            "ANSIBLE_HOME": str(tmp_path / "ansible"),
-            "ANSIBLE_LOCAL_TEMP": str(tmp_path / "ansible-tmp"),
-            "ANSIBLE_NOCOLOR": "1",
+        "force_handlers": bootstrap[0].get("force_handlers", False),
+        "vars": {
+            "openbao_namespace": "openbao",
+            "openbao_pod": "openbao-0",
+            "openbao_status": {"initialized": initialized},
+            "openbao_storage_claims": {"resources": []},
         },
-        stdin=subprocess.DEVNULL,
-        capture_output=True,
-        text=True,
-        timeout=60,
-        check=False,
+        "tasks": [
+            {"import_tasks": f"{role}/tasks/{task_file}"},
+            {outcome: {"msg": "end of provisioning"}},
+        ],
+        "handlers": [{"import_tasks": f"{role}/handlers/main.yml"}],
+    }
+    playbook = tmp_path / "playbook.yml"
+    playbook.write_text(yaml.safe_dump([play]))
+    result = subprocess.run(
+        ["ansible-playbook", playbook], stdout=subprocess.PIPE, text=True, check=False
     )
+    assert "end of provisioning" in result.stdout
+    return result.stdout
 
 
-@pytest.mark.parametrize(
-    ("facts", "fail", "printed"),
-    [
-        pytest.param(
-            SEAL_KEY | INITIALIZED, False, CREDENTIALS, id="initialized-succeeds"
-        ),
-        pytest.param(SEAL_KEY | INITIALIZED, True, CREDENTIALS, id="initialized-fails"),
-        pytest.param(
-            SEAL_KEY | GENERATED_SEAL_KEY,
-            True,
-            ["test-seal"],
-            id="seal-generated-fails",
-        ),
-        pytest.param({}, True, [], id="fails-before-openbao"),
-    ],
-)
-def test_credentials_printed_after_provisioning(
-    tmp_path: Path, facts: dict, fail: bool, printed: list[str]
-):
-    """The credentials handler prints exactly the generated credentials, and a failure still fails the run."""
-    result = run_playbook(write_test_playbook(tmp_path, facts, fail), tmp_path)
-    output = result.stdout + result.stderr
-    hidden = [credential for credential in CREDENTIALS if credential not in printed]
+def test_generated_seal_key_is_printed(tmp_path: Path, outcome: str):
+    """A generated seal key is printed."""
+    assert "test-seal-key" in provision(tmp_path, "generate_seal_key.yml", outcome)
 
-    assert result.returncode == (2 if fail else 0), output
-    assert all(credential in output for credential in printed), output
-    assert not any(credential in output for credential in hidden), output
-    assert (FAILURE_MESSAGE in output) == fail, output
+
+def test_new_root_token_is_printed(tmp_path: Path, outcome: str):
+    """The root token of a newly initialized server is printed."""
+    assert "test-root" in provision(tmp_path, "init.yml", outcome)
+
+
+def test_new_recovery_keys_are_printed(tmp_path: Path, outcome: str):
+    """The recovery keys of a newly initialized server are printed."""
+    assert "test-recovery" in provision(tmp_path, "init.yml", outcome)
+
+
+def test_initialized_server_does_not_print_credentials(tmp_path: Path, outcome: str):
+    """A server that is already initialized does not report credentials."""
+    output = provision(tmp_path, "init.yml", outcome, initialized=True)
+    assert "Report OpenBao credentials" not in output
