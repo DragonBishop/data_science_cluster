@@ -754,5 +754,6 @@
   * **`bash/status.bats`**: Checks that a quiet cluster passes with one aligned row per sample, that a pending alert is listed and the run still passes, that a firing alert is listed and fails the run, that an unreachable Prometheus is reported and fails the run, and that the CloudNativePG report shows its Continuous Backup block last.
   * **`bash/preflight.bats`**: Checks missing-tool reporting and a successful preflight with matching pinned versions.
   * **`bash/setup-firewall.bats`**: Checks Fedora firewalld setup, Ubuntu ufw setup and read-only failure reporting.
-  * **`conftest.py`**: Stops the session before collection if `kubectl`, `ansible` or `ansible-playbook` is missing.
-  * **`test_network_policy.py`**: Checks rendered manifests for the host-only baseline, Gateway namespace approval and the database's published-port permission. Each guards a failure no live check sees: the global Gateway grant returning (commit `049583d`), and LAN access to PostgreSQL breaking silently.
+  * **`conftest.py`**: Adds `.venv/bin` to `PATH` and stops if `kubectl` or `ansible-playbook` is missing.
+  * **`test_network_policy.py`**: Checks that the rendered network policies admit the connections the manifests need and refuse others.
+  * **`test_openbao_credential_output.py`**: Checks that the `openbao` role prints new credentials, even when provisioning fails.

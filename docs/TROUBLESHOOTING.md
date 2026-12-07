@@ -116,7 +116,7 @@ Follow the [Cluster API Reference](CLUSTER_API.md) from host setup through data 
 > Commit and push the fix together with any live patch to a `prune: true` Kustomization. The next reconcile reverts an uncommitted patch silently.
 
 * **A Kustomization fails its dry run with `expected string, got` a number, on a CiliumNetworkPolicy port**
-  * **What's happening:** The port was written as `port: "${SOME_PORT}"`. kustomize writes the placeholder out unquoted, and Flux's substitution then produces an integer. A CiliumNetworkPolicy port is a string field, so the API server rejects the object and the Kustomization never becomes Ready. pytest's `flux build` checks don't validate field types and miss it.
+  * **What's happening:** The port was written as `port: "${SOME_PORT}"`. kustomize writes the placeholder out unquoted, and Flux's substitution then produces an integer. A CiliumNetworkPolicy port is a string field, so the API server rejects the object and the Kustomization never becomes Ready.
   * **How to fix it:** Write the port as a literal string, such as `port: "9445"`, as every Cilium policy in this repo does ([Network Policy conventions](NETWORKPOLICY.md#conventions)).
 
 * **`kubectl kustomize apps/databases/objectstore` fails with `security; file '.../cluster/databases-cluster.yaml' is not in or below '.../objectstore'`**
