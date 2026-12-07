@@ -1,3 +1,13 @@
+## [3.5.1](https://github.com/DragonBishop/data_science_cluster/compare/v3.5.0...v3.5.1) - 2026-12-07
+
+### 📚 Documentation
+
+- Update the pytest descriptions ([b002021](https://github.com/DragonBishop/data_science_cluster/commit/b0020212ed7c359bc44b11b1ada71a2fea4e7982))
+
+### 🧪 Testing
+
+- Expand network policy and OpenBao credential tests ([d0ef2a0](https://github.com/DragonBishop/data_science_cluster/commit/d0ef2a0a4c81220c5437ab0696906aa7ac9bd522))
+
 ## [3.5.0](https://github.com/DragonBishop/data_science_cluster/compare/v3.4.0...v3.5.0) - 2026-12-07
 
 ### 🚀 Features
