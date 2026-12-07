@@ -1,3 +1,26 @@
+## [3.4.0](https://github.com/DragonBishop/data_science_cluster/compare/v3.3.0...v3.4.0) - 2026-12-06
+
+### 🚀 Features
+
+- *(k3s)* Keep names clients store in the workstation kubeconfig ([f8a921d](https://github.com/DragonBishop/data_science_cluster/commit/f8a921dfc2a49ab62aa22ac9a47ede1ed0bd1658))
+
+### 🐛 Bug Fixes
+
+- *(openbao)* Warn that lost seal keys and tokens lock out OpenBao ([d8fa1c6](https://github.com/DragonBishop/data_science_cluster/commit/d8fa1c685047e61f2a4628198ad8ccee70c9a0a7))
+- *(k3s)* Give PostgreSQL time to stop at a host shutdown ([6d96070](https://github.com/DragonBishop/data_science_cluster/commit/6d96070de358d382eb9ffaa8f498bcc966186919))
+
+### 📚 Documentation
+
+- Describe the CNPG resources, per-OS e2e and workstation kubeconfig ([a8c2634](https://github.com/DragonBishop/data_science_cluster/commit/a8c2634bd96eced5c83cb0c85ff22c0e212c41ba))
+
+### 🧪 Testing
+
+- *(molecule)* Streamline PKI rotation checks ([523e3d3](https://github.com/DragonBishop/data_science_cluster/commit/523e3d386d8c5e6b3bac4eb8b2033731556b00b3))
+
+### ⚙️ Miscellaneous Tasks
+
+- Trim comments across repository ([2091ec1](https://github.com/DragonBishop/data_science_cluster/commit/2091ec1a784325e96f624befe8b911a247912e21))
+
 ## [3.3.0](https://github.com/DragonBishop/data_science_cluster/compare/v3.2.0...v3.3.0) - 2026-12-06
 
 ### 🐛 Bug Fixes
