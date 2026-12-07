@@ -1,3 +1,42 @@
+## [3.4.0](https://github.com/DragonBishop/data_science_cluster/compare/v3.3.0...v3.4.0) - 2026-12-06
+
+### 🚀 Features
+
+- *(bash)* Use promtool to read status metrics split between node and cluster resources ([7a5a487](https://github.com/DragonBishop/data_science_cluster/commit/7a5a487cb8d5317732b04167fbbf9fcd1a01938c))
+- *(k3s)* Keep names clients store in the workstation kubeconfig ([f8a921d](https://github.com/DragonBishop/data_science_cluster/commit/f8a921dfc2a49ab62aa22ac9a47ede1ed0bd1658))
+- *(databases)* Declare the owner roles as CNPG DatabaseRoles ([1c03067](https://github.com/DragonBishop/data_science_cluster/commit/1c030678531b75e40812206ac0343975542cc3a4))
+- *(databases)* Run PostgreSQL on the CNPG minimal image with extension images ([decc218](https://github.com/DragonBishop/data_science_cluster/commit/decc2187d92b15bf59cfd70f6855f4d0e7246f25))
+
+### 🐛 Bug Fixes
+
+- *(bash)* Wait for the CNPG operator before resuming scheduled backups ([c58f9fe](https://github.com/DragonBishop/data_science_cluster/commit/c58f9fe6b706f0e41758a83958c895b879ada4ff))
+- *(openbao)* Warn that lost seal keys and tokens lock out OpenBao ([d8fa1c6](https://github.com/DragonBishop/data_science_cluster/commit/d8fa1c685047e61f2a4628198ad8ccee70c9a0a7))
+- *(databases)* Let Flux remove Cluster fields the bootstrap Job created ([18e0732](https://github.com/DragonBishop/data_science_cluster/commit/18e07322cb924fc996cabe8327166deef09b0c9f))
+- *(k3s)* Give PostgreSQL time to stop at a host shutdown ([6d96070](https://github.com/DragonBishop/data_science_cluster/commit/6d96070de358d382eb9ffaa8f498bcc966186919))
+
+### 📚 Documentation
+
+- Show dnf errors in the config-manager install step ([db67ccb](https://github.com/DragonBishop/data_science_cluster/commit/db67ccbd8fc001be87af5fcc0f7dd6445e966cfd))
+- Describe the CNPG resources, per-OS e2e and workstation kubeconfig ([a8c2634](https://github.com/DragonBishop/data_science_cluster/commit/a8c2634bd96eced5c83cb0c85ff22c0e212c41ba))
+
+### ♻️ Refactor
+
+- *(bash)* Hibernate and resume postgres-cluster with kubectl cnpg ([618d9a4](https://github.com/DragonBishop/data_science_cluster/commit/618d9a4c753b9f4b448b5054ccac15a68532acfb))
+- *(databases)* Split databases-backups.yaml by resource ([182d77b](https://github.com/DragonBishop/data_science_cluster/commit/182d77b39e82b7eb6613d23c0444e93c90645ec3))
+
+### 🧪 Testing
+
+- *(molecule)* Streamline PKI rotation checks ([523e3d3](https://github.com/DragonBishop/data_science_cluster/commit/523e3d386d8c5e6b3bac4eb8b2033731556b00b3))
+
+### ⚙️ Miscellaneous Tasks
+
+- Trim comments across repository ([2091ec1](https://github.com/DragonBishop/data_science_cluster/commit/2091ec1a784325e96f624befe8b911a247912e21))
+- Add cluster-tools, cluster-test and cluster-diagnostics actions ([28bcde2](https://github.com/DragonBishop/data_science_cluster/commit/28bcde22b71bf755433fc160c2bd312a4a51d025))
+- Add cluster-vm-start and cluster-vm-load actions ([b3000cb](https://github.com/DragonBishop/data_science_cluster/commit/b3000cb630e8435e6fcd6917e3a31d9867a87d92))
+- Replace e2e.yml with per-OS e2e workflows ([1be72be](https://github.com/DragonBishop/data_science_cluster/commit/1be72be6984fb79da4d5a4e8be934992b4c46864))
+- Run ZAP from a cluster-zap action ([4d9863f](https://github.com/DragonBishop/data_science_cluster/commit/4d9863f66e632252de92d2a5d1397bf47ae2c8b3))
+- *(renovate)* Group updates by component area ([66e7821](https://github.com/DragonBishop/data_science_cluster/commit/66e78214fd0702338039c95e876dada63c7094ed))
+
 ## [3.3.0](https://github.com/DragonBishop/data_science_cluster/compare/v3.2.0...v3.3.0) - 2026-12-06
 
 ### 🐛 Bug Fixes
