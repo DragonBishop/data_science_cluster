@@ -1,3 +1,9 @@
+## [3.2.0](https://github.com/DragonBishop/data_science_cluster/compare/v3.1.0...v3.2.0) - 2026-12-06
+
+### ♻️ Refactor
+
+- *(ansible)* Run the bootstrap and rotation playbooks as role lists ([fca121c](https://github.com/DragonBishop/data_science_cluster/commit/fca121c5d5a84cbf504addd5cc71b64793b848ef))
+
 ## [3.1.0](https://github.com/DragonBishop/data_science_cluster/compare/v3.0.0...v3.1.0) - 2026-12-01
 
 ### 🐛 Bug Fixes
