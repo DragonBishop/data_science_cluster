@@ -1,3 +1,14 @@
+## [3.3.0](https://github.com/DragonBishop/data_science_cluster/compare/v3.2.0...v3.3.0) - 2026-12-06
+
+### 🐛 Bug Fixes
+
+- *(image-build)* Get image-build through fetch, plan and build ([1f56433](https://github.com/DragonBishop/data_science_cluster/commit/1f56433adcdeba36252ba54795eb411c8d6c2ec1))
+- *(devcontainer)* Clear the image-build scan findings ([2b22946](https://github.com/DragonBishop/data_science_cluster/commit/2b229465136e5937931a853abc55429a4aee3dbc))
+
+### 📚 Documentation
+
+- Describe ansible-core, Python 3.15, the collection requirements and the image-build SVID name ([54ef590](https://github.com/DragonBishop/data_science_cluster/commit/54ef59085fe6178f2bb35f38d90750b3e60ff008))
+
 ## [3.2.0](https://github.com/DragonBishop/data_science_cluster/compare/v3.1.0...v3.2.0) - 2026-12-06
 
 ### ♻️ Refactor
