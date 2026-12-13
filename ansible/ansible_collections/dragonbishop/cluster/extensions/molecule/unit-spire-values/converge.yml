@@ -1,0 +1,9 @@
+---
+- name: The SPIRE values against the pinned chart
+  hosts: molecule
+  gather_facts: true
+  tasks:
+    - name: Render the spire Helm values
+      ansible.builtin.import_role:
+        name: dragonbishop.cluster.spire
+        tasks_from: render

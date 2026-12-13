@@ -1,0 +1,9 @@
+---
+- name: The Cilium values against the pinned chart
+  hosts: molecule
+  gather_facts: true
+  tasks:
+    - name: Render the cilium Helm values
+      ansible.builtin.import_role:
+        name: dragonbishop.cluster.cilium
+        tasks_from: render
