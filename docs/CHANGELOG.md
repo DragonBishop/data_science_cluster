@@ -1,3 +1,45 @@
+## [3.6.0](https://github.com/DragonBishop/data_science_cluster/compare/v3.5.0...v3.6.0) - 2026-12-13
+
+### 🚀 Features
+
+- *(database)* Add a dump option for the repository's .local folder ([edd4b03](https://github.com/DragonBishop/data_science_cluster/commit/edd4b034621aa6cf2b6bd3f26822c908e971ebdc))
+- *(image-build)* Check sources and scan images with more tools ([41452cb](https://github.com/DragonBishop/data_science_cluster/commit/41452cb4598455e5f6e767b8c1bd58dddba8784b))
+- *(tetragon)* Monitor credential access, host writes, privilege changes and shells ([d82a65b](https://github.com/DragonBishop/data_science_cluster/commit/d82a65ba80dab33d335084a7fa8c7b806bb34194))
+
+### 📚 Documentation
+
+- Update the pytest descriptions ([340f969](https://github.com/DragonBishop/data_science_cluster/commit/340f969e5b2df6a07b9273a875a09dd7ebf3f0f5))
+- Describe the test layout, e2e workflows, dump option and image-build checks ([b0a71e9](https://github.com/DragonBishop/data_science_cluster/commit/b0a71e9d2dcd1ccc0e7e6622ce080ff2b52e62d4))
+- *(tetragon)* Describe runtime coverage, permissions and verification ([934d056](https://github.com/DragonBishop/data_science_cluster/commit/934d056da473a8b9db8682d94401876ecdf0090e))
+
+### ♻️ Refactor
+
+- *(cluster-config)* Move Zot, Cilium, replica and step timeout values into cluster-config ([63a625c](https://github.com/DragonBishop/data_science_cluster/commit/63a625cfd41d36417aa63129519552380d6702a9))
+- *(cluster-config)* Read the SPIFFE trust domain from SPIFFE_TRUST_DOMAIN ([6284ccc](https://github.com/DragonBishop/data_science_cluster/commit/6284cccea4ba25bdff568cbeaa2ff960c3f9db32))
+- *(flux)* Read HelmRelease and chart source intervals from cluster-config ([ec8662a](https://github.com/DragonBishop/data_science_cluster/commit/ec8662a035547abf4bf475300eefe6194eff23bb))
+- *(tetragon)* Share metrics settings and Ghostunnel configuration ([36e71cc](https://github.com/DragonBishop/data_science_cluster/commit/36e71cc2185a0ba1e905c1799fdb4439d7d94baf))
+
+### 🧪 Testing
+
+- Expand network policy and OpenBao credential tests ([3b90cc4](https://github.com/DragonBishop/data_science_cluster/commit/3b90cc4bc090dc1d93fce3048f16d0fb3760f514))
+- *(molecule)* Check that every group_vars variable routes to cluster-config ([87e26be](https://github.com/DragonBishop/data_science_cluster/commit/87e26bec67ff8b90fca692e09f9966ce9d5895de))
+- *(molecule)* Render the Cilium and SPIRE charts with their role values ([ab6b8ec](https://github.com/DragonBishop/data_science_cluster/commit/ab6b8ec2ed1dca005ef3e7d3b82a6ce848ef990a))
+- *(molecule)* Upgrade k3s from an older version ([213f600](https://github.com/DragonBishop/data_science_cluster/commit/213f600de36e2cdc56e71459eaed31bb96cf3a04))
+- *(molecule)* Leave declined workstation trust out of the host stores ([486c056](https://github.com/DragonBishop/data_science_cluster/commit/486c05691694addfa94a31d99dbef237b592db3d))
+- *(molecule)* Replace a stale desktop CA on the workstation ([3220c2c](https://github.com/DragonBishop/data_science_cluster/commit/3220c2cd9749c2a25be6b05bf0e06c5b9666511d))
+- *(molecule)* Check a PKI rotation while both roots are live ([c028668](https://github.com/DragonBishop/data_science_cluster/commit/c028668337aeae74a8d24f616f54da4717d7312b))
+- *(opentofu)* Run tofu test from tests/opentofu ([5302fb0](https://github.com/DragonBishop/data_science_cluster/commit/5302fb0a5ed69f48f89872810c8687162df6cdbc))
+- *(pytest)* Move the pytest suite to tests/pytest ([807b15b](https://github.com/DragonBishop/data_science_cluster/commit/807b15bac207f4f5f8d647cdc89d501b003aaf20))
+- *(bats)* Move the Bats suite to tests/bats and cover uninstall ([d0222a5](https://github.com/DragonBishop/data_science_cluster/commit/d0222a5ed3c7271c01fe254f841f95020e2d8240))
+- *(tetragon)* Verify runtime alerts and isolate the core-test canary from status ([a455499](https://github.com/DragonBishop/data_science_cluster/commit/a4554999b510088addc43d31d404030d5e7c1111))
+
+### ⚙️ Miscellaneous Tasks
+
+- *(changelog)* List package updates under Dependencies ([29e3062](https://github.com/DragonBishop/data_science_cluster/commit/29e3062fc4103b82fc047afa3c3fdda87a6e2922))
+- *(devcontainer)* Update editor extensions ([770822a](https://github.com/DragonBishop/data_science_cluster/commit/770822a17beeb5bb23bbcba4c90e9472034fbb47))
+- Keep ignore rules in the root .gitignore ([ba243d4](https://github.com/DragonBishop/data_science_cluster/commit/ba243d4f0b0190e3047d8e681288fbf287b1256a))
+- Run each OS's e2e in its own workflow after the unit tests pass ([5d31bab](https://github.com/DragonBishop/data_science_cluster/commit/5d31bab62b1165985c78bbe98917e7f10fa48a8a))
+
 ## [3.5.0](https://github.com/DragonBishop/data_science_cluster/compare/v3.4.0...v3.5.0) - 2026-12-07
 
 ### 🚀 Features

@@ -1,3 +1,27 @@
+## [3.6.0](https://github.com/DragonBishop/data_science_cluster/compare/v3.5.0...v3.6.0) - 2026-12-13
+
+### 📚 Documentation
+
+- Describe the test layout, e2e workflows, dump option and image-build checks ([b0a71e9](https://github.com/DragonBishop/data_science_cluster/commit/b0a71e9d2dcd1ccc0e7e6622ce080ff2b52e62d4))
+
+### ♻️ Refactor
+
+- *(cluster-config)* Read the SPIFFE trust domain from SPIFFE_TRUST_DOMAIN ([6284ccc](https://github.com/DragonBishop/data_science_cluster/commit/6284cccea4ba25bdff568cbeaa2ff960c3f9db32))
+
+### 🧪 Testing
+
+- *(molecule)* Check that every group_vars variable routes to cluster-config ([87e26be](https://github.com/DragonBishop/data_science_cluster/commit/87e26bec67ff8b90fca692e09f9966ce9d5895de))
+- *(molecule)* Render the Cilium and SPIRE charts with their role values ([ab6b8ec](https://github.com/DragonBishop/data_science_cluster/commit/ab6b8ec2ed1dca005ef3e7d3b82a6ce848ef990a))
+- *(molecule)* Upgrade k3s from an older version ([213f600](https://github.com/DragonBishop/data_science_cluster/commit/213f600de36e2cdc56e71459eaed31bb96cf3a04))
+- *(molecule)* Leave declined workstation trust out of the host stores ([486c056](https://github.com/DragonBishop/data_science_cluster/commit/486c05691694addfa94a31d99dbef237b592db3d))
+- *(molecule)* Replace a stale desktop CA on the workstation ([3220c2c](https://github.com/DragonBishop/data_science_cluster/commit/3220c2cd9749c2a25be6b05bf0e06c5b9666511d))
+- *(molecule)* Check a PKI rotation while both roots are live ([c028668](https://github.com/DragonBishop/data_science_cluster/commit/c028668337aeae74a8d24f616f54da4717d7312b))
+- *(opentofu)* Run tofu test from tests/opentofu ([5302fb0](https://github.com/DragonBishop/data_science_cluster/commit/5302fb0a5ed69f48f89872810c8687162df6cdbc))
+
+### ⚙️ Miscellaneous Tasks
+
+- *(changelog)* List package updates under Dependencies ([29e3062](https://github.com/DragonBishop/data_science_cluster/commit/29e3062fc4103b82fc047afa3c3fdda87a6e2922))
+
 ## [3.5.0](https://github.com/DragonBishop/data_science_cluster/compare/v3.4.0...v3.5.0) - 2026-12-07
 
 ### 🐛 Bug Fixes
