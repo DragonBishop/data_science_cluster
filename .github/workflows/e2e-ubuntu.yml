@@ -59,3 +59,24 @@ jobs:
       - name: Show the cluster's state
         uses: $/.github/actions/cluster-diagnostics
         if: failure() || cancelled()
+
+  gate-e2e-ubuntu:
+    needs: [pr-scope, unit-tests, bootstrap-ubuntu]
+    if: ${{ always() }}
+    permissions: {}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      RESULTS: ${{ toJSON(needs) }}
+      SKIP: ${{ needs.pr-scope.outputs.no-cluster-files }}
+    steps:
+      - name: Verify scope and all expected job results
+        run: |
+          expected=success
+          if [[ "$SKIP" == true ]]; then
+            expected=skipped
+          fi
+          jq -e --arg expected "$expected" '
+            .["pr-scope"].result == "success" and
+            (del(.["pr-scope"]) | all(.[]; .result == $expected))
+          ' <<< "$RESULTS"

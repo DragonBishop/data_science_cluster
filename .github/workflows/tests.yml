@@ -111,3 +111,24 @@ jobs:
           tofu_version: ${{ steps.opentofu.outputs.version }}
           tofu_wrapper: false
       - run: cd terraform/openbao && tofu init -backend=false && tofu validate && tofu test -test-directory=../../tests/opentofu
+
+  gate-tests:
+    needs: [pr-scope, molecule-unit, pytest, bats, prometheus, opentofu-unit]
+    if: ${{ always() }}
+    permissions: {}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      RESULTS: ${{ toJSON(needs) }}
+      SKIP: ${{ needs.pr-scope.outputs.release-files-only }}
+    steps:
+      - name: Verify scope and all expected job results
+        run: |
+          expected=success
+          if [[ "$SKIP" == true ]]; then
+            expected=skipped
+          fi
+          jq -e --arg expected "$expected" '
+            .["pr-scope"].result == "success" and
+            (del(.["pr-scope"]) | all(.[]; .result == $expected))
+          ' <<< "$RESULTS"
