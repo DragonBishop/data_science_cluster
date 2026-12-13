@@ -1,79 +1,29 @@
-# OpenBao unseal and key material
-openbao-keys*
-*-unseal*
-
-# Local secrets and certs (unseal keyfile, internal CA)
+# Local certificates and keys
 .local/
 
-# Kubernetes configs
-kubeconfig
-*.kubeconfig
-k3s.yaml
+# Database dumps
+*.dump
+*.sql
+*.sql.*
 
-# Private key material
+# Certificates and private keys, wherever they land
+*.crt
 *.key
 *.pem
-*.p12
-*.pfx
 
-*.tfvars
-*.tfvars.json
+# OpenTofu state and inputs
 *.tfstate
 *.tfstate.*
+*.tfvars
 .terraform/
 
-# Machine rendered manifests
-*.rendered.yaml
-manifests/**/rendered/
-
-# Environment overrides
-cluster.env.local
-.env
-.env.*
-
-# Database backups
-*.dump
-*.backup
-*.sql.gz
-*.sql.bz2
-dumps/
-backups/
-
 # Python tooling
-.venv
 .venv/
 __pycache__/
-.ipynb_checkpoints/
-.ruff_cache
-.ruff_cache/
-.rumdl_cache
-.rumdl_cache/
 
-# Test coverage and build artifacts
-.pytest_cache
-.pytest_cache/
-.coverage
-.coverage.*
-coverage.xml
-htmlcov/
-lcov.info
-build/
-dist/
-*.egg-info/
-
-# Scratch/temporary notebooks
-[Uu]ntitled*
-scratch*
-
-# Editor and OS files
-.DS_Store
-*.swp
-.idea/
+# Editor settings
 .vscode/*
-!.vscode/extensions.json
-data_science_cluster.code-workspace
 
-# Ansible Galaxy collections and runtime state
+# Ansible collections other than this one
 ansible/ansible_collections/*
 !ansible/ansible_collections/dragonbishop/
-.ansible/
