@@ -8,7 +8,7 @@ import pytest
 import yaml
 
 COLLECTION_DIR = (
-    Path(__file__).resolve().parents[1]
+    Path(__file__).resolve().parents[2]
     / "ansible/ansible_collections/dragonbishop/cluster"
 )
 

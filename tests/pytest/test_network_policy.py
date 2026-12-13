@@ -3,48 +3,13 @@
 import json
 import re
 import subprocess
-from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
 import yaml
 
-REPO_ROOT = Path(__file__).resolve().parents[1]
-
-
-def render(directory: str) -> list[dict]:
-    """Render a kustomize directory the way Flux builds it."""
-    rendered = subprocess.check_output(
-        ["kubectl", "kustomize", "--load-restrictor=LoadRestrictionsNone", directory],
-        cwd=REPO_ROOT,
-    )
-    return list(yaml.safe_load_all(rendered))
-
-
-def of_kind(manifests: list[dict], *kinds: str) -> list[dict]:
-    """Return the objects of the given kinds."""
-    return [document for document in manifests if document["kind"] in kinds]
-
-
-def find(manifests: list[dict], kind: str, name: str) -> dict:
-    """Return the one object of a kind and name."""
-    [match] = [
-        document
-        for document in of_kind(manifests, kind)
-        if document["metadata"]["name"] == name
-    ]
-    return match
-
-
-def selectors_in(policy: object) -> Iterator[dict]:
-    """Yield every label selector nested in a policy."""
-    if isinstance(policy, list):
-        for item in policy:
-            yield from selectors_in(item)
-    elif isinstance(policy, dict):
-        if "matchLabels" in policy or "matchExpressions" in policy:
-            yield policy
-        yield from selectors_in(list(policy.values()))
+REPO_ROOT = Path(__file__).resolve().parents[2]
+NAMESPACE_LABEL = "k8s:io.kubernetes.pod.namespace"
 
 
 def label_values(selector: dict, label: str) -> list[str]:
@@ -59,8 +24,18 @@ def label_values(selector: dict, label: str) -> list[str]:
     ]
 
 
-def selects(selector: dict, labels: dict[str, str]) -> bool:
-    """Return whether a selector matches a set of labels."""
+def selectors_in(policy: object) -> list[dict]:
+    """Return every label selector nested anywhere in a policy."""
+    if isinstance(policy, list):
+        return [selector for item in policy for selector in selectors_in(item)]
+    if not isinstance(policy, dict):
+        return []
+    own = [policy] if "matchLabels" in policy or "matchExpressions" in policy else []
+    return own + selectors_in(list(policy.values()))
+
+
+def selects(selector: dict, labels: dict) -> bool:
+    """Return whether a selector selects a pod with these labels."""
     labels_match = selector.get("matchLabels", {}).items() <= labels.items()
     expressions_match = all(
         expression["key"] in labels
@@ -76,34 +51,6 @@ def ports_in(rule: dict) -> list[str]:
     return [
         port["port"] for group in rule.get("toPorts", []) for port in group["ports"]
     ]
-
-
-def cilium_peer(peer: dict) -> dict:
-    """Convert a Kubernetes NetworkPolicy peer to a Cilium one."""
-    namespace_labels = peer["namespaceSelector"]["matchLabels"]
-    namespace = namespace_labels["kubernetes.io/metadata.name"]
-    pod_labels = peer["podSelector"]["matchLabels"]
-    return {"matchLabels": {"k8s:io.kubernetes.pod.namespace": namespace, **pod_labels}}
-
-
-def cilium_rule(rule: dict) -> dict:
-    """Convert a Kubernetes NetworkPolicy ingress rule to a Cilium one."""
-    ports = [{"port": str(port["port"])} for port in rule["ports"]]
-    return {
-        "fromEndpoints": [cilium_peer(peer) for peer in rule["from"]],
-        "toPorts": [{"ports": ports}],
-    }
-
-
-def seaweedfs_policy(manifests: list[dict]) -> dict:
-    """Return the policy the SeaweedFS chart renders from its values, as a Cilium policy."""
-    config_map = find(manifests, "ConfigMap", "seaweedfs-values")
-    values = yaml.safe_load(config_map["data"]["values.yaml"])
-    component = values["networkPolicy"]["components"]["seaweedfs-all-in-one"]
-    return {
-        "metadata": {"name": "seaweedfs", "namespace": "seaweedfs"},
-        "spec": {"ingress": [cilium_rule(rule) for rule in component["extraIngress"]]},
-    }
 
 
 def configured_connections(document: dict) -> set[tuple[str, str, str]]:
@@ -132,43 +79,72 @@ def configured_connections(document: dict) -> set[tuple[str, str, str]]:
 
 @pytest.fixture(scope="module")
 def manifests() -> list[dict]:
-    """Return every object that Flux applies."""
-    kustomizations = [
-        yaml.safe_load(file.read_text())
-        for file in (REPO_ROOT / "clusters/local").glob("*.yaml")
+    """Return every object Flux applies, built the way Flux builds each Kustomization."""
+    kustomizations = (REPO_ROOT / "clusters/local").glob("*.yaml")
+    directories = ["clusters/local/flux-system"] + [
+        yaml.safe_load(file.read_text())["spec"]["path"] for file in kustomizations
     ]
-    directories = [kustomization["spec"]["path"] for kustomization in kustomizations]
-    return [
-        document
-        for directory in ["clusters/local/flux-system", *directories]
-        for document in render(directory)
-    ]
-
-
-@pytest.fixture(scope="module")
-def baseline(manifests: list[dict]) -> dict:
-    """Return the part of the cluster-wide policy that selects every pod."""
-    policy = find(manifests, "CiliumClusterwideNetworkPolicy", "cluster-default")
-    [every_pod] = [spec for spec in policy["specs"] if spec["endpointSelector"] == {}]
-    return every_pod
+    documents = []
+    for directory in directories:
+        rendered = subprocess.check_output(
+            [
+                "kubectl",
+                "kustomize",
+                "--load-restrictor=LoadRestrictionsNone",
+                directory,
+            ],
+            cwd=REPO_ROOT,
+        )
+        documents.extend(yaml.safe_load_all(rendered))
+    return documents
 
 
 @pytest.fixture(scope="module")
 def namespace_policies(manifests: list[dict]) -> list[dict]:
-    """Return every namespace's policies."""
-    return [*of_kind(manifests, "CiliumNetworkPolicy"), seaweedfs_policy(manifests)]
+    """Return every namespace's Cilium policy, plus the policy the SeaweedFS chart renders from its values."""
+    policies = [
+        document for document in manifests if document["kind"] == "CiliumNetworkPolicy"
+    ]
+    return policies + [seaweedfs_chart_policy(manifests)]
 
 
-@pytest.fixture(scope="module")
-def selectors(manifests: list[dict], namespace_policies: list[dict]) -> list[dict]:
-    """Return every label selector in the policies."""
-    cluster_policies = of_kind(manifests, "CiliumClusterwideNetworkPolicy")
-    return list(selectors_in(cluster_policies + namespace_policies))
+def seaweedfs_chart_policy(manifests: list[dict]) -> dict:
+    """Return the SeaweedFS chart's ingress rules as a Cilium policy."""
+    [seaweedfs_values] = [
+        document
+        for document in manifests
+        if document["kind"] == "ConfigMap"
+        and document["metadata"]["name"] == "seaweedfs-values"
+    ]
+    values = yaml.safe_load(seaweedfs_values["data"]["values.yaml"])
+    component = values["networkPolicy"]["components"]["seaweedfs-all-in-one"]
+    ingress = [cilium_rule(rule) for rule in component["extraIngress"]]
+    return {
+        "metadata": {"name": "seaweedfs", "namespace": "seaweedfs"},
+        "spec": {"ingress": ingress},
+    }
+
+
+def cilium_rule(rule: dict) -> dict:
+    """Return a Kubernetes NetworkPolicy ingress rule in Cilium's form."""
+    peers = [
+        {
+            "matchLabels": {
+                NAMESPACE_LABEL: peer["namespaceSelector"]["matchLabels"][
+                    "kubernetes.io/metadata.name"
+                ],
+                **peer["podSelector"]["matchLabels"],
+            }
+        }
+        for peer in rule["from"]
+    ]
+    ports = [{"port": str(port["port"])} for port in rule["ports"]]
+    return {"fromEndpoints": peers, "toPorts": [{"ports": ports}]}
 
 
 @pytest.fixture(scope="module")
 def ingress_rules(namespace_policies: list[dict]) -> list[tuple[str, dict]]:
-    """Return each (receiver namespace, ingress rule)."""
+    """Return each (receiver namespace, ingress rule) of the namespace policies."""
     return [
         (policy["metadata"]["namespace"], rule)
         for policy in namespace_policies
@@ -176,8 +152,19 @@ def ingress_rules(namespace_policies: list[dict]) -> list[tuple[str, dict]]:
     ]
 
 
-@pytest.fixture(scope="module")
-def ports_open_to_gateway(ingress_rules: list[tuple[str, dict]]) -> set[tuple]:
+def every_pod_spec(manifests: list[dict]) -> dict:
+    """Return the part of the cluster-wide policy that selects every pod."""
+    [policy] = [
+        document
+        for document in manifests
+        if document["kind"] == "CiliumClusterwideNetworkPolicy"
+        and document["metadata"]["name"] == "cluster-default"
+    ]
+    [spec] = [spec for spec in policy["specs"] if spec["endpointSelector"] == {}]
+    return spec
+
+
+def gateway_ports(ingress_rules: list[tuple[str, dict]]) -> set[tuple[str, str]]:
     """Return each (namespace, port) the policies open to the Gateway."""
     return {
         (namespace, port)
@@ -187,43 +174,45 @@ def ports_open_to_gateway(ingress_rules: list[tuple[str, dict]]) -> set[tuple]:
     }
 
 
-@pytest.fixture(scope="module")
-def routed_ports(manifests: list[dict]) -> set[tuple]:
+def routed_ports(manifests: list[dict]) -> set[tuple[str, str]]:
     """Return each (namespace, port) a Gateway route sends traffic to."""
     grafana_chart_route = ("observability", "3000")
     return {grafana_chart_route} | {
         (route["metadata"]["namespace"], str(backend["port"]))
-        for route in of_kind(manifests, "HTTPRoute", "TCPRoute")
+        for route in manifests
+        if route["kind"] in ("HTTPRoute", "TCPRoute")
         for rule in route["spec"]["rules"]
         for backend in rule["backendRefs"]
     }
 
 
-@pytest.fixture(scope="module")
-def approved_namespaces(manifests: list[dict]) -> set[str]:
+def gateway_namespaces(manifests: list[dict]) -> set[str]:
     """Return the namespaces labelled for Gateway access."""
     return {
         namespace["metadata"]["name"]
-        for namespace in of_kind(manifests, "Namespace")
-        if "data-cluster/gateway-access" in namespace["metadata"].get("labels", {})
+        for namespace in manifests
+        if namespace["kind"] == "Namespace"
+        and "data-cluster/gateway-access" in namespace["metadata"].get("labels", {})
     }
 
 
-def test_baseline_admits_only_the_host(baseline: dict):
+def test_baseline_admits_only_the_host(manifests: list[dict]):
     """The node reaches every pod, and any other caller needs a rule at the receiver."""
-    assert baseline["ingress"] == [{"fromEntities": ["host"]}]
+    assert every_pod_spec(manifests)["ingress"] == [{"fromEntities": ["host"]}]
 
 
-def test_baseline_sends_dns_through_the_proxy(baseline: dict):
+def test_baseline_sends_dns_through_the_proxy(manifests: list[dict]):
     """DNS lookups pass Cilium's proxy, which toFQDNs rules need to learn addresses."""
-    [dns_rule] = [rule for rule in baseline["egress"] if "53" in ports_in(rule)]
+    [dns_rule] = [
+        rule for rule in every_pod_spec(manifests)["egress"] if "53" in ports_in(rule)
+    ]
     assert dns_rule["toPorts"][0].get("rules") == {"dns": [{"matchPattern": "*"}]}
 
 
 @pytest.mark.parametrize(
     ("kind", "label"),
     [
-        ("Namespace", "k8s:io.kubernetes.pod.namespace"),
+        ("Namespace", NAMESPACE_LABEL),
         ("Cluster", "cnpg.io/cluster"),
         ("Pooler", "cnpg.io/poolerName"),
         ("EventListener", "eventlistener"),
@@ -231,28 +220,40 @@ def test_baseline_sends_dns_through_the_proxy(baseline: dict):
     ],
 )
 def test_policies_name_existing_objects(
-    manifests: list[dict], selectors: list[dict], kind: str, label: str
+    manifests: list[dict], namespace_policies: list[dict], kind: str, label: str
 ):
     """Every object a policy names by label exists."""
+    cluster_policies = [
+        d for d in manifests if d["kind"] == "CiliumClusterwideNetworkPolicy"
+    ]
+    selectors = selectors_in(cluster_policies + namespace_policies)
     named = {name for selector in selectors for name in label_values(selector, label)}
-    existing = {document["metadata"]["name"] for document in of_kind(manifests, kind)}
+    existing = {
+        document["metadata"]["name"]
+        for document in manifests
+        if document["kind"] == kind
+    }
     # Kubernetes creates kube-system itself
     assert named - {"kube-system"} <= existing
 
 
 def test_policies_name_existing_pipeline_tasks(
-    manifests: list[dict], selectors: list[dict]
+    manifests: list[dict], namespace_policies: list[dict]
 ):
     """Every Pipeline task a policy names belongs to the Pipeline it names."""
+    cluster_policies = [
+        d for d in manifests if d["kind"] == "CiliumClusterwideNetworkPolicy"
+    ]
     named = {
         (pipeline, task)
-        for selector in selectors
+        for selector in selectors_in(cluster_policies + namespace_policies)
         for pipeline in label_values(selector, "tekton.dev/pipeline")
         for task in label_values(selector, "tekton.dev/pipelineTask")
     }
     existing = {
         (pipeline["metadata"]["name"], task["name"])
-        for pipeline in of_kind(manifests, "Pipeline")
+        for pipeline in manifests
+        if pipeline["kind"] == "Pipeline"
         for task in pipeline["spec"]["tasks"]
     }
     assert named <= existing
@@ -266,8 +267,7 @@ def test_receivers_admit_configured_callers(
         (caller, receiver, port)
         for receiver, rule in ingress_rules
         for peer in rule.get("fromEndpoints", [])
-        for caller in label_values(peer, "k8s:io.kubernetes.pod.namespace")
-        or [receiver]
+        for caller in label_values(peer, NAMESPACE_LABEL) or [receiver]
         for port in ports_in(rule)
     }
     # core-test's Pipeline lists addresses that must refuse it
@@ -283,7 +283,7 @@ def test_receivers_admit_configured_callers(
 
 def test_receivers_refuse_unlabelled_pods(ingress_rules: list[tuple[str, dict]]):
     """Only Flux and CoreDNS admit a tekton-ci pod that does not belong to a Pipeline."""
-    unlabelled_pod = {"k8s:io.kubernetes.pod.namespace": "tekton-ci"}
+    unlabelled_pod = {NAMESPACE_LABEL: "tekton-ci"}
     admitting_namespaces = {
         receiver
         for receiver, rule in ingress_rules
@@ -303,7 +303,12 @@ def test_receivers_refuse_broad_entities(ingress_rules: list[tuple[str, dict]]):
 
 def test_gateway_listeners_accept_only_approved_namespaces(manifests: list[dict]):
     """Every Gateway listener accepts routes by the gateway-access label."""
-    gateway = find(manifests, "Gateway", "internal-gateway")
+    [gateway] = [
+        document
+        for document in manifests
+        if document["kind"] == "Gateway"
+        and document["metadata"]["name"] == "internal-gateway"
+    ]
     for listener in gateway["spec"]["listeners"]:
         assert listener["allowedRoutes"]["namespaces"] == {
             "from": "Selector",
@@ -312,28 +317,30 @@ def test_gateway_listeners_accept_only_approved_namespaces(manifests: list[dict]
 
 
 def test_gateway_accepts_published_namespaces(
-    ports_open_to_gateway: set[tuple], approved_namespaces: set[str]
+    manifests: list[dict], ingress_rules: list[tuple[str, dict]]
 ):
     """The Gateway accepts routes from every namespace that opens a port to it."""
-    assert {namespace for namespace, _ in ports_open_to_gateway} <= approved_namespaces
+    publishing = {namespace for namespace, _ in gateway_ports(ingress_rules)}
+    assert publishing <= gateway_namespaces(manifests)
 
 
 def test_gateway_refuses_unpublished_namespaces(
-    ports_open_to_gateway: set[tuple], approved_namespaces: set[str]
+    manifests: list[dict], ingress_rules: list[tuple[str, dict]]
 ):
     """The Gateway refuses routes from every namespace that does not open a port to it."""
-    assert approved_namespaces <= {namespace for namespace, _ in ports_open_to_gateway}
+    publishing = {namespace for namespace, _ in gateway_ports(ingress_rules)}
+    assert gateway_namespaces(manifests) <= publishing
 
 
 def test_routed_ports_admit_the_gateway(
-    routed_ports: set[tuple], ports_open_to_gateway: set[tuple]
+    manifests: list[dict], ingress_rules: list[tuple[str, dict]]
 ):
     """Every port a route sends traffic to is open to the Gateway."""
-    assert routed_ports <= ports_open_to_gateway
+    assert routed_ports(manifests) <= gateway_ports(ingress_rules)
 
 
 def test_unrouted_ports_refuse_the_gateway(
-    routed_ports: set[tuple], ports_open_to_gateway: set[tuple]
+    manifests: list[dict], ingress_rules: list[tuple[str, dict]]
 ):
     """Every port open to the Gateway has a route."""
-    assert ports_open_to_gateway <= routed_ports
+    assert gateway_ports(ingress_rules) <= routed_ports(manifests)
