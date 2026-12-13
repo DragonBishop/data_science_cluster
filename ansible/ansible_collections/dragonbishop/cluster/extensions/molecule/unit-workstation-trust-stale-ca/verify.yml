@@ -1,0 +1,44 @@
+---
+- name: A workstation that still trusts the previous desktop CA
+  hosts: molecule
+  gather_facts: true
+  vars:
+    nssdb: "sql:{{ ansible_facts.env.HOME }}/.local/share/pki/nssdb"
+  tasks:
+    - name: It should trust the new desktop CA system-wide
+      ansible.builtin.command: openssl verify /tmp/workstation-trust/desktop-ca.crt
+      changed_when: false
+
+    - name: It should trust the OpenBao CA system-wide
+      ansible.builtin.command: openssl verify /tmp/workstation-trust/openbao-ca.crt
+      changed_when: false
+
+    - name: Check the previous desktop CA against the system trust store
+      ansible.builtin.command: openssl verify /tmp/workstation-trust/old-desktop-ca.crt
+      register: old_desktop_ca_verify
+      changed_when: false
+      failed_when: false
+
+    - name: It should stop trusting the previous desktop CA system-wide
+      ansible.builtin.assert:
+        that: old_desktop_ca_verify.rc != 0
+
+    - name: Read the desktop CA from the NSS database
+      ansible.builtin.command:
+        argv: [certutil, -L, -d, "{{ nssdb }}", -n, data-science-cluster Desktop CA, -a]
+      register: nss_desktop_ca
+      changed_when: false
+
+    - name: Read the new desktop CA
+      ansible.builtin.slurp:
+        src: /tmp/workstation-trust/desktop-ca.crt
+      register: desktop_ca
+
+    - name: It should replace the previous desktop CA in the NSS database
+      ansible.builtin.assert:
+        that: nss_desktop_ca.stdout | replace('\r', '') | trim == desktop_ca.content | b64decode | trim
+
+    - name: It should trust the OpenBao CA for TLS in the NSS database
+      ansible.builtin.command:
+        argv: [certutil, -V, -d, "{{ nssdb }}", -n, openbao-local-ca, -u, L]
+      changed_when: false

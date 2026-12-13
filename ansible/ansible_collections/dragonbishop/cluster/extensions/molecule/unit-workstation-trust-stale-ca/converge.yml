@@ -1,0 +1,37 @@
+---
+- name: A workstation that still trusts the previous desktop CA
+  hosts: molecule
+  gather_facts: true
+  vars:
+    workstation_trust_install: "yes"
+  tasks:
+    - name: Read the new desktop CA
+      ansible.builtin.slurp:
+        src: /tmp/workstation-trust/desktop-ca.crt
+      register: desktop_ca
+
+    - name: Read the OpenBao CA
+      ansible.builtin.slurp:
+        src: /tmp/workstation-trust/openbao-ca.crt
+      register: openbao_ca
+
+    # Stands in for cas.yml, which reads both CAs from the cluster
+    - name: Collect the CAs
+      ansible.builtin.set_fact:
+        workstation_trust_cas:
+          - anchor: data-science-cluster-desktop-ca.crt
+            nickname: data-science-cluster Desktop CA
+            certificate: "{{ desktop_ca.content | b64decode | trim }}"
+          - anchor: data-science-cluster-openbao-ca.crt
+            nickname: openbao-local-ca
+            certificate: "{{ openbao_ca.content | b64decode | trim }}"
+
+    - name: Run the workstation_trust role's system trust tasks
+      ansible.builtin.import_role:
+        name: dragonbishop.cluster.workstation_trust
+        tasks_from: system_trust
+
+    - name: Run the workstation_trust role's NSS database tasks
+      ansible.builtin.import_role:
+        name: dragonbishop.cluster.workstation_trust
+        tasks_from: vscode_trust
