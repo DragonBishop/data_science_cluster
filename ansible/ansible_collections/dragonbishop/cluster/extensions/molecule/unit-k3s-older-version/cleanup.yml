@@ -1,0 +1,12 @@
+---
+- name: The k3s install over an older installed k3s
+  hosts: molecule
+  gather_facts: false
+  tasks:
+    - name: Remove the k3s stub and the fake installer
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - /usr/local/bin/k3s
+        - /usr/local/libexec/k3s-install-fake.sh
