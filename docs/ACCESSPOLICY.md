@@ -24,6 +24,7 @@ Each pipeline uses a ServiceAccount in `tekton-ci`. ClusterRoleBindings grant re
 | ServiceAccount | Scope | RBAC grant | Permissions |
 | --- | --- | --- | --- |
 | `core-test` | Cluster-wide | `core-test-view` binds the built-in `view` ClusterRole | Read cluster state. |
+| `core-test` | Cluster-wide | ClusterRole and binding `core-test-tetragon` | Get the six runtime TracingPolicies and `tetragon-canary` by name. |
 | `core-test` | `tekton-ci` | Role `core-test-role` | Create and delete probe pods and request a token for `core-test`. |
 | `core-test` | `databases` | Role `core-test-role` | Request a token for `databases-openbao-auth` so `client-login` can authenticate to OpenBao as the data-science client. |
 | `code-quality` | Cluster-wide | ClusterRole `code-quality-view` | `get` GitRepositories and `get` and `list` CustomResourceDefinitions. |

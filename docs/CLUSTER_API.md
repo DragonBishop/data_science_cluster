@@ -218,7 +218,7 @@ With no arguments, `just status` runs all checks. Pass `flux`, `alerts`, `resour
 ./src/bash/status.sh alerts database
 ```
 
-The command returns non-zero for a failed health check, an unready Flux Kustomization, or an unexpected firing alert.
+The command returns non-zero for a failed health check, an unready Flux Kustomization, or an unexpected firing Prometheus alert. The alerts check excludes `Watchdog`, `InfoInhibitor` and the informational `TetragonCanary`. Unexpected infrastructure shells appear as `UnexpectedInfrastructureShell`.
 
 ### Reconcile Flux resources
 
@@ -272,7 +272,7 @@ Pod-targeted recipes require the workload to be running. PostgreSQL recipes sele
 
 ### Tekton commands and permissions
 
-The `core-test` and `image-build` recipes create PipelineRuns with their matching service accounts. `core-test` leaves its `revision` parameter empty, so the Pipeline tests the revision stored by Flux. `image-build <repository>` passes the repository name, creates a 1 GiB `ReadWriteOnce` source workspace, and sets `hostUsers: false` with `fsGroup: 1000` on its task pods. Both recipes wait for the PipelineRun to finish, print task pod logs, and return a failure status when the run does not succeed.
+The `core-test` and `image-build` recipes create PipelineRuns with their matching service accounts. `core-test` leaves its `revision` parameter empty, so the Pipeline tests the revision stored by Flux. Its [Tetragon check](VERIFICATION.md#verify-tetragon) verifies that a single test read reaches Loki and triggers an informational Prometheus alert. `image-build <repository>` passes the repository name, creates a 1 GiB `ReadWriteOnce` source workspace, and sets `hostUsers: false` with `fsGroup: 1000` on its task pods. Both recipes wait for the PipelineRun to finish, print task pod logs, and return a failure status when the run does not succeed.
 
 The devcontainer service account has read-only access to Tekton objects and run pod logs. Inspect runs directly with `kubectl`:
 

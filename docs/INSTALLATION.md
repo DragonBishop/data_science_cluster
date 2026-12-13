@@ -548,7 +548,7 @@ flowchart TD
     ns["namespaces"] --> cil
     gcrds["gateway-crds"] --> cil
     cil --> sp["spire"]
-    sp --> tet["tetragon"]
+    sp --> tet["tetragon-server"] --> tp["tetragon-policies"]
     sp --> prom["kube-prometheus-stack"]
     cil --> cm["cert-manager"]
     pcrds["kube-prometheus-stack-crds"] --> cm
@@ -568,6 +568,7 @@ flowchart TD
 
 ### Dependency Details
 
+* `tetragon-server` depends on `spire`, `cluster-config` and `kube-prometheus-stack-crds`. The operator registers the TracingPolicy CRD before `tetragon-policies` applies. [Verify Tetragon](VERIFICATION.md#verify-tetragon) after reconciliation.
 * `seaweedfs` turns Ready after its install hook creates its buckets.
 * `databases-cluster` depends on `databases-objectstore`, which turns Ready when its `postgres-bootstrap` Job has created the Cluster.
 * `kube-prometheus-stack-server` depends on `spire` for Prometheus's SPIFFE identity, in addition to the upstream chain shown in the graph.

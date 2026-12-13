@@ -161,7 +161,7 @@ flux get kustomizations | grep -E 'kube-prometheus-stack|loki|alloy|tetragon'
 kubectl get pods -n observability
 kubectl get pods -n node-exporter
 kubectl get pods -n kube-system -l 'app.kubernetes.io/name in (tetragon,tetragon-operator)'
-kubectl get tracingpolicy sensitive-files
+just tetra tracingpolicy list
 kubectl get httproute,backendtlspolicy -n observability
 ```
 
@@ -170,6 +170,38 @@ The four `kube-prometheus-stack-*` Kustomizations, `loki`, `alloy`, `tetragon-se
 Sign in to Grafana at `https://grafana.<INTERNAL_DOMAIN>` as `admin`, with the password you typed at the Grafana admin password prompt.
 
 Under **Connections → Data sources**, **Save & test** on Prometheus, Alertmanager and Loki should succeed. In **Explore**, the Prometheus query `up == 0` should return no series, the Loki query `{namespace="observability"}` should return recent lines, and `{namespace="kube-system", container="export-stdout"}` should return Tetragon's events. Alerts are read under **Alerting**.
+
+### Verify Tetragon
+
+1. After Flux reconciles, check that `just tetra tracingpolicy list` shows all seven policies below as enabled and monitor-only. The agent reports counts by state to Prometheus. The CLI shows which names loaded.
+2. Run `just core-test`. Its Tetragon task checks the policy objects and enabled count, reads one byte from `/tmp/tetragon-canary`, finds that pod’s event in Loki and waits for the informational `TetragonCanary` alert in Prometheus. The test leaves `SensitiveFileAccess` and `just status` unaffected.
+3. Open **Tetragon runtime activity** in Grafana. Inspect policy events and pod lookup errors. Check **Alerting** for the Prometheus rule `UnexpectedInfrastructureShell`.
+
+| Policy | Observed activity |
+| --- | --- |
+| sensitive-files | Access to shadow, gshadow, sudoers and root SSH paths |
+| kubernetes-credentials | Opens of projected service account tokens, selected kubeconfigs, K3s credentials and private keys |
+| workload-credentials | Opens under selected pod credential mounts and TLS key paths |
+| host-integrity | Write checks on host Rancher, systemd, cron and passwd paths |
+| container-boundary | Pod namespace joins, mounts, module loads and BPF program load attempts |
+| privilege-changes | Pod capability changes and requests to set UID to zero |
+| tetragon-canary | A read of the test file in the Tetragon task of `core-test` |
+
+These hooks record attempts. They do not prove success or block activity. Credentials passed through environment variables or API responses are outside the file policies. Treat the logs as sensitive because process arguments can contain private data.
+
+Credential alerts focus on selected file-reading utilities. Review other consumers in Loki.
+Alloy counts shell executions in databases, SeaweedFS, Zot, OpenBao and Flux. In Prometheus, `tetragon_shell_execs_total` shows recent combinations of pod, container, shell and parent. Each series expires after five idle minutes. Use Loki for history.
+
+The shell alert excludes credential watcher and SeaweedFS startup shells and PostgreSQL-spawned `/bin/sh`. Review those exceptions after upgrades. Tekton and devcontainer shells are expected.
+
+The GitHub Actions `prometheus` job tests these rules. To run the same checks locally from the repository root with `yq` and `promtool` installed, run
+
+```bash
+test_dir=$(mktemp -d)
+cp tests/prometheus/tetragon.yaml "$test_dir"
+yq '.spec' infrastructure/tetragon/policies/tetragon-monitors.yaml > "$test_dir/rules.yaml"
+promtool test rules "$test_dir/tetragon.yaml"
+```
 
 ---
 
@@ -207,7 +239,7 @@ nc -vz -w 3 <NODE_LAN_IP> 10250
 nc -vz -w 3 <NODE_LAN_IP> 4244
 ```
 
-The host-network metrics listeners must also refuse or time out from that client: 9445 (Cilium agent), 9446 (node-exporter), 9963 (Cilium operator) and 9965 (Hubble).
+The host-network metrics listeners must also refuse or time out from that client: 9445 (Cilium agent), 9446 (node-exporter), 9447 (Tetragon), 9963 (Cilium operator) and 9965 (Hubble).
 
 Also check the allocated NodePorts (`kubectl get svc -A`) from that client. Cilium handles these paths in eBPF, outside firewalld's port ranges. Confirm every reachable NodePort serves an intended published service. LAN isolation needs a check from another machine on the LAN.
 

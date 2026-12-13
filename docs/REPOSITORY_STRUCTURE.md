@@ -343,6 +343,7 @@
 │   │   │   ├── postgres-database-applied.yaml
 │   │   │   ├── prometheus-job-check.yaml
 │   │   │   ├── prometheus-targets.yaml
+│   │   │   ├── tetragon.yaml
 │   │   │   ├── unauthorized-pod-denied.yaml
 │   │   │   ├── workloads-ready.yaml
 │   │   │   └── zot.yaml
@@ -359,8 +360,15 @@
 │   ├── tetragon/                        # Runtime observation, one Kustomization per subdirectory
 │   │   ├── policies/
 │   │   │   ├── kustomization.yaml
+│   │   │   ├── container-boundary.yaml
+│   │   │   ├── host-integrity.yaml
+│   │   │   ├── kubernetes-credentials.yaml
+│   │   │   ├── privilege-changes.yaml
+│   │   │   ├── tetragon-canary.yaml
+│   │   │   ├── tetragon-dashboard.yaml
 │   │   │   ├── tetragon-monitors.yaml
-│   │   │   └── tetragon-policies.yaml
+│   │   │   ├── tetragon-policies.yaml
+│   │   │   └── workload-credentials.yaml
 │   │   └── server/
 │   │       ├── kustomization.yaml
 │   │       ├── tetragon-release.yaml
@@ -413,6 +421,8 @@
 │   │   └── test_helper.bash             # Isolates PATH and creates fake host commands
 │   ├── opentofu/
 │   │   └── openbao.tftest.hcl           # mocked plan tests of terraform/openbao
+│   ├── prometheus/
+│   │   └── tetragon.yaml
 │   └── pytest/
 │       ├── __init__.py
 │       ├── conftest.py
@@ -470,7 +480,7 @@
   * **`workflows/pr-scope.yml`**: A reusable workflow that `tests.yml` and the e2e workflows call first. On a pull request it outputs `release-files-only` when the PR changes only release-please's files, and `no-cluster-files` when it changes no file the cluster is built from.
   * **`workflows/release.yml`**: On pull requests, checks that each commit subject is a Conventional Commit. On push to `main`, `release-please` opens or updates a release PR, and `git-cliff` commits `docs/CHANGELOG.md`, plus the collection's own `CHANGELOG.md` (the commits that touched `ansible/`, back to the roles' playbook days), onto that PR's branch.
   * **`workflows/semgrep.yml`**: On pull requests and pushes to `main`, runs `semgrep ci` in the pinned `semgrep/semgrep` image as the `semgrep/ci` job, reporting to semgrep.dev through `SEMGREP_APP_TOKEN`.
-  * **`workflows/tests.yml`**: On pull requests and manual runs, via `astral-sh/setup-uv`, runs `pytest`, installs Bats and the `weed` release the cluster runs on Ubuntu and runs the script behavior tests in `tests/bats/`, every Molecule unit scenario against root's podman (`molecule test --all --exclude full-playbook`), and `tofu validate` in `terraform/openbao` with `tofu test` on `tests/opentofu/`. A pull request that changes only release-please's files skips them.
+  * **`workflows/tests.yml`**: On pull requests and manual runs, via `astral-sh/setup-uv`, runs `pytest`, tests the Tetragon rules with `promtool`, installs Bats and the `weed` release the cluster runs on Ubuntu and runs the script behavior tests in `tests/bats/`, every Molecule unit scenario against root's podman (`molecule test --all --exclude full-playbook`), and `tofu validate` in `terraform/openbao` with `tofu test` on `tests/opentofu/`. A pull request that changes only release-please's files skips them.
 
 ### Ansible
 
@@ -657,17 +667,17 @@
   * **`alloy-release.yaml`**: HelmRelease `alloy` at `ALLOY_VERSION`.
   * **`alloy-storage.yaml`**: PersistentVolume `alloy` on `ALLOY_HOST_PATH`, kept on deletion (`Retain`), and PersistentVolumeClaim `alloy` in `observability`, which binds to it through label `data-cluster/volume: alloy`. It holds Alloy's log positions.
   * **`alloy-tls.yaml`**: Certificate `alloy-tls` from `openbao-pki-issuer`, which Alloy's HTTP server serves.
-  * **`alloy-values.yaml`**: The chart's values and Alloy's configuration. Alloy collects pod logs and Kubernetes events (kept only an hour by Kubernetes), labels them and pushes them to Loki over verified HTTPS.
+  * **`alloy-values.yaml`**: The chart's values and Alloy's configuration. Alloy collects pod logs and Kubernetes events (kept only an hour by Kubernetes), labels them and pushes them to Loki over verified HTTPS. It exposes selected Tetragon shell executions as `tetragon_shell_execs_total` for Prometheus.
   * **`kustomization.yaml`**: Lists the files and generates ConfigMap `alloy-values` from `alloy-values.yaml`.
 * **`tetragon/`**: Tetragon in `kube-system`, in two Flux Kustomizations, one per subdirectory. The operator registers the TracingPolicy CRD at runtime, so the policies apply after the release.
   * **`policies/`**: The Flux `Kustomization` `tetragon-policies` (`clusters/local/tetragon-policies.yaml`), applied after `tetragon-server`. It holds the TracingPolicies and the alerts about them.
-    * **`tetragon-monitors.yaml`**: PrometheusRule `tetragon`, with two alerts:
-      * `TetragonPolicyNotLoaded` fires when a TracingPolicy isn't enabled on a node.
-      * `SensitiveFileAccess` fires when a process in a pod reads or writes a file that TracingPolicy `sensitive-files` watches. The alert names the namespace, pod and binary. Host processes are left out.
-    * **`tetragon-policies.yaml`**: TracingPolicy `sensitive-files`, which observes reads and writes of `/etc/shadow`, `/etc/gshadow`, `/etc/sudoers` and `/root/.ssh/` and blocks nothing.
+    * **`tetragon-policies.yaml`** watches sensitive Linux files. The five other runtime policies are named after their files. See [Verify Tetragon](VERIFICATION.md#verify-tetragon) for scope.
+    * **`tetragon-canary.yaml`** restricts test reads to the Tetragon task of `core-test`.
+    * **`tetragon-monitors.yaml`** checks scrape health, policy counts, event loss and selected runtime events.
+    * **`tetragon-dashboard.yaml`** provisions the Grafana dashboard.
   * **`server/`**: The Flux `Kustomization` `tetragon-server` (`clusters/local/tetragon-server.yaml`).
-    * **`tetragon-release.yaml`**: HelmRelease `tetragon`. Post-renderer adds Ghostunnel sidecars to the agent and operator and points ServiceMonitors at them.
-    * **`tetragon-values.yaml`**: The chart's values. Metrics bind to `127.0.0.1`, the health gRPC listener is off and the probes use `tetra status` over the agent's unix socket. Events go to stdout, which Alloy ships to Loki.
+    * **`tetragon-release.yaml`**: HelmRelease `tetragon`. The post-renderer adds Ghostunnel to both workloads, sets their individual ports and points the ServiceMonitors at HTTPS.
+    * **`tetragon-values.yaml`**: The agent and operator share the metrics label, SPIFFE volume and loopback metrics settings. The health gRPC listener is off and the probes use `tetra status` over the agent's unix socket. Events go to stdout, which Alloy ships to Loki.
 
 #### CI
 
@@ -688,7 +698,7 @@
       * **`code-quality-rbac.yaml`**: ServiceAccount `code-quality` can read GitRepositories and CRDs for `fetch-source` and `manifests`.
     * **`core-test/`**: The `core-test` Pipeline and its RBAC.
       * **`core-test-pipeline.yaml`**: The `core-test` Pipeline, which checks the live core at the Flux revision in its `revision` param, or the GitRepository's stored revision when the param is empty.
-      * **`core-test-rbac.yaml`**: ServiceAccount `core-test`, ClusterRoleBinding `core-test-view`, Role and RoleBinding `core-test-role` in `tekton-ci` (probe pods + self-token) and in `databases` (token for `databases-openbao-auth`).
+      * **`core-test-rbac.yaml`**: ServiceAccount `core-test`, ClusterRoleBinding `core-test-view`, ClusterRole and binding `core-test-tetragon`, Role and RoleBinding `core-test-role` in `tekton-ci` (probe pods + self-token) and in `databases` (token for `databases-openbao-auth`).
     * **`image-build/`**: The `image-build` Pipeline, its RBAC and Buildah's configuration.
       * **`image-build-config.yaml`**: ConfigMap `image-build-config`: spiffe-helper's one-shot config, and Buildah's `storage.conf` (the `vfs` driver) and `registries.conf` (base images through Zot's pull-through cache).
       * **`image-build-pipeline.yaml`**: Downloads the GitRepository's artifact with `fetch-artifact`, plans which images Zot lacks (each `images/<name>/` at `<NAME>_IMAGE_TAG` and the cluster devcontainer at the tag `image-tag.sh` prints for `flux-system`, the repository root at `ref.tag` otherwise), and runs the `image-build` Task once per planned image.
@@ -708,6 +718,7 @@
     * **`postgres-database-applied.yaml`**: Waits until CNPG reports that a given Database is applied, with its database, schemas and extensions created.
     * **`prometheus-job-check.yaml`**: Checks that Prometheus has a recent series for a given `job` label, scraped by a monitor or pushed over OTLP, within 3 minutes, querying over HTTPS verified against `openbao-root-ca`. `core-test` runs it once per expected job, so a missing monitor or a silent push fails.
     * **`prometheus-targets.yaml`**: Checks that Prometheus has scrape targets and that each reports `up` within 3 minutes, naming any that does not with its last error.
+    * **`tetragon.yaml`** checks the seven named policies, reads one fixture and verifies its Loki event and Prometheus alert. The `core-test-tetragon` ClusterRole grants get on those seven policies.
     * **`unauthorized-pod-denied.yaml`**: Starts a probe pod, labelled `core-test/probe`, that the destination's network policy does not allow. The pod's curl tries to connect to a given host and port, and the Task checks that curl timed out (exit code 28), because Cilium dropped the connection.
     * **`workloads-ready.yaml`**: Checks with `kubectl rollout status` that every object of a given workload kind, in every namespace, has rolled out and is ready, naming each one.
     * **`zot.yaml`**: Checks through the Gateway, one step each, that Zot's `/v2/` and `/metrics` answer, that an upload to `images/core-test` without a login gets HTTP 401, and that Zot serves the busybox manifest from its docker.io pull-through cache.
@@ -760,6 +771,7 @@
   * **`bats/preflight.bats`**: Checks missing-tool reporting and a successful preflight with matching pinned versions.
   * **`bats/setup-firewall.bats`**: Checks Fedora firewalld setup, Ubuntu ufw setup and read-only failure reporting.
   * **`bats/uninstall-cluster.bats`**: Runs a copy of `uninstall-cluster.sh` in a temporary repo. It checks that an uninstall that cannot remove k3s keeps the OpenTofu state, and that a missing `weed` stops it before k3s is removed. With the real `weed` on a temporary SeaweedFS storage, it checks that the old OpenBao's `vault-*` S3 users are deleted and every other user stays.
+  * **`prometheus/tetragon.yaml`** tests first-event alerting, expiry, expected reads, canary isolation, shell exceptions and reduced policy coverage.
   * **`opentofu/openbao.tftest.hcl`**: Mocked-provider tests of `terraform/openbao`'s roles, policies, TTLs and PKI generations, run by `tofu test` in the `opentofu-unit` job.
   * **`pytest/conftest.py`**: Adds `.venv/bin` to `PATH` and stops if `kubectl` or `ansible-playbook` is missing.
   * **`pytest/test_network_policy.py`**: Checks that the rendered network policies admit the connections the manifests need and refuse others.
