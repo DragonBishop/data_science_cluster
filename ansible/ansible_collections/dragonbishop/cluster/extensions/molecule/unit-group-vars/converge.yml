@@ -1,0 +1,22 @@
+---
+- name: The playbook's variables against the cluster-config Flux applies
+  hosts: molecule
+  gather_facts: false
+  vars:
+    group_vars_dir: "{{ playbook_dir + '/../../../playbooks/group_vars/all' }}"
+    cluster_config_build: >-
+      {{ lookup('kubernetes.core.kustomize', dir=repo_root + '/infrastructure/cluster-config')
+         | from_yaml_all | selectattr('metadata.name', 'equalto', 'cluster-config') | first }}
+    routed_variable_files: >-
+      {{ query('ansible.builtin.fileglob', group_vars_dir + '/*.yml') | reject('search', '/ansible\.yml$') | list }}
+    routed_variable_names: >-
+      {{ query('ansible.builtin.file', *routed_variable_files) | map('from_yaml') | map('list') | flatten }}
+  tasks:
+    - name: It should route every variable to its cluster-config value
+      ansible.builtin.assert:
+        that:
+          - lookup('ansible.builtin.vars', item) == cluster_config_build.data.get(item | upper)
+        fail_msg: >-
+          {{ item }} is {{ lookup('ansible.builtin.vars', item) }},
+          but cluster-config holds {{ cluster_config_build.data.get(item | upper, 'no ' + item | upper) }}
+      loop: "{{ routed_variable_names }}"

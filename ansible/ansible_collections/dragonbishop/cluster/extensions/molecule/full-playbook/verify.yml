@@ -7,16 +7,6 @@
     live_openbao_roots: >-
       {{ live_openbao_root_cas.resources[0].data['ca.crt'] | b64decode
          | regex_findall(certificate_pattern) | map('trim') | sort }}
-    group_vars_dir: "{{ playbook_dir + '/../../../playbooks/group_vars/all' }}"
-    routed_variable_names: >-
-      {{ query('ansible.builtin.file',
-               group_vars_dir + '/certificates.yml',
-               group_vars_dir + '/cpu_memory.yml',
-               group_vars_dir + '/networking.yml',
-               group_vars_dir + '/replicas.yml',
-               group_vars_dir + '/storage.yml',
-               group_vars_dir + '/versions.yml')
-         | map('from_yaml') | map('list') | flatten }}
   tasks:
     - name: Wait for Flux to apply cluster-config
       ansible.builtin.command:
@@ -38,15 +28,6 @@
         name: cluster-config
         namespace: flux-system
       register: live_cluster_config
-
-    - name: It should route every Ansible variable to its live cluster-config value
-      ansible.builtin.assert:
-        that:
-          - lookup('ansible.builtin.vars', item) == live_cluster_config.resources[0].data.get(item | upper)
-        fail_msg: >-
-          {{ item }} is {{ lookup('ansible.builtin.vars', item) }},
-          but cluster-config holds {{ live_cluster_config.resources[0].data.get(item | upper, 'no ' ~ item | upper) }}
-      loop: "{{ routed_variable_names }}"
 
     - name: Render the Cilium values the cilium role installs
       ansible.builtin.import_role:

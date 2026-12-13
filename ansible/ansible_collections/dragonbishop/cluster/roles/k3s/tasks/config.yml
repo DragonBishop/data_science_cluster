@@ -48,6 +48,6 @@
       kind: KubeletConfiguration
       shutdownGracePeriod: 90s
       shutdownGracePeriodCriticalPods: 10s
-      imageMaximumGCAge: {{ k3s_image_maximum_gc_age }}
+      imageMaximumGCAge: {{ kubelet_image_maximum_gc_age }}
   become: true
   notify: Restart k3s
