@@ -27,8 +27,7 @@
         // DataOps
         "ms-azuretools.vscode-containers",
         "ms-kubernetes-tools.vscode-kubernetes-tools",
-        "mtxr.sqltools",
-        "mtxr.sqltools-driver-pg",
+        "ms-ossdata.vscode-pgsql",
         "opentofu.vscode-opentofu",
         "redhat.ansible",
 
@@ -37,17 +36,15 @@
         "github.vscode-pull-request-github",
 
         // Syntax
+        "jetmartin.bats",
         "nefrob.vscode-just-syntax",
         "redhat.vscode-yaml",
         "samuelcolvin.jinjahtml",
         "tamasfe.even-better-toml",
+        "timonwong.shellcheck",
 
         // Markdown
-        "bierner.github-markdown-preview",
-        "bierner.markdown-checkbox",
-        "bierner.markdown-emoji",
-        "bierner.markdown-footnotes",
-        "bierner.markdown-preview-github-styles",
+        "shd101wyy.markdown-preview-enhanced",
         "rvben.rumdl",
 
         // Productivity
