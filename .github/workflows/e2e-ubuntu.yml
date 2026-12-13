@@ -16,16 +16,21 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  e2e-scope:
-    if: ${{ github.event_name == 'pull_request' }}
+  pr-scope:
     permissions:
       contents: read
       pull-requests: read
-    uses: $/.github/workflows/e2e-scope.yml
+    uses: $/.github/workflows/pr-scope.yml
+
+  unit-tests:
+    needs: pr-scope
+    if: ${{ needs.pr-scope.outputs.no-cluster-files != 'true' }}
+    permissions:
+      actions: read
+    uses: $/.github/workflows/e2e-gate.yml
 
   bootstrap-ubuntu:
-    needs: e2e-scope
-    if: ${{ !cancelled() && needs.e2e-scope.outputs.skip != 'true' }}
+    needs: unit-tests
     runs-on: ubuntu-26.04
     timeout-minutes: ${{ inputs.zap && 360 || 90 }}
     env:

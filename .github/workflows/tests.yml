@@ -3,31 +3,22 @@ name: tests
 on:
   workflow_dispatch:
   pull_request:
-  # push:
-  #   branches: [main]
 permissions:
   contents: read
 
+concurrency:
+  group: tests-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
 jobs:
-  release-only:
-    if: ${{ github.event_name == 'pull_request' }}
-    runs-on: ubuntu-latest
+  pr-scope:
     permissions:
+      contents: read
       pull-requests: read
-    outputs:
-      skip: ${{ steps.files.outputs.skip }}
-    steps:
-      - id: files
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR: ${{ github.event.pull_request.number }}
-          RELEASE_FILES: '\.release-please-manifest\.json|docs/CHANGELOG\.md|src/data_science_cluster/__init__\.py|ansible/ansible_collections/dragonbishop/cluster/(galaxy\.yml|CHANGELOG\.md)'
-        run: |
-          other_files=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --jq '.[].filename' | grep -v -x -E "$RELEASE_FILES" || true)
-          echo "skip=$([ -z "$other_files" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+    uses: $/.github/workflows/pr-scope.yml
   molecule-unit:
-    needs: release-only
-    if: ${{ !cancelled() && needs.release-only.outputs.skip != 'true' }}
+    needs: pr-scope
+    if: ${{ needs.pr-scope.outputs.release-files-only != 'true' }}
     runs-on: ubuntu-26.04
     env:
       CONTAINER_HOST: unix:///run/podman/podman.sock
@@ -46,11 +37,15 @@ jobs:
           sudo chown "$USER" /run/podman/podman.sock
       - run: uv sync --frozen
       - run: uv run ansible-galaxy collection install --upgrade -p ansible ansible/ansible_collections/dragonbishop/cluster
-      - run: uv run molecule test --all --exclude full-playbook
+      - name: Run Molecule unit scenarios
         working-directory: ansible/ansible_collections/dragonbishop/cluster
+        run: |
+          # Shared state stores one config timestamp for all unit scenarios.
+          touch -m -r extensions/molecule/default/molecule.yml extensions/molecule/unit-*/molecule.yml
+          uv run molecule test --all --exclude full-playbook
   pytest:
-    needs: release-only
-    if: ${{ !cancelled() && needs.release-only.outputs.skip != 'true' }}
+    needs: pr-scope
+    if: ${{ needs.pr-scope.outputs.release-files-only != 'true' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -67,25 +62,38 @@ jobs:
       - name: unit tests
         run: uv run pytest
   bats:
-    needs: release-only
-    if: ${{ !cancelled() && needs.release-only.outputs.skip != 'true' }}
+    needs: pr-scope
+    if: ${{ needs.pr-scope.outputs.release-files-only != 'true' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - run: sudo apt-get update && sudo apt-get install -y bats
-      - run: bats tests/bash
+      - name: Read the SeaweedFS release the cluster runs
+        id: seaweedfs
+        run: |
+          chart_version=$(yq '.data.SEAWEEDFS_VERSION' infrastructure/cluster-config/versions.yaml)
+          app_version=$(helm show chart seaweedfs --repo https://seaweedfs.github.io/seaweedfs/helm --version "$chart_version" | yq '.appVersion')
+          echo "version=$app_version" >> "$GITHUB_OUTPUT"
+      - name: Install weed
+        env:
+          WEED_VERSION: ${{ steps.seaweedfs.outputs.version }}
+        run: curl -fsSL "https://github.com/seaweedfs/seaweedfs/releases/download/$WEED_VERSION/linux_amd64.tar.gz" | sudo tar -xz -C /usr/local/bin weed
+      - run: bats tests/bats
   opentofu-unit:
-    needs: release-only
-    if: ${{ !cancelled() && needs.release-only.outputs.skip != 'true' }}
+    needs: pr-scope
+    if: ${{ needs.pr-scope.outputs.release-files-only != 'true' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Read the OpenTofu version the devcontainers pin
+        id: opentofu
+        run: echo "version=$(yq '.data.OPENTOFU_VERSION' infrastructure/cluster-config/devcontainer-versions.yaml)" >> "$GITHUB_OUTPUT"
       - uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
         with:
-          tofu_version: v1.13.11
+          tofu_version: ${{ steps.opentofu.outputs.version }}
           tofu_wrapper: false
-      - run: cd terraform/openbao && tofu init -backend=false && tofu validate && tofu test
+      - run: cd terraform/openbao && tofu init -backend=false && tofu validate && tofu test -test-directory=../../tests/opentofu
