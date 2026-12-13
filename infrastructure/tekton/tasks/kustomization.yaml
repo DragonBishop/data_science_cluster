@@ -15,6 +15,7 @@ resources:
   - postgres-database-applied.yaml
   - prometheus-job-check.yaml
   - prometheus-targets.yaml
+  - tetragon.yaml
   - unauthorized-pod-denied.yaml
   - workloads-ready.yaml
   - zot.yaml

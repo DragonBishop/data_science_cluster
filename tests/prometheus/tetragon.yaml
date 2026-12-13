@@ -1,0 +1,67 @@
+# Run with the PrometheusRule spec extracted as rules.yaml in the same directory.
+rule_files: [rules.yaml]
+evaluation_interval: 1m
+tests:
+  - name: A single event fires on the first scrape and ages out
+    interval: 1m
+    input_series:
+      - series: 'tetragon_policy_events_total{policy="sensitive-files",namespace="tekton-ci",pod="probe",binary="/bin/bash"}'
+        values: '_ 1+0x12'
+      - series: 'tetragon_policy_events_total{policy="workload-credentials",binary="/usr/bin/weed"}'
+        values: '_ 1+1x12'
+    promql_expr_test:
+      - expr: 'count(ALERTS{alertname="SensitiveFileAccess",alertstate="firing",pod="probe"})'
+        eval_time: 1m
+        exp_samples:
+          - labels: '{}'
+            value: 1
+      - expr: 'ALERTS{alertname="SensitiveFileAccess"}'
+        eval_time: 12m
+        exp_samples: []
+      - expr: 'ALERTS{alertname="CredentialReader"}'
+        eval_time: 5m
+        exp_samples: []
+  - name: A test read only fires the informational canary
+    input_series:
+      - series: 'tetragon_policy_events_total{policy="tetragon-canary",namespace="tekton-ci",pod="test"}'
+        values: '1 1'
+    promql_expr_test:
+      - expr: 'count(ALERTS{alertname="TetragonCanary",severity="info",alertstate="firing"})'
+        eval_time: 1m
+        exp_samples:
+          - labels: '{}'
+            value: 1
+      - expr: 'ALERTS{alertname="SensitiveFileAccess"}'
+        eval_time: 1m
+        exp_samples: []
+  - name: Missing policy on a healthy agent
+    interval: 1m
+    input_series:
+      - series: 'up{job="tetragon",instance="node"}'
+        values: '1+0x6'
+      - series: 'up{job="tetragon-operator-metrics"}'
+        values: '1+0x6'
+      - series: 'tetragon_tracingpolicy_loaded{instance="node",state="enabled"}'
+        values: '6+0x6'
+    promql_expr_test:
+      - expr: 'count(ALERTS{alertname="TetragonCoverageMissing",alertstate="firing"})'
+        eval_time: 6m
+        exp_samples:
+          - labels: '{}'
+            value: 1
+  - name: Only the unexpected shell fires
+    input_series:
+      - series: 'tetragon_shell_execs_total{workload_ctr="credential-watch",binary="/bin/bash",parent="/bin/containerd-shim-runc-v2"}'
+        values: '1'
+      - series: 'tetragon_shell_execs_total{workload_ctr="seaweedfs",binary="/bin/sh",parent="/bin/containerd-shim-runc-v2"}'
+        values: '1'
+      - series: 'tetragon_shell_execs_total{workload_ctr="postgres",binary="/bin/sh",parent="/usr/lib/postgresql/19/bin/postgres"}'
+        values: '1'
+      - series: 'tetragon_shell_execs_total{workload_ctr="postgres",binary="/bin/sh",parent="/usr/bin/python"}'
+        values: '1'
+    promql_expr_test:
+      - expr: 'count by (parent) (ALERTS{alertname="UnexpectedInfrastructureShell",alertstate="firing"})'
+        eval_time: 0m
+        exp_samples:
+          - labels: '{parent="/usr/bin/python"}'
+            value: 1

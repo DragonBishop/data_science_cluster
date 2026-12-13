@@ -33,6 +33,7 @@ EOF
     run "$REPO_ROOT/src/bash/status.sh"
 
     [ "$status" -eq 0 ]
+    assert_call 'ALERTS{alertname!~"Watchdog|InfoInhibitor|TetragonCanary"}'
     [[ $output == *'Firing 0   Pending 0'* ]]
     [[ $output == *'CPU busy (5m)                    node-1               12.5%'* ]]
     [[ $output == *'Pods by phase                    Running              55'* ]]

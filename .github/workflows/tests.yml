@@ -81,6 +81,20 @@ jobs:
           WEED_VERSION: ${{ steps.seaweedfs.outputs.version }}
         run: curl -fsSL "https://github.com/seaweedfs/seaweedfs/releases/download/$WEED_VERSION/linux_amd64.tar.gz" | sudo tar -xz -C /usr/local/bin weed
       - run: bats tests/bats
+  prometheus:
+    needs: pr-scope
+    if: ${{ needs.pr-scope.outputs.release-files-only != 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Test Tetragon alerts
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends promtool
+          yq '.spec' infrastructure/tetragon/policies/tetragon-monitors.yaml > tests/prometheus/rules.yaml
+          promtool test rules tests/prometheus/tetragon.yaml
   opentofu-unit:
     needs: pr-scope
     if: ${{ needs.pr-scope.outputs.release-files-only != 'true' }}
