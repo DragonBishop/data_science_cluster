@@ -5,21 +5,93 @@ metadata:
   namespace: kube-system
 spec:
   groups:
-    - name: tetragon
+    - name: tetragon-health
       rules:
-        # Kernel updates land at the nightly reboot
         - alert: TetragonPolicyNotLoaded
           expr: sum by (state, node) (tetragon_tracingpolicy_loaded{state!="enabled"}) > 0
           for: 5m
-          labels:
-            severity: warning
+          labels: {severity: warning}
           annotations:
             summary: A TracingPolicy is {{ .Labels.state }} on {{ .Labels.node }}
-        # Inside pods only
-        - alert: SensitiveFileAccess
-          expr: sum by (namespace, pod, binary) (increase(tetragon_policy_events_total{policy="sensitive-files", namespace!=""}[10m])) > 0
-          labels:
-            severity: warning
+        - alert: TetragonCoverageMissing
+          expr: |
+            up{job=~"tetragon|tetragon-operator-metrics"} == 0
+            or absent(up{job="tetragon"})
+            or absent(up{job="tetragon-operator-metrics"})
+            or (
+              up{job="tetragon"}
+              unless on(instance) tetragon_tracingpolicy_loaded{state="enabled"} >= 7
+            )
+          for: 5m
+          labels: {severity: warning}
           annotations:
-            summary: "{{ .Labels.binary }} in {{ .Labels.namespace }}/{{ .Labels.pod }} accessed a file TracingPolicy sensitive-files watches"
-            description: 'The file and the operation are in Loki: {namespace="kube-system", container="export-stdout"} |= "{{ .Labels.pod }}"'
+            summary: Check scrapes and enabled policies for {{ .Labels.job }}
+        - alert: TetragonEventLoss
+          expr: |
+            increase(tetragon_observer_ringbuf_events_lost_total[5m]) > 0
+            or increase(tetragon_observer_ringbuf_queue_events_lost_total[5m]) > 0
+            or increase(tetragon_export_ratelimit_events_dropped_total[5m]) > 0
+            or increase(tetragon_events_export_failed_total[5m]) > 0
+            or increase(tetragon_handler_errors_total[5m]) > 0
+            or increase(tetragon_errors_total[5m]) > 0
+          labels: {severity: warning}
+          annotations:
+            summary: Tetragon lost events or reported processing errors on {{ .Labels.node }}
+
+    - name: tetragon-activity
+      rules:
+        # Include counters first scraped above zero.
+        - record: tetragon:recent_policy_event
+          expr: |
+            increase(tetragon_policy_events_total[10m]) > 0
+            or (tetragon_policy_events_total > 0 unless tetragon_policy_events_total offset 10m)
+        - alert: TetragonCanary
+          expr: tetragon:recent_policy_event{policy="tetragon-canary",namespace="tekton-ci"}
+          labels: {severity: info}
+          annotations:
+            summary: "Tetragon observed the core-test read in {{ .Labels.pod }}"
+        - alert: SensitiveFileAccess
+          expr: tetragon:recent_policy_event{policy="sensitive-files"}
+          labels: {severity: warning}
+          annotations:
+            summary: "{{ .Labels.binary }} accessed a watched file on {{ .Labels.node }} ({{ .Labels.namespace }}/{{ .Labels.pod }})"
+            description: 'Check Loki {namespace="kube-system", container="export-stdout"} |= "sensitive-files" for the path and operation.'
+        - alert: HostIntegrityChange
+          expr: tetragon:recent_policy_event{policy="host-integrity"}
+          labels: {severity: warning}
+          annotations:
+            summary: "{{ .Labels.binary }} requested a write to a protected host file on {{ .Labels.node }}"
+        - alert: CredentialReader
+          expr: |
+            tetragon:recent_policy_event{
+              policy=~"(kubernetes|workload)-credentials",
+              binary=~".*/(cat|head|tail|less|more|strings)"
+            }
+          labels: {severity: warning}
+          annotations:
+            summary: "{{ .Labels.binary }} opened a credential path on {{ .Labels.node }} ({{ .Labels.namespace }}/{{ .Labels.pod }})"
+        - alert: WorkloadPrivilegeActivity
+          expr: |
+            tetragon:recent_policy_event{
+              policy=~"container-boundary|privilege-changes",
+              namespace=~"databases|seaweedfs|openbao|zot|flux-system|tekton-ci|devcontainer"
+            }
+          labels: {severity: warning}
+          annotations:
+            summary: "{{ .Labels.binary }} invoked {{ .Labels.hook }} in {{ .Labels.namespace }}/{{ .Labels.pod }}"
+        # Alloy expires idle shell series after five minutes.
+        - alert: UnexpectedInfrastructureShell
+          expr: |
+            tetragon_shell_execs_total > 0
+            unless tetragon_shell_execs_total{
+              workload_ctr="credential-watch", binary="/bin/bash", parent=~".*/containerd-shim-runc-v2"
+            }
+            unless tetragon_shell_execs_total{
+              workload_ctr="seaweedfs", binary="/bin/sh", parent=~".*/containerd-shim-runc-v2"
+            }
+            unless tetragon_shell_execs_total{
+              workload_ctr="postgres", binary="/bin/sh", parent=~".*/postgres"
+            }
+          labels: {severity: warning}
+          annotations:
+            summary: "{{ .Labels.parent }} started {{ .Labels.binary }} in {{ .Labels.workload_ns }}/{{ .Labels.workload_pod }}"

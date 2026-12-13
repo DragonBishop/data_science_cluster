@@ -1,0 +1,25 @@
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: container-boundary
+spec:
+  podSelector: {}
+  kprobes:
+    - call: sys_setns
+      syscall: true
+    - call: security_sb_mount
+      syscall: false
+    - call: sys_finit_module
+      syscall: true
+    - call: sys_init_module
+      syscall: true
+    - call: sys_bpf
+      syscall: true
+      args:
+        - index: 0
+          type: int
+      selectors:
+        - matchArgs:
+            - index: 0
+              operator: Equal
+              values: ["5"] # BPF_PROG_LOAD

@@ -3,3 +3,10 @@ kind: Kustomization
 resources:
   - tetragon-policies.yaml
   - tetragon-monitors.yaml
+  - kubernetes-credentials.yaml
+  - workload-credentials.yaml
+  - host-integrity.yaml
+  - container-boundary.yaml
+  - privilege-changes.yaml
+  - tetragon-canary.yaml
+  - tetragon-dashboard.yaml

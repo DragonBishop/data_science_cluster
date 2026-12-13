@@ -7,6 +7,10 @@ extraVolumes: &metricsVolumes
       readOnly: true
 
 tetragon:
+  # Retain host and system policy events.
+  exportDenyList: |-
+    {"health_check":true,"event_set":["PROCESS_EXEC","PROCESS_EXIT"]}
+    {"namespace":["","cilium","kube-system"],"event_set":["PROCESS_EXEC","PROCESS_EXIT"]}
   resources:
     requests:
       cpu: ${TETRAGON_CPU_REQUEST}
