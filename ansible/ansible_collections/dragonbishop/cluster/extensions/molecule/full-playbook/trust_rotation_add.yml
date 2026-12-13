@@ -8,7 +8,7 @@
     - name: Name the files the rotation edits and keeps
       ansible.builtin.set_fact:
         trust_rotation_pki_file: "{{ repo_root }}/terraform/openbao/pki.tf"
-        trust_rotation_generations_line: '^(\s*pki_generations\s*=\s*)\[.*\]$'
+        trust_rotation_generations_line: '^(\s*default\s*=\s*)\[.*\]$'
 
     - name: Read the live OpenBao roots before the rotation
       kubernetes.core.k8s_info:
@@ -53,7 +53,7 @@
       vars:
         trust_rotation_generations: >-
           {{ trust_rotation_pki_source.content | b64decode
-             | regex_search('pki_generations\s*=\s*(\[.*\])', '\1', multiline=True) | first | from_json }}
+             | regex_search('^\s*default\s*=\s*(\[.*\])$', '\1', multiline=True) | first | from_json }}
       ansible.builtin.set_fact:
         trust_rotation_generations_before: "{{ trust_rotation_generations }}"
         trust_rotation_next_generation: "{{ (trust_rotation_generations | map('int') | max + 1) | string }}"

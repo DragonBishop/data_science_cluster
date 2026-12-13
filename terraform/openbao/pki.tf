@@ -18,9 +18,14 @@ locals {
 }
 
 # Add a generation to rotate the PKI, and remove the oldest once the cluster runs on the newest
+variable "pki_generations" {
+  type        = list(string)
+  description = "PKI generations, oldest first. The newest signs every new certificate."
+  default     = ["1"]
+}
+
 locals {
-  pki_generations       = ["1"]
-  pki_newest_generation = local.pki_generations[length(local.pki_generations) - 1]
+  pki_newest_generation = var.pki_generations[length(var.pki_generations) - 1]
 }
 
 resource "vault_mount" "pki_root" {
@@ -30,7 +35,7 @@ resource "vault_mount" "pki_root" {
 }
 
 resource "vault_pki_secret_backend_key" "root" {
-  for_each = toset(local.pki_generations)
+  for_each = toset(var.pki_generations)
   backend  = vault_mount.pki_root.path
   type     = "internal"
   key_name = "root-g${each.key}"
@@ -39,7 +44,7 @@ resource "vault_pki_secret_backend_key" "root" {
 }
 
 resource "vault_pki_secret_backend_root_cert" "root" {
-  for_each    = toset(local.pki_generations)
+  for_each    = toset(var.pki_generations)
   backend     = vault_mount.pki_root.path
   type        = "existing"
   key_ref     = vault_pki_secret_backend_key.root[each.key].key_id
@@ -55,7 +60,7 @@ resource "vault_mount" "pki_int" {
 }
 
 resource "vault_pki_secret_backend_key" "int" {
-  for_each = toset(local.pki_generations)
+  for_each = toset(var.pki_generations)
   backend  = vault_mount.pki_int.path
   type     = "internal"
   key_name = "int-g${each.key}"
@@ -64,7 +69,7 @@ resource "vault_pki_secret_backend_key" "int" {
 }
 
 resource "vault_pki_secret_backend_intermediate_cert_request" "int" {
-  for_each    = toset(local.pki_generations)
+  for_each    = toset(var.pki_generations)
   backend     = vault_mount.pki_int.path
   type        = "existing"
   key_ref     = vault_pki_secret_backend_key.int[each.key].key_id
@@ -72,7 +77,7 @@ resource "vault_pki_secret_backend_intermediate_cert_request" "int" {
 }
 
 resource "vault_pki_secret_backend_root_sign_intermediate" "int_signed" {
-  for_each              = toset(local.pki_generations)
+  for_each              = toset(var.pki_generations)
   backend               = vault_mount.pki_root.path
   issuer_ref            = vault_pki_secret_backend_root_cert.root[each.key].issuer_id
   csr                   = vault_pki_secret_backend_intermediate_cert_request.int[each.key].csr
@@ -83,21 +88,21 @@ resource "vault_pki_secret_backend_root_sign_intermediate" "int_signed" {
 
 # Imports the intermediate, then a copy of its root
 resource "vault_pki_secret_backend_intermediate_set_signed" "int" {
-  for_each    = toset(local.pki_generations)
+  for_each    = toset(var.pki_generations)
   backend     = vault_mount.pki_int.path
   certificate = vault_pki_secret_backend_root_sign_intermediate.int_signed[each.key].certificate_bundle
 }
 
 # Removing a generation deletes its imported issuers
 resource "vault_pki_secret_backend_issuer" "int" {
-  for_each    = toset(local.pki_generations)
+  for_each    = toset(var.pki_generations)
   backend     = vault_mount.pki_int.path
   issuer_ref  = vault_pki_secret_backend_intermediate_set_signed.int[each.key].imported_issuers[0]
   issuer_name = "int-g${each.key}"
 }
 
 resource "vault_pki_secret_backend_issuer" "int_root" {
-  for_each    = toset(local.pki_generations)
+  for_each    = toset(var.pki_generations)
   backend     = vault_mount.pki_int.path
   issuer_ref  = vault_pki_secret_backend_intermediate_set_signed.int[each.key].imported_issuers[1]
   issuer_name = "root-g${each.key}"
@@ -137,7 +142,7 @@ resource "vault_mount" "pki_desktop" {
 }
 
 resource "vault_pki_secret_backend_key" "desktop" {
-  for_each = toset(local.pki_generations)
+  for_each = toset(var.pki_generations)
   backend  = vault_mount.pki_desktop.path
   type     = "internal"
   key_name = "desktop-g${each.key}"
@@ -146,7 +151,7 @@ resource "vault_pki_secret_backend_key" "desktop" {
 }
 
 resource "vault_pki_secret_backend_intermediate_cert_request" "desktop" {
-  for_each    = toset(local.pki_generations)
+  for_each    = toset(var.pki_generations)
   backend     = vault_mount.pki_desktop.path
   type        = "existing"
   key_ref     = vault_pki_secret_backend_key.desktop[each.key].key_id
@@ -154,7 +159,7 @@ resource "vault_pki_secret_backend_intermediate_cert_request" "desktop" {
 }
 
 resource "vault_pki_secret_backend_root_sign_intermediate" "desktop" {
-  for_each              = toset(local.pki_generations)
+  for_each              = toset(var.pki_generations)
   backend               = vault_mount.pki_root.path
   issuer_ref            = vault_pki_secret_backend_root_cert.root[each.key].issuer_id
   csr                   = vault_pki_secret_backend_intermediate_cert_request.desktop[each.key].csr
@@ -165,21 +170,21 @@ resource "vault_pki_secret_backend_root_sign_intermediate" "desktop" {
 
 # Imports the intermediate, then a copy of its root
 resource "vault_pki_secret_backend_intermediate_set_signed" "desktop" {
-  for_each    = toset(local.pki_generations)
+  for_each    = toset(var.pki_generations)
   backend     = vault_mount.pki_desktop.path
   certificate = vault_pki_secret_backend_root_sign_intermediate.desktop[each.key].certificate_bundle
 }
 
 # Removing a generation deletes the issuers it imported
 resource "vault_pki_secret_backend_issuer" "desktop" {
-  for_each    = toset(local.pki_generations)
+  for_each    = toset(var.pki_generations)
   backend     = vault_mount.pki_desktop.path
   issuer_ref  = vault_pki_secret_backend_intermediate_set_signed.desktop[each.key].imported_issuers[0]
   issuer_name = "desktop-g${each.key}"
 }
 
 resource "vault_pki_secret_backend_issuer" "desktop_root" {
-  for_each    = toset(local.pki_generations)
+  for_each    = toset(var.pki_generations)
   backend     = vault_mount.pki_desktop.path
   issuer_ref  = vault_pki_secret_backend_intermediate_set_signed.desktop[each.key].imported_issuers[1]
   issuer_name = "root-g${each.key}"
@@ -231,6 +236,6 @@ resource "kubernetes_secret_v1" "openbao_root_cas" {
     namespace = "cert-manager"
   }
   data = {
-    "ca.crt" = join("\n", [for generation in local.pki_generations : vault_pki_secret_backend_root_cert.root[generation].certificate])
+    "ca.crt" = join("\n", [for generation in var.pki_generations : vault_pki_secret_backend_root_cert.root[generation].certificate])
   }
 }

@@ -9,9 +9,13 @@ runs:
       with:
         # renovate: datasource=github-releases depName=fluxcd/flux2
         version: v2.10.1
+    - name: Read the OpenTofu version the devcontainers pin
+      id: opentofu
+      shell: bash
+      run: echo "version=$(yq '.data.OPENTOFU_VERSION' infrastructure/cluster-config/devcontainer-versions.yaml)" >> "$GITHUB_OUTPUT"
     - uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
       with:
-        tofu_version: v1.13.11
+        tofu_version: ${{ steps.opentofu.outputs.version }}
         tofu_wrapper: false
     # The plugin matches the operator the CNPG chart deploys
     - name: Read the CNPG chart's operator version
