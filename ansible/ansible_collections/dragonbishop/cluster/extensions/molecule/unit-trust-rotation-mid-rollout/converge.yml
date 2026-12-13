@@ -1,0 +1,118 @@
+---
+- name: What the trust rotation selects in a cluster midway through a rollout
+  hosts: molecule
+  gather_facts: false
+  vars_files:
+    - ../../../roles/trust_rotation/vars/main.yml
+  vars:
+    old_root: "-----BEGIN CERTIFICATE-----\nMIIBold\n-----END CERTIFICATE-----"
+    new_root: "-----BEGIN CERTIFICATE-----\nMIIBnew\n-----END CERTIFICATE-----"
+    # OpenTofu writes the roots in generation order, oldest first
+    trust_rotation_root_source:
+      resources:
+        - data:
+            ca.crt: "{{ (old_root + '\n' + new_root) | b64encode }}"
+    trust_rotation_root_bundles:
+      resources:
+        - metadata: { name: openbao-root-ca, namespace: spire }
+          data:
+            ca.crt: "{{ new_root + '\n' + old_root }}"
+        - metadata: { name: openbao-root-ca, namespace: databases }
+          data:
+            ca.crt: "{{ old_root }}"
+    trust_rotation_issuers:
+      results:
+        - item: ClusterIssuer
+          resources:
+            - metadata: { name: openbao-selfsigned-bootstrap }
+              spec: { selfSigned: {} }
+            - metadata: { name: openbao-pki-issuer }
+              spec: { vault: { path: pki_int/sign/internal-server } }
+            - metadata: { name: openbao-ca-issuer }
+              spec: { ca: { secretName: openbao-local-ca-secret } }
+        - item: Issuer
+          resources:
+            - metadata: { name: openbao-desktop-issuer, namespace: gateway }
+              spec: { vault: { path: pki_desktop/sign/desktop } }
+    trust_rotation_certificates:
+      resources:
+        - metadata: { name: cilium-operator-metrics-tls, namespace: kube-system }
+          spec: { secretName: cilium-operator-metrics-tls, issuerRef: { name: openbao-pki-issuer, kind: ClusterIssuer } }
+        - metadata: { name: internal-edge-cert, namespace: gateway }
+          spec: { secretName: internal-edge-cert, issuerRef: { name: openbao-desktop-issuer, kind: Issuer } }
+        - metadata: { name: openbao-server-cert, namespace: openbao }
+          spec: { secretName: openbao-server-cert, issuerRef: { name: openbao-ca-issuer, kind: ClusterIssuer } }
+    trust_rotation_restart_started: "2026-12-13T12:00:00Z"
+    trust_rotation_pods:
+      resources:
+        - metadata:
+            name: cert-manager-7d9f8c6b5-abcde
+            namespace: cert-manager
+            creationTimestamp: "2026-12-13T11:00:00Z"
+            ownerReferences: [{ kind: ReplicaSet, name: cert-manager-7d9f8c6b5 }]
+        - metadata:
+            name: spire-server-0
+            namespace: spire
+            creationTimestamp: "2026-12-13T12:05:00Z"
+            ownerReferences: [{ kind: StatefulSet, name: spire-server }]
+        - metadata:
+            name: cilium-x7k2p
+            namespace: kube-system
+            creationTimestamp: "2026-12-13T11:30:00Z"
+            ownerReferences: [{ kind: DaemonSet, name: cilium }]
+        - metadata:
+            name: cilium-old9z
+            namespace: kube-system
+            creationTimestamp: "2026-12-13T10:00:00Z"
+            deletionTimestamp: "2026-12-13T12:01:00Z"
+            ownerReferences: [{ kind: DaemonSet, name: cilium }]
+        - metadata:
+            name: postgres-cluster-1
+            namespace: databases
+            creationTimestamp: "2026-12-13T09:00:00Z"
+            ownerReferences: [{ kind: Cluster, name: postgres-cluster }]
+        - metadata:
+            name: postgres-bootstrap-q8w4r
+            namespace: databases
+            creationTimestamp: "2026-12-13T09:00:00Z"
+            ownerReferences: [{ kind: Job, name: postgres-bootstrap }]
+    # openssl x509 -noout -ext subjectKeyIdentifier
+    trust_rotation_newest_root_key:
+      stdout_lines:
+        - "X509v3 Subject Key Identifier: "
+        - "    3A:4B:5C:6D:7E:8F"
+  tasks:
+    - name: It should take the newest root from the last certificate OpenTofu wrote
+      ansible.builtin.assert:
+        that: trust_rotation_newest_root == new_root
+
+    - name: It should treat both roots as live during the rollout
+      ansible.builtin.assert:
+        that: trust_rotation_live_roots == [new_root, old_root] | sort
+
+    - name: It should flag only the bundle that lacks the new root
+      ansible.builtin.assert:
+        that: trust_rotation_stale_bundles == [[old_root]]
+        fail_msg: "Stale bundles: {{ trust_rotation_stale_bundles }}"
+
+    - name: It should reissue only the certificates an OpenBao issuer signed
+      ansible.builtin.assert:
+        that: >-
+          trust_rotation_vault_certificates | map(attribute='metadata.name') | list
+          == ['cilium-operator-metrics-tls', 'internal-edge-cert']
+
+    - name: It should restart only running pods a Deployment, StatefulSet or DaemonSet owns
+      ansible.builtin.assert:
+        that: >-
+          trust_rotation_workload_pods | map(attribute='metadata.name') | list
+          == ['cert-manager-7d9f8c6b5-abcde', 'spire-server-0', 'cilium-x7k2p']
+
+    - name: It should delete only the workload pods created before the restart
+      ansible.builtin.assert:
+        that: >-
+          trust_rotation_unrestarted_pods | map(attribute='metadata.name') | list
+          == ['cert-manager-7d9f8c6b5-abcde', 'cilium-x7k2p']
+
+    - name: It should write the root's key ID the way SPIRE prints it
+      ansible.builtin.assert:
+        that: trust_rotation_newest_root_key_id == '3a4b5c6d7e8f'
