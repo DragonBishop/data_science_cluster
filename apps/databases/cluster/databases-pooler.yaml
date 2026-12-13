@@ -6,7 +6,7 @@ metadata:
 spec:
   cluster:
     name: postgres-cluster
-  instances: 1
+  instances: ${POSTGRES_POOLER_INSTANCES}
   type: rw
   pgbouncer:
     poolMode: transaction
@@ -27,7 +27,7 @@ metadata:
 spec:
   cluster:
     name: postgres-cluster
-  instances: 1
+  instances: ${POSTGRES_POOLER_INSTANCES}
   type: rw
   pgbouncer:
     poolMode: session

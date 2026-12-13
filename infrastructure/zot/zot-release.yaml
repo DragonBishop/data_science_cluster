@@ -26,10 +26,10 @@ spec:
     mode: enabled
   install:
     remediation:
-      retries: 3
+      retries: ${ZOT_HELM_RETRIES}
   upgrade:
     remediation:
-      retries: 3
+      retries: ${ZOT_HELM_RETRIES}
   values:
     fullnameOverride: zot
     service:
@@ -191,10 +191,10 @@ spec:
             drop: [ALL]
         resources:
           requests:
-            cpu: 5m
-            memory: 16Mi
+            cpu: ${ZOT_CREDENTIAL_WATCH_CPU_REQUEST}
+            memory: ${ZOT_CREDENTIAL_WATCH_MEM_REQUEST}
           limits:
-            memory: 32Mi
+            memory: ${ZOT_CREDENTIAL_WATCH_MEM_LIMIT}
         volumeMounts:
           - name: credentials
             mountPath: /credentials

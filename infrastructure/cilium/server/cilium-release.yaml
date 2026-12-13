@@ -18,7 +18,7 @@ spec:
   driftDetection:
     mode: enabled
   releaseName: cilium
-  timeout: 10m
+  timeout: ${CILIUM_HELM_TIMEOUT}
   chart:
     spec:
       chart: cilium

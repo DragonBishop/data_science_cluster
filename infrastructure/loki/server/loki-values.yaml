@@ -54,7 +54,7 @@ loki:
     reporting_enabled: false
 
 singleBinary:
-  replicas: 1
+  replicas: ${LOKI_REPLICAS}
   resources:
     requests:
       cpu: ${LOKI_CPU_REQUEST}
