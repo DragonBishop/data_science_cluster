@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 temporary=''
 
 usage() {
-  printf 'Usage: dump.sh [output.dump] [database]\n' >&2
+  printf 'Usage: dump.sh [output.dump | --repo] [database]\n' >&2
   exit 2
 }
 
@@ -15,29 +16,23 @@ fail() {
 
 require_commands() {
   local command
-  for command in git realpath kubectl mktemp date; do
+  for command in realpath kubectl mktemp date; do
     command -v "$command" >/dev/null 2>&1 || fail "Required command not found: $command"
   done
 }
 
 default_output() {
-  local database=$1 data_home safe_database
-  data_home=${XDG_DATA_HOME:-$HOME/.local/share}
-  safe_database=${database//[^a-zA-Z0-9_-]/_}
-  printf '%s/data_science_cluster/dumps/%s-%s.dump\n' \
-    "$data_home" "$safe_database" "$(date +%Y%m%dT%H%M%S%N)"
+  local directory=$1 database=$2
+  printf '%s/%s-%s.dump\n' \
+    "$directory" "${database//[^a-zA-Z0-9_-]/_}" "$(date +%Y%m%dT%H%M%S%N)"
 }
 
 resolve_output() {
-  local requested_output=$1 database=$2 output repo_root
-  output=${requested_output:-$(default_output "$database")}
+  local requested_output=$1 database=$2 directory=$3 output
+  output=${requested_output:-$(default_output "$directory" "$database")}
   output=$(realpath -m -- "$output")
-  repo_root=$(git rev-parse --show-toplevel)
 
   [[ "$output" == *.dump ]] || fail "Choose a .dump destination: $output" 2
-  case "$output" in
-    "$repo_root"/*) fail "Choose a .dump destination outside the repository: $output" 2 ;;
-  esac
   [[ ! -e "$output" && ! -L "$output" ]] || fail "Dump destination already exists: $output" 2
 
   printf '%s\n' "$output"
@@ -82,9 +77,15 @@ main() {
   [[ $# -le 2 ]] || usage
   require_commands
 
-  local database=${2:-data_science}
+  local requested_output=${1:-} database=${2:-data_science}
+  local directory=${XDG_DATA_HOME:-$HOME/.local/share}/data_science_cluster/dumps
   local output primary
-  output=$(resolve_output "${1:-}" "$database")
+  # .local/ is gitignored
+  if [[ $requested_output == --repo ]]; then
+    directory="$REPO_ROOT/.local/dumps"
+    requested_output=''
+  fi
+  output=$(resolve_output "$requested_output" "$database" "$directory")
   primary=$(primary_pod)
 
   trap cleanup EXIT

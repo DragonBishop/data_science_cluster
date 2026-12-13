@@ -4,7 +4,7 @@ metadata:
   name: tekton-operator
   namespace: tekton-operator
 spec:
-  interval: 24h
+  interval: ${CHART_SOURCE_INTERVAL}
   url: oci://ghcr.io/tektoncd/operator/charts/tekton-operator
   ref:
     tag: "${TEKTON_OPERATOR_VERSION}"
@@ -20,7 +20,7 @@ metadata:
 spec:
   driftDetection:
     mode: enabled
-  interval: 1h
+  interval: ${HELM_RELEASE_INTERVAL}
   releaseName: tekton-operator
   chartRef:
     kind: OCIRepository

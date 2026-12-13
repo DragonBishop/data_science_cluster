@@ -4,7 +4,7 @@ metadata:
   name: alloy
   namespace: observability
 spec:
-  interval: 1h
+  interval: ${HELM_RELEASE_INTERVAL}
   driftDetection:
     mode: enabled
   releaseName: alloy

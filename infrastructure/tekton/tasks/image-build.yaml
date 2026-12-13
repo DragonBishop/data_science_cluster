@@ -105,6 +105,86 @@ spec:
         - name: repo-sha
           type: string
 
+    - name: source-secrets
+      image: aquasec/trivy:${TRIVY_VERSION}
+      env:
+        - name: CONTEXT
+          value: $(steps.read-plan.results.context)
+      script: |
+        #!/bin/sh
+        set -eu
+        trivy fs --quiet --exit-code 1 --scanners secret "$CONTEXT"
+
+    - name: python-code
+      image: python:${PYTHON_IMAGE_TAG}
+      env:
+        - name: CONTEXT
+          value: $(steps.read-plan.results.context)
+        # pip trusts its own CA bundle for PyPI
+        - name: CURL_CA_BUNDLE
+          value: ""
+      script: |
+        #!/bin/sh
+        set -eu
+        pip install --quiet --no-cache-dir --user "bandit==${BANDIT_VERSION}"
+        python -m bandit --recursive --quiet --severity-level medium --confidence-level medium "$CONTEXT"
+
+    # Fails on a root USER or an unpinned base image
+    - name: containerfile-checks
+      image: aquasec/trivy:${TRIVY_VERSION}
+      env:
+        - name: FILE
+          value: $(steps.read-plan.results.file)
+      script: |
+        #!/bin/sh
+        set -eu
+        trivy config --quiet --skip-check-update --exit-code 1 --severity HIGH,CRITICAL --misconfig-scanners dockerfile "$FILE"
+
+    # code-quality checks this repository's manifests
+    - name: manifest-checks
+      image: aquasec/trivy:${TRIVY_VERSION}
+      env:
+        - name: IMAGE_NAME
+          value: $(steps.read-plan.results.name)
+        - name: CONTEXT
+          value: $(steps.read-plan.results.context)
+      script: |
+        #!/bin/sh
+        set -eu
+        if [ "$IMAGE_NAME" = cluster-devcontainer ]; then
+          exit 0
+        fi
+        trivy config --quiet --skip-check-update --exit-code 1 --severity HIGH,CRITICAL --misconfig-scanners kubernetes "$CONTEXT"
+
+    # CRDs-catalog covers custom resources
+    - name: manifest-schemas
+      image: alpine/k8s:${ALPINE_K8S_VERSION}
+      env:
+        - name: IMAGE_NAME
+          value: $(steps.read-plan.results.name)
+        - name: CONTEXT
+          value: $(steps.read-plan.results.context)
+      script: |
+        #!/usr/bin/env bash
+        set -euo pipefail
+        if [[ $IMAGE_NAME == cluster-devcontainer ]]; then
+          exit 0
+        fi
+        set --
+        while IFS= read -r -d '' file; do
+          kinds=$(yq eval-all '[select(has("apiVersion") and has("kind"))] | length' "$file")
+          if [[ $kinds -gt 0 ]]; then
+            set -- "$@" "$file"
+          fi
+        done < <(find "$CONTEXT" -type f \( -name '*.yaml' -o -name '*.yml' \) -print0)
+        if [[ $# -eq 0 ]]; then
+          echo "No Kubernetes manifests in $CONTEXT"
+          exit 0
+        fi
+        kubeconform -strict -summary -schema-location default \
+          -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
+          "$@"
+
     - name: fetch-svid
       image: ghcr.io/spiffe/spiffe-helper:${SPIFFE_HELPER_VERSION}
       args: ["-config", "/etc/image-build/spiffe-helper.conf"]
@@ -138,17 +218,6 @@ spec:
         #!/usr/bin/env bash
         set -eu
         buildah login --username tekton-builder --password-stdin "$ZOT" < /login/password
-
-    # Fails on a root USER or an unpinned base image
-    - name: containerfile-checks
-      image: aquasec/trivy:${TRIVY_VERSION}
-      env:
-        - name: FILE
-          value: $(steps.read-plan.results.file)
-      script: |
-        #!/bin/sh
-        set -eu
-        trivy config --quiet --skip-check-update --exit-code 1 --severity HIGH,CRITICAL --misconfig-scanners dockerfile "$FILE"
 
     - name: build
       image: quay.io/buildah/stable:${BUILDAH_VERSION}
@@ -190,7 +259,7 @@ spec:
         buildah push "localhost/$IMAGE_NAME" oci:/var/tmp/image
 
     # Trivy DBs through Zot
-    - name: scan
+    - name: image-vulnerabilities
       image: aquasec/trivy:${TRIVY_VERSION}
       env:
         - name: SSL_CERT_FILE
@@ -202,7 +271,15 @@ spec:
       script: |
         #!/bin/sh
         set -eu
-        trivy image --exit-code 1 --severity CRITICAL --ignore-unfixed --scanners vuln,secret \
+        trivy image --quiet --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed --scanners vuln \
+          --input /var/tmp/image
+
+    - name: image-secrets
+      image: aquasec/trivy:${TRIVY_VERSION}
+      script: |
+        #!/bin/sh
+        set -eu
+        trivy image --quiet --exit-code 1 --scanners secret --image-config-scanners secret \
           --input /var/tmp/image
 
     - name: push

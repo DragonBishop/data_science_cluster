@@ -1,27 +1,33 @@
-# Helm values for Tetragon
+podLabels: &metricsLabels
+  data-cluster/metrics-tls: "true"
+extraVolumes: &metricsVolumes
+  - name: spiffe-workload-api
+    csi:
+      driver: csi.spiffe.io
+      readOnly: true
+
 tetragon:
+  # Retain host and system policy events.
+  exportDenyList: |-
+    {"health_check":true,"event_set":["PROCESS_EXEC","PROCESS_EXIT"]}
+    {"namespace":["","cilium","kube-system"],"event_set":["PROCESS_EXEC","PROCESS_EXIT"]}
   resources:
     requests:
       cpu: ${TETRAGON_CPU_REQUEST}
       memory: ${TETRAGON_MEM_REQUEST}
     limits:
       memory: ${TETRAGON_MEM_LIMIT}
-  prometheus:
-    # Ghostunnel serves it
+  prometheus: &metrics
     address: 127.0.0.1
     serviceMonitor:
       enabled: true
-  # Its TCP listener has no TLS
   healthGrpc:
     enabled: false
-  livenessProbe:
+  livenessProbe: &statusProbe
     timeoutSeconds: 60
     exec:
       command: [tetra, --server-address, unix:///var/run/tetragon/tetragon.sock, status]
-  startupProbe:
-    timeoutSeconds: 60
-    exec:
-      command: [tetra, --server-address, unix:///var/run/tetragon/tetragon.sock, status]
+  startupProbe: *statusProbe
 
 export:
   resources:
@@ -32,14 +38,12 @@ export:
       memory: ${TETRAGON_EXPORT_MEM_LIMIT}
 
 tetragonOperator:
+  extraPodLabels: *metricsLabels
+  extraVolumes: *metricsVolumes
   resources:
     requests:
       cpu: ${TETRAGON_OPERATOR_CPU_REQUEST}
       memory: ${TETRAGON_OPERATOR_MEM_REQUEST}
     limits:
       memory: ${TETRAGON_OPERATOR_MEM_LIMIT}
-  prometheus:
-    # Ghostunnel serves it
-    address: 127.0.0.1
-    serviceMonitor:
-      enabled: true
+  prometheus: *metrics

@@ -51,6 +51,37 @@ alloy:
         stage.label_drop {
           values = ["instance", "job"]
         }
+        // Temporary labels for shell metrics only.
+        stage.match {
+          selector = `{namespace="kube-system",container="export-stdout"} |= "process_exec"`
+          stage.json {
+            expressions = {
+              workload_ns  = "process_exec.process.pod.namespace",
+              workload_pod = "process_exec.process.pod.name",
+              workload_ctr = "process_exec.process.pod.container.name",
+              binary       = "process_exec.process.binary",
+              parent       = "process_exec.parent.binary",
+            }
+          }
+          stage.labels {
+            values = { workload_ns = "", workload_pod = "", workload_ctr = "", binary = "", parent = "" }
+          }
+          stage.match {
+            selector = `{workload_ns=~"databases|seaweedfs|openbao|zot|flux-system",binary=~".*/(sh|bash|ash|dash|zsh)$"}`
+            stage.metrics {
+              metric.counter {
+                prefix            = "tetragon_"
+                name              = "shell_execs_total"
+                action            = "inc"
+                match_all         = true
+                max_idle_duration = "5m"
+              }
+            }
+          }
+          stage.label_drop {
+            values = ["workload_ns", "workload_pod", "workload_ctr", "binary", "parent"]
+          }
+        }
         forward_to = [loki.write.loki.receiver]
       }
 

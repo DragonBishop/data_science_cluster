@@ -79,7 +79,7 @@ jobs:
             --tag ${{ steps.version.outputs.tag }}
             --include-path "ansible/**"
             --include-path ".release-please-manifest.json"
-            --skip-commit a95e17a292a2bb6ff23b585bc4f05081108d280a
+            --skip-commit e636763ed22e85c960c2ad44cfd7775fc360afe5
             -o ansible/ansible_collections/dragonbishop/cluster/CHANGELOG.md
             --github-repo ${{ github.repository }}
       - if: ${{ steps.release.outputs.prs_created == 'true' }}

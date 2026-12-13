@@ -11,14 +11,14 @@ setup() {
     isolate_path
     export S3_ENDPOINT_URL=https://seaweedfs-all-in-one.seaweedfs.svc:9000
     export BUCKET=cnpg-backups
-    fake aws <<'EOF2'
+    fake aws <<'EOF'
 [ "${S3_UP:-yes}" = yes ] || exit 255
 case "$*" in
     's3 cp'*) printf '%b\n' "${BACKUP_INFO:-}" ;;
     *'--prefix postgres-cluster/wals/'*) printf '%s\n' "${WAL_COUNT:-0}" ;;
     *'--prefix postgres-cluster/base/'*) printf '%b\n' "${BASE_KEYS:-None}" ;;
 esac
-EOF2
+EOF
 }
 
 @test "an empty archive bootstraps with initdb" {

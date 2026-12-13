@@ -1,0 +1,20 @@
+---
+- name: The k3s install over an older installed k3s
+  hosts: molecule
+  gather_facts: false
+  tasks:
+    - name: Install a k3s stub that reports a version older than the pin
+      ansible.builtin.copy:
+        dest: /usr/local/bin/k3s
+        mode: "0755"
+        content: |
+          #!/bin/sh
+          echo "k3s version v1.0.0+k3s1 (stub)"
+
+    - name: Install a fake k3s installer that installs the version it is asked for
+      ansible.builtin.copy:
+        dest: /usr/local/libexec/k3s-install-fake.sh
+        mode: "0755"
+        content: |
+          #!/bin/sh
+          printf '#!/bin/sh\necho "k3s version %s (stub)"\n' "$INSTALL_K3S_VERSION" > /usr/local/bin/k3s

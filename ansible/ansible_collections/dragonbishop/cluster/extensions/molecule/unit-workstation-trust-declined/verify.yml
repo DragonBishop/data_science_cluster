@@ -1,0 +1,36 @@
+---
+- name: A workstation whose user declines the cluster CAs
+  hosts: molecule
+  gather_facts: true
+  tasks:
+    - name: Check both CAs against the system trust store
+      ansible.builtin.command: openssl verify /tmp/workstation-trust/{{ item }}
+      loop: [desktop-ca.crt, openbao-ca.crt]
+      register: system_verify
+      changed_when: false
+      failed_when: false
+
+    - name: It should remove both CAs from the system trust store
+      ansible.builtin.assert:
+        that: item.rc != 0
+        fail_msg: "{{ item.item }} is still trusted system-wide"
+      loop: "{{ system_verify.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+
+    - name: Look up both CAs in the NSS database
+      ansible.builtin.command:
+        argv: [certutil, -L, -d, "sql:{{ ansible_facts.env.HOME }}/.local/share/pki/nssdb", -n, "{{ item }}"]
+      loop: [data-science-cluster Desktop CA, openbao-local-ca]
+      register: nss_lookup
+      changed_when: false
+      failed_when: false
+
+    # certutil exits 255 when the nickname is absent
+    - name: It should remove both CAs from the NSS database
+      ansible.builtin.assert:
+        that: item.rc == 255
+        fail_msg: "{{ item.item }} is still in the NSS database"
+      loop: "{{ nss_lookup.results }}"
+      loop_control:
+        label: "{{ item.item }}"

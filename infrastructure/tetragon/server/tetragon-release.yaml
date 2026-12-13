@@ -4,7 +4,7 @@ metadata:
   name: tetragon
   namespace: kube-system
 spec:
-  interval: 24h
+  interval: ${CHART_SOURCE_INTERVAL}
   # Not published to the cilium OCI repository
   url: https://helm.cilium.io
 ---
@@ -14,7 +14,7 @@ metadata:
   name: tetragon
   namespace: kube-system
 spec:
-  interval: 1h
+  interval: ${HELM_RELEASE_INTERVAL}
   driftDetection:
     mode: enabled
   releaseName: tetragon
@@ -29,11 +29,9 @@ spec:
     - kind: ConfigMap
       name: tetragon-values
       valuesKey: values.yaml
-  # Ghostunnel serves metrics to Prometheus
   postRenderers:
     - kustomize:
         patches:
-          # Chart monitors scrape Ghostunnel
           - target:
               kind: ServiceMonitor
               name: (tetragon|tetragon-operator)
@@ -50,100 +48,78 @@ spec:
                 path: /spec/endpoints/0/tlsConfig
                 value:
                   serverName: kube-system.metrics.spiffe
-          # Host network and its own host port
+          # Shared Ghostunnel settings.
           - target:
+              kind: (DaemonSet|Deployment)
+              name: (tetragon|tetragon-operator)
+            patch: |
+              - op: add
+                path: /spec/template/spec/containers/-
+                value:
+                  name: metrics-tls
+                  image: ghostunnel/ghostunnel:${GHOSTUNNEL_VERSION}
+                  securityContext:
+                    runAsUser: 65532
+                    runAsNonRoot: true
+                    allowPrivilegeEscalation: false
+                    readOnlyRootFilesystem: true
+                    capabilities:
+                      drop: [ALL]
+                    seccompProfile:
+                      type: RuntimeDefault
+                  resources:
+                    requests:
+                      cpu: ${METRICS_TLS_CPU_REQUEST}
+                      memory: ${METRICS_TLS_MEM_REQUEST}
+                    limits:
+                      memory: ${METRICS_TLS_MEM_LIMIT}
+                  volumeMounts:
+                    - name: spiffe-workload-api
+                      mountPath: /spiffe-workload-api
+                      readOnly: true
+          # Keep chart containers first when merging ports and arguments.
+          - patch: |
+              apiVersion: apps/v1
               kind: DaemonSet
-              name: tetragon
-            patch: |
-              - op: add
-                path: /spec/template/metadata/labels/data-cluster~1metrics-tls
-                value: "true"
-              - op: add
-                path: /spec/template/spec/volumes/-
-                value:
-                  name: spiffe-workload-api
-                  csi:
-                    driver: csi.spiffe.io
-                    readOnly: true
-              - op: add
-                path: /spec/template/spec/containers/-
-                value:
-                  name: metrics-tls
-                  image: ghostunnel/ghostunnel:${GHOSTUNNEL_VERSION}
-                  args:
-                    - server
-                    - --listen=0.0.0.0:${TETRAGON_METRICS_TLS_PORT}
-                    - --target=127.0.0.1:2112
-                    - --use-workload-api-addr=unix:///spiffe-workload-api/spire-agent.sock
-                    - --allow-uri=spiffe://cluster.internal/ns/observability/sa/prometheus
-                  ports:
-                    - name: metrics-tls
-                      containerPort: ${TETRAGON_METRICS_TLS_PORT}
-                      protocol: TCP
-                  securityContext:
-                    runAsUser: 65532
-                    runAsNonRoot: true
-                    allowPrivilegeEscalation: false
-                    readOnlyRootFilesystem: true
-                    capabilities:
-                      drop: [ALL]
-                    seccompProfile:
-                      type: RuntimeDefault
-                  resources:
-                    requests:
-                      cpu: ${METRICS_TLS_CPU_REQUEST}
-                      memory: ${METRICS_TLS_MEM_REQUEST}
-                    limits:
-                      memory: ${METRICS_TLS_MEM_LIMIT}
-                  volumeMounts:
-                    - name: spiffe-workload-api
-                      mountPath: /spiffe-workload-api
-                      readOnly: true
-          - target:
+              metadata:
+                name: tetragon
+                namespace: kube-system
+              spec:
+                template:
+                  spec:
+                    containers:
+                      - name: export-stdout
+                      - name: tetragon
+                      - name: metrics-tls
+                        args:
+                          - server
+                          - --listen=0.0.0.0:${TETRAGON_METRICS_TLS_PORT}
+                          - --target=127.0.0.1:2112
+                          - --use-workload-api-addr=unix:///spiffe-workload-api/spire-agent.sock
+                          - --allow-uri=spiffe://${SPIFFE_TRUST_DOMAIN}/ns/observability/sa/prometheus
+                        ports:
+                          - name: metrics-tls
+                            containerPort: ${TETRAGON_METRICS_TLS_PORT}
+                            protocol: TCP
+          - patch: |
+              apiVersion: apps/v1
               kind: Deployment
-              name: tetragon-operator
-            patch: |
-              - op: add
-                path: /spec/template/metadata/labels/data-cluster~1metrics-tls
-                value: "true"
-              - op: add
-                path: /spec/template/spec/volumes/-
-                value:
-                  name: spiffe-workload-api
-                  csi:
-                    driver: csi.spiffe.io
-                    readOnly: true
-              - op: add
-                path: /spec/template/spec/containers/-
-                value:
-                  name: metrics-tls
-                  image: ghostunnel/ghostunnel:${GHOSTUNNEL_VERSION}
-                  args:
-                    - server
-                    - --listen=0.0.0.0:${METRICS_TLS_PORT}
-                    - --target=127.0.0.1:2113
-                    - --use-workload-api-addr=unix:///spiffe-workload-api/spire-agent.sock
-                    - --allow-uri=spiffe://cluster.internal/ns/observability/sa/prometheus
-                  ports:
-                    - name: metrics-tls
-                      containerPort: ${METRICS_TLS_PORT}
-                      protocol: TCP
-                  securityContext:
-                    runAsUser: 65532
-                    runAsNonRoot: true
-                    allowPrivilegeEscalation: false
-                    readOnlyRootFilesystem: true
-                    capabilities:
-                      drop: [ALL]
-                    seccompProfile:
-                      type: RuntimeDefault
-                  resources:
-                    requests:
-                      cpu: ${METRICS_TLS_CPU_REQUEST}
-                      memory: ${METRICS_TLS_MEM_REQUEST}
-                    limits:
-                      memory: ${METRICS_TLS_MEM_LIMIT}
-                  volumeMounts:
-                    - name: spiffe-workload-api
-                      mountPath: /spiffe-workload-api
-                      readOnly: true
+              metadata:
+                name: tetragon-operator
+                namespace: kube-system
+              spec:
+                template:
+                  spec:
+                    containers:
+                      - name: tetragon-operator
+                      - name: metrics-tls
+                        args:
+                          - server
+                          - --listen=0.0.0.0:${METRICS_TLS_PORT}
+                          - --target=127.0.0.1:2113
+                          - --use-workload-api-addr=unix:///spiffe-workload-api/spire-agent.sock
+                          - --allow-uri=spiffe://${SPIFFE_TRUST_DOMAIN}/ns/observability/sa/prometheus
+                        ports:
+                          - name: metrics-tls
+                            containerPort: ${METRICS_TLS_PORT}
+                            protocol: TCP

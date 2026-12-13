@@ -73,3 +73,26 @@ subjects:
   - kind: ServiceAccount
     name: core-test
     namespace: tekton-ci
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: core-test-tetragon
+rules:
+  - apiGroups: [cilium.io]
+    resources: [tracingpolicies]
+    verbs: [get]
+    resourceNames: [sensitive-files, kubernetes-credentials, workload-credentials, host-integrity, container-boundary, privilege-changes, tetragon-canary]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: core-test-tetragon
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: core-test-tetragon
+subjects:
+  - kind: ServiceAccount
+    name: core-test
+    namespace: tekton-ci

@@ -67,11 +67,10 @@ show_metric() {
     done <<< "$output"
 }
 
-# Watchdog and InfoInhibitor are active by design.
 show_alerts() {
     local active_alerts alert firing_count=0 pending_count=0
     print_heading 'Prometheus alerts'
-    if ! active_alerts=$(prometheus_query 'ALERTS{alertname!~"Watchdog|InfoInhibitor"}'); then
+    if ! active_alerts=$(prometheus_query 'ALERTS{alertname!~"Watchdog|InfoInhibitor|TetragonCanary"}'); then
         echo "❌ Prometheus alerts unavailable."
         return 1
     fi

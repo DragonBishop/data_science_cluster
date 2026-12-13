@@ -114,7 +114,7 @@ kubectl get pods -A --no-headers | fzf | awk '{print "-n", $1, $2}' | xargs kube
 
 | Signature | Effect and execution context | Required dependencies | Optional dependencies / alternatives |
 | --- | --- | --- | --- |
-| `just dump [<output.dump>] [<database>]` | Create and verify a custom-format archive from the current CNPG primary | `kubectl`, `git`, primary pod | — |
+| `just dump [<output.dump> \| --repo] [<database>]` | Create and verify a custom-format archive from the current CNPG primary. `--repo` writes it to `.local/dumps/` | `kubectl`, primary pod | — |
 | `just backup` | Request a CNPG base backup through the Barman Cloud plugin | `kubectl`, `kubectl-cnpg`, Kubernetes credentials | — |
 | `just pg-dump <pg_dump args...>` | Run PostgreSQL-matched `pg_dump` and forward stdin and stdout. | `kubectl`, primary pod | — |
 | `just pg-restore <pg_restore args...>` | Run PostgreSQL-matched `pg_restore` and forward stdin and stdout. | `kubectl`, primary pod | — |
@@ -134,10 +134,10 @@ kubectl get pods -A --no-headers | fzf | awk '{print "-n", $1, $2}' | xargs kube
 | `just setup` | Run `install`, then `git-setup` | `uv`, Git | — |
 | `just install` | Install locked dependency groups and extras | `uv` | — |
 | `just update` | Update dependencies and lockfile | `uv` | — |
-| `just test-bash` | Run the shell-script Bats suite | `bats` | — |
+| `just test-bash` | Run the shell-script Bats suite | `bats`, `weed` | — |
 | `just git-setup` | Initialize Git if needed and install pre-commit hooks | Git, `uv` | — |
 
-The direct test command is `bats tests/bash`.
+The direct test command is `bats tests/bats`.
 
 ## Gateway API design and routes
 
@@ -218,7 +218,7 @@ With no arguments, `just status` runs all checks. Pass `flux`, `alerts`, `resour
 ./src/bash/status.sh alerts database
 ```
 
-The command returns non-zero for a failed health check, an unready Flux Kustomization, or an unexpected firing alert.
+The command returns non-zero for a failed health check, an unready Flux Kustomization, or an unexpected firing Prometheus alert. The alerts check excludes `Watchdog`, `InfoInhibitor` and the informational `TetragonCanary`. Unexpected infrastructure shells appear as `UnexpectedInfrastructureShell`.
 
 ### Reconcile Flux resources
 
@@ -272,7 +272,7 @@ Pod-targeted recipes require the workload to be running. PostgreSQL recipes sele
 
 ### Tekton commands and permissions
 
-The `core-test` and `image-build` recipes create PipelineRuns with their matching service accounts. `core-test` leaves its `revision` parameter empty, so the Pipeline tests the revision stored by Flux. `image-build <repository>` passes the repository name, creates a 1 GiB `ReadWriteOnce` source workspace, and sets `hostUsers: false` with `fsGroup: 1000` on its task pods. Both recipes wait for the PipelineRun to finish, print task pod logs, and return a failure status when the run does not succeed.
+The `core-test` and `image-build` recipes create PipelineRuns with their matching service accounts. `core-test` leaves its `revision` parameter empty, so the Pipeline tests the revision stored by Flux. Its [Tetragon check](VERIFICATION.md#verify-tetragon) verifies that a single test read reaches Loki and triggers an informational Prometheus alert. `image-build <repository>` passes the repository name, creates a 1 GiB `ReadWriteOnce` source workspace, and sets `hostUsers: false` with `fsGroup: 1000` on its task pods. Both recipes wait for the PipelineRun to finish, print task pod logs, and return a failure status when the run does not succeed.
 
 The devcontainer service account has read-only access to Tekton objects and run pod logs. Inspect runs directly with `kubectl`:
 
@@ -319,7 +319,7 @@ These clients are optional for the core cluster workflow. Some recipes require t
 
 | Host tool | Requirement | Justfile use or alternative |
 | --- | --- | --- |
-| `weed` | Conditional. | `just uninstall` needs it when preserving SeaweedFS storage. Otherwise, the CLI can run in its service pod. |
+| `weed` | Conditional. | `just uninstall` needs it when preserving SeaweedFS storage, and `just test-bash` runs it. Otherwise, the CLI can run in its service pod. |
 | `fzf` | Optional | Only `just fuzzypods` |
 | `bats` | Optional | Only `just test-bash` |
 | `cilium`, `hubble`, `tetra`, `promtool`, `amtool`, `bao`, `pg_dump`, `pg_restore` | Not required on the host | Use the corresponding Justfile passthrough |

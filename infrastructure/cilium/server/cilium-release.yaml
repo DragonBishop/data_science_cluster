@@ -4,7 +4,7 @@ metadata:
   name: cilium
   namespace: kube-system
 spec:
-  interval: 24h
+  interval: ${CHART_SOURCE_INTERVAL}
   type: oci
   url: oci://quay.io/cilium/charts
 ---
@@ -14,11 +14,11 @@ metadata:
   name: cilium
   namespace: kube-system
 spec:
-  interval: 1h
+  interval: ${HELM_RELEASE_INTERVAL}
   driftDetection:
     mode: enabled
   releaseName: cilium
-  timeout: 10m
+  timeout: ${CILIUM_HELM_TIMEOUT}
   chart:
     spec:
       chart: cilium

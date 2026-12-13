@@ -4,7 +4,7 @@ metadata:
   name: seaweedfs
   namespace: seaweedfs
 spec:
-  interval: 24h
+  interval: ${CHART_SOURCE_INTERVAL}
   url: https://seaweedfs.github.io/seaweedfs/helm
 ---
 apiVersion: helm.toolkit.fluxcd.io/v2
@@ -13,7 +13,7 @@ metadata:
   name: seaweedfs
   namespace: seaweedfs
 spec:
-  interval: 1h
+  interval: ${HELM_RELEASE_INTERVAL}
   driftDetection:
     mode: enabled
   releaseName: seaweedfs

@@ -27,7 +27,7 @@ spec:
   steps:
     - name: lines-stored
       # Alloy batches pushes
-      timeout: 2m
+      timeout: ${LOKI_LOGS_STEP_TIMEOUT}
       script: |
         #!/usr/bin/env bash
         set -uo pipefail

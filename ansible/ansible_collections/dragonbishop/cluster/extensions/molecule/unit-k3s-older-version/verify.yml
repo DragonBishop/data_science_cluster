@@ -1,0 +1,26 @@
+---
+- name: The k3s install over an older installed k3s
+  hosts: molecule
+  gather_facts: false
+  tasks:
+    - name: Read the installed k3s version
+      ansible.builtin.command: k3s -v
+      register: k3s_version_check
+      changed_when: false
+
+    - name: Check for the k3s installer script
+      ansible.builtin.stat:
+        path: /tmp/k3s-install.sh
+      register: k3s_installer_script
+
+    - name: It should upgrade k3s to the pinned version
+      ansible.builtin.assert:
+        that:
+          - k3s_version_check.stdout.split()[2] == k3s_version
+        fail_msg: "k3s reports {{ k3s_version_check.stdout }}, not the pinned {{ k3s_version }}"
+
+    - name: It should remove the k3s installer script
+      ansible.builtin.assert:
+        that:
+          - not k3s_installer_script.stat.exists
+        fail_msg: /tmp/k3s-install.sh is still on the host

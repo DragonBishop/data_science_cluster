@@ -77,7 +77,7 @@ extraContainers:
       - --target=127.0.0.1:9962
       - --use-workload-api-addr=unix:///run/spire/agent-sockets/spire-agent.sock
       - --use-workload-api-timeout=0
-      - --allow-uri=spiffe://cluster.internal/ns/observability/sa/prometheus
+      - --allow-uri=spiffe://${SPIFFE_TRUST_DOMAIN}/ns/observability/sa/prometheus
     ports:
       - name: metrics-tls
         containerPort: ${METRICS_TLS_PORT}

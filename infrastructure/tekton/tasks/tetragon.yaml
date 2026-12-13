@@ -1,0 +1,78 @@
+apiVersion: tekton.dev/v1
+kind: Task
+metadata:
+  name: tetragon
+  namespace: tekton-ci
+spec:
+  volumes:
+    - name: openbao-root-ca
+      configMap:
+        name: openbao-root-ca
+  stepTemplate:
+    image: alpine/k8s:${ALPINE_K8S_VERSION}
+    securityContext:
+      runAsUser: 65532
+    volumeMounts:
+      - name: openbao-root-ca
+        mountPath: /ca/root
+  steps:
+    - name: policies-present
+      results:
+        - name: count
+          type: string
+      script: |
+        #!/usr/bin/env bash
+        set -eu
+        export HOME=/tmp
+        set -- sensitive-files kubernetes-credentials workload-credentials \
+          host-integrity container-boundary privilege-changes tetragon-canary
+        kubectl get tracingpolicies.cilium.io "$@"
+        printf '%s' "$#" > "$(step.results.count.path)"
+    - name: policies-enabled
+      timeout: ${PROMETHEUS_TARGETS_STEP_TIMEOUT}
+      env:
+        - &prometheus
+          name: URL
+          value: https://kube-prometheus-stack-prometheus.observability.svc.cluster.local:9090/api/v1/query
+        - name: QUERY
+          value: 'min(tetragon_tracingpolicy_loaded{state="enabled"}) >= $(steps.policies-present.results.count)'
+      script: &wait-for-result |
+        #!/usr/bin/env bash
+        set -euo pipefail
+        until curl -fsSG --cacert /ca/root/ca.crt "$URL" --data-urlencode "query=$QUERY" |
+          jq -e '.data.result | length > 0'
+        do
+          sleep 10
+        done
+    - name: read-once
+      script: |
+        #!/usr/bin/env bash
+        set -eu
+        printf x > /tmp/tetragon-canary
+        read -r -N 1 byte < /tmp/tetragon-canary
+    - name: event-in-loki
+      timeout: ${LOKI_LOGS_STEP_TIMEOUT}
+      env:
+        - &pod
+          name: POD
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.name
+        - name: URL
+          value: https://loki.observability.svc.cluster.local:3100/loki/api/v1/query_range?since=10m
+        - name: QUERY
+          value: >-
+            {namespace="kube-system",container="export-stdout"} |= "/tmp/tetragon-canary"
+            | json | process_kprobe_policy_name="tetragon-canary"
+            | process_kprobe_process_pod_namespace="tekton-ci"
+            | process_kprobe_process_pod_name="$(POD)"
+            | process_kprobe_process_binary=~".*/bash$"
+      script: *wait-for-result
+    - name: alert-firing
+      timeout: ${PROMETHEUS_TARGETS_STEP_TIMEOUT}
+      env:
+        - *pod
+        - *prometheus
+        - name: QUERY
+          value: 'ALERTS{alertname="TetragonCanary",alertstate="firing",namespace="tekton-ci",pod="$(POD)"}'
+      script: *wait-for-result

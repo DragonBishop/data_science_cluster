@@ -5,7 +5,9 @@ metadata:
   name: cluster-config
   namespace: flux-system
 data:
+  CHART_SOURCE_INTERVAL: "24h"
   CREDENTIAL_ROTATION_INTERVAL: "24h"
+  HELM_RELEASE_INTERVAL: "1h"
   # The daily backup plus two hours
   POSTGRES_BACKUP_MAX_AGE_SECONDS: "93600"
   POSTGRES_BACKUP_SCHEDULE: "0 0 0 * * *"

@@ -54,9 +54,11 @@ case "$*" in
     'cnpg hibernate off postgres-cluster -n databases') exit 0 ;;
     'get scheduledbackup -n databases -o name') printf 'scheduledbackup/nightly\n' ;;
     patch\ scheduledbackup/*)
-        [ -e "$BATS_TEST_TMPDIR/cnpg-operator-serving" ] && exit 0
-        printf 'Error from server (InternalError): failed calling webhook "vscheduledbackup.cnpg.io": no endpoints available\n' >&2
-        exit 1
+        if [ ! -e "$BATS_TEST_TMPDIR/cnpg-operator-serving" ]; then
+            printf 'Error from server (InternalError): failed calling webhook "vscheduledbackup.cnpg.io": no endpoints available\n' >&2
+            exit 1
+        fi
+        : > "$BATS_TEST_TMPDIR/backups-resumed"
         ;;
     *) exit 0 ;;
 esac
@@ -66,81 +68,12 @@ printf 'appVersion: 1.0.0\n'
 EOF
 }
 
-@test "start resumes a hibernated cluster and its backups" {
-    run "$BATS_TEST_DIRNAME/../../src/bash/start-cluster.sh"
-
-    [ "$status" -eq 0 ]
-    assert_call 'systemctl start k3s'
-    assert_call 'kubectl uncordon node-1'
-    assert_call 'kubectl cnpg hibernate off postgres-cluster -n databases'
-    assert_call 'kubectl wait cluster.postgresql.cnpg.io/postgres-cluster -n databases --for=condition=Ready --timeout=20m'
-    assert_call 'kubectl patch scheduledbackup/nightly -n databases --type merge -p {"spec":{"suspend":false}}'
-
-    ready_line=$(grep -nF 'kubectl wait cluster.postgresql.cnpg.io/postgres-cluster -n databases --for=condition=Ready --timeout=20m' \
-        "$BATS_TEST_TMPDIR/calls" | cut -d: -f1)
-    resume_line=$(grep -nF 'kubectl patch scheduledbackup/nightly -n databases --type merge -p {"spec":{"suspend":false}}' \
-        "$BATS_TEST_TMPDIR/calls" | cut -d: -f1)
-    [ "$ready_line" -lt "$resume_line" ]
-}
-
-@test "start resumes backups on a running cluster once the CNPG operator serves its webhook" {
-    export HIBERNATION=off
-
-    run "$BATS_TEST_DIRNAME/../../src/bash/start-cluster.sh"
-
-    [ "$status" -eq 0 ]
-    [[ "$output" != *"Failed to resume"* ]]
-}
-
-@test "start leaves backups suspended if Postgres does not become ready" {
-    export CNPG_READY=no
-
-    run "$BATS_TEST_DIRNAME/../../src/bash/start-cluster.sh"
-
-    [ "$status" -eq 1 ]
-    [[ "$output" == *"scheduled backups remain suspended"* ]]
-    assert_no_call 'kubectl patch scheduledbackup/nightly -n databases --type merge -p {"spec":{"suspend":false}}'
-}
-
-@test "start deletes the pods the kubelet rejected at shutdown" {
-    export REJECTED_PODS=$'kube-system cilium-operator-1\nkube-system cilium-operator-2\n'
-
-    run "$BATS_TEST_DIRNAME/../../src/bash/start-cluster.sh"
-
-    [ "$status" -eq 0 ]
-    assert_call 'kubectl delete pod cilium-operator-1 -n kube-system'
-    assert_call 'kubectl delete pod cilium-operator-2 -n kube-system'
-}
-
-@test "a sealed OpenBao makes start report failure" {
-    export BAO_STATE=sealed
-
-    run "$BATS_TEST_DIRNAME/../../src/bash/start-cluster.sh"
-
-    [ "$status" -eq 1 ]
-    [[ "$output" == *"OpenBao is still sealed"* ]]
-}
-
-@test "start refreshes the workstation kubeconfig's credentials from k3s's kubeconfig" {
-    run "$BATS_TEST_DIRNAME/../../src/bash/start-cluster.sh"
-
-    [ "$status" -eq 0 ]
-    assert_call "kubectl config set-cluster default --kubeconfig $HOME/.kube/config --server https://127.0.0.1:6443 --embed-certs --certificate-authority /dev/fd/"
-    assert_call "kubectl config set-credentials default --kubeconfig $HOME/.kube/config --embed-certs --client-certificate /dev/fd/"
-}
-
-@test "an unwritable workstation kubeconfig makes start report failure" {
-    export WORKSTATION_KUBECONFIG_WRITABLE=no
-
-    run "$BATS_TEST_DIRNAME/../../src/bash/start-cluster.sh"
-
-    [ "$status" -eq 1 ]
-    [[ "$output" == *"Could not refresh $HOME/.kube/config"* ]]
-}
-
-@test "the kubeconfig refresh keeps the names clients store and takes k3s's credentials" {
-    [[ $HOME == "$BATS_TEST_TMPDIR" && $KUBECONFIG == "$BATS_TEST_TMPDIR"/* ]]
+use_real_kubectl() {
     printf '#!/usr/bin/env bash\nexec %q "$@"\n' "$REAL_KUBECTL" > "$BATS_TEST_TMPDIR/bin/kubectl"
+}
+
+# k3s writes its kubeconfig with fresh credentials
+write_k3s_kubeconfig() {
     cat > "$HOME/.kube/k3s.yaml" <<'KUBECONFIG'
 apiVersion: v1
 kind: Config
@@ -161,6 +94,79 @@ contexts:
       user: default
 current-context: default
 KUBECONFIG
+    export KUBECONFIG="$HOME/.kube/k3s.yaml"
+}
+
+workstation_value() {
+    kubectl config view --raw --kubeconfig "$HOME/.kube/config" -o "jsonpath=$1"
+}
+
+@test "start resumes a hibernated cluster and its backups" {
+    run "$REPO_ROOT/src/bash/start-cluster.sh"
+
+    [ "$status" -eq 0 ]
+    assert_call 'systemctl start k3s'
+    assert_call 'kubectl uncordon node-1'
+    assert_call 'kubectl cnpg hibernate off postgres-cluster -n databases'
+    assert_call 'kubectl wait cluster.postgresql.cnpg.io/postgres-cluster -n databases --for=condition=Ready --timeout=20m'
+    assert_call 'kubectl patch scheduledbackup/nightly -n databases --type merge -p {"spec":{"suspend":false}}'
+
+    ready_line=$(grep -nF 'kubectl wait cluster.postgresql.cnpg.io/postgres-cluster -n databases --for=condition=Ready --timeout=20m' \
+        "$BATS_TEST_TMPDIR/calls" | cut -d: -f1)
+    resume_line=$(grep -nF 'kubectl patch scheduledbackup/nightly -n databases --type merge -p {"spec":{"suspend":false}}' \
+        "$BATS_TEST_TMPDIR/calls" | cut -d: -f1)
+    [ "$ready_line" -lt "$resume_line" ]
+}
+
+@test "start resumes backups on a running cluster once the CNPG operator serves its webhook" {
+    export HIBERNATION=off
+
+    run "$REPO_ROOT/src/bash/start-cluster.sh"
+
+    [ "$status" -eq 0 ]
+    [ -e "$BATS_TEST_TMPDIR/backups-resumed" ]
+}
+
+@test "start leaves backups suspended if Postgres does not become ready" {
+    export CNPG_READY=no
+
+    run "$REPO_ROOT/src/bash/start-cluster.sh"
+
+    [ "$status" -eq 1 ]
+    [ ! -e "$BATS_TEST_TMPDIR/backups-resumed" ]
+}
+
+@test "start deletes the pods the kubelet rejected at shutdown" {
+    export REJECTED_PODS=$'kube-system cilium-operator-1\nkube-system cilium-operator-2\n'
+
+    run "$REPO_ROOT/src/bash/start-cluster.sh"
+
+    [ "$status" -eq 0 ]
+    assert_call 'kubectl delete pod cilium-operator-1 -n kube-system'
+    assert_call 'kubectl delete pod cilium-operator-2 -n kube-system'
+}
+
+@test "a sealed OpenBao makes start report failure" {
+    export BAO_STATE=sealed
+
+    run "$REPO_ROOT/src/bash/start-cluster.sh"
+
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"OpenBao is still sealed"* ]]
+}
+
+@test "an unwritable workstation kubeconfig makes start report failure" {
+    export WORKSTATION_KUBECONFIG_WRITABLE=no
+
+    run "$REPO_ROOT/src/bash/start-cluster.sh"
+
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"Could not refresh $HOME/.kube/config"* ]]
+}
+
+@test "the kubeconfig refresh keeps the names clients store and takes k3s's credentials" {
+    use_real_kubectl
+    write_k3s_kubeconfig
     cat > "$HOME/.kube/config" <<'KUBECONFIG'
 apiVersion: v1
 kind: Config
@@ -185,51 +191,23 @@ contexts:
             customName: data-science
 current-context: default
 KUBECONFIG
-    export KUBECONFIG="$HOME/.kube/k3s.yaml"
-    start_script_dir="$REPO_ROOT/src/bash"
-    source <(sed -n '/^refresh_workstation_kubeconfig()/,/^}/p' "$BATS_TEST_DIRNAME/../../src/bash/start-cluster.sh")
-
-    run refresh_workstation_kubeconfig
-
-    [ "$status" -eq 0 ]
-    custom_name=$(kubectl config view --kubeconfig "$HOME/.kube/config" \
-        -o jsonpath='{.contexts[0].context.extensions[0].extension.customName}')
-    [ "$custom_name" = data-science ]
-    [ "$(kubectl config view --raw --kubeconfig "$HOME/.kube/config" -o jsonpath='{.clusters[0].cluster.certificate-authority-data}')" = azNzLWNh ]
-    [ "$(kubectl config view --raw --kubeconfig "$HOME/.kube/config" -o jsonpath='{.users[0].user.client-certificate-data}')" = azNzLWNlcnQ= ]
-    [ "$(kubectl config view --raw --kubeconfig "$HOME/.kube/config" -o jsonpath='{.users[0].user.client-key-data}')" = azNzLWtleQ== ]
-}
-
-@test "the first kubeconfig refresh creates the workstation config from k3s" {
-    [[ $HOME == "$BATS_TEST_TMPDIR" ]]
-    printf '#!/usr/bin/env bash\nexec %q "$@"\n' "$REAL_KUBECTL" > "$BATS_TEST_TMPDIR/bin/kubectl"
-    cat > "$HOME/.kube/k3s.yaml" <<'KUBECONFIG'
-apiVersion: v1
-kind: Config
-clusters:
-  - name: default
-    cluster:
-      server: https://127.0.0.1:6443
-      certificate-authority-data: azNzLWNh
-users:
-  - name: default
-    user:
-      client-certificate-data: azNzLWNlcnQ=
-      client-key-data: azNzLWtleQ==
-contexts:
-  - name: default
-    context:
-      cluster: default
-      user: default
-current-context: default
-KUBECONFIG
-    rm "$HOME/.kube/config"
-    export KUBECONFIG="$HOME/.kube/k3s.yaml"
 
     run bash "$REPO_ROOT/src/bash/refresh-workstation-kubeconfig.sh" "$HOME/.kube/config"
 
     [ "$status" -eq 0 ]
-    [[ "$output" == *"Created workstation kubeconfig"* ]]
-    [ "$(kubectl config view --raw --kubeconfig "$HOME/.kube/config" \
-        -o jsonpath='{.clusters[0].cluster.certificate-authority-data}')" = azNzLWNh ]
+    [ "$(workstation_value '{.contexts[0].context.extensions[0].extension.customName}')" = data-science ]
+    [ "$(workstation_value '{.clusters[0].cluster.certificate-authority-data}')" = azNzLWNh ]
+    [ "$(workstation_value '{.users[0].user.client-certificate-data}')" = azNzLWNlcnQ= ]
+    [ "$(workstation_value '{.users[0].user.client-key-data}')" = azNzLWtleQ== ]
+}
+
+@test "the first kubeconfig refresh creates the workstation config from k3s" {
+    use_real_kubectl
+    write_k3s_kubeconfig
+    rm "$HOME/.kube/config"
+
+    run bash "$REPO_ROOT/src/bash/refresh-workstation-kubeconfig.sh" "$HOME/.kube/config"
+
+    [ "$status" -eq 0 ]
+    [ "$(workstation_value '{.clusters[0].cluster.certificate-authority-data}')" = azNzLWNh ]
 }

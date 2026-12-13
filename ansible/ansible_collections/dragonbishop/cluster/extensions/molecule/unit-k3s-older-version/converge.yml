@@ -1,0 +1,10 @@
+---
+- name: The k3s install over an older installed k3s
+  hosts: molecule
+  tasks:
+    - name: Run the k3s role's install tasks
+      ansible.builtin.import_role:
+        name: dragonbishop.cluster.k3s
+        tasks_from: install
+      vars:
+        k3s_install_script_url: file:///usr/local/libexec/k3s-install-fake.sh

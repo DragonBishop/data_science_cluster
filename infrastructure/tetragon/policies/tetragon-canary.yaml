@@ -1,0 +1,25 @@
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: tetragon-canary
+spec:
+  podSelector:
+    matchLabels:
+      tekton.dev/pipeline: core-test
+      tekton.dev/pipelineTask: tetragon
+  kprobes:
+    - call: security_file_permission
+      syscall: false
+      args:
+        - index: 0
+          type: file
+        - index: 1
+          type: int
+      selectors:
+        - matchArgs:
+            - index: 0
+              operator: Equal
+              values: [/tmp/tetragon-canary]
+            - index: 1
+              operator: Mask
+              values: ["4"] # MAY_READ

@@ -30,7 +30,7 @@ repos:
         files: ^ansible/
     -   id: bats
         name: bats
-        entry: bats tests/bash
+        entry: bats tests/bats
         language: system
         pass_filenames: false
-        files: ^(src/bash/|tests/bash/|apps/databases/objectstore/databases-bootstrap\.yaml$)
+        files: ^(src/bash/|tests/bats/|apps/databases/objectstore/databases-bootstrap\.yaml$)

@@ -5,5 +5,8 @@ metadata:
   name: cluster-config
   namespace: flux-system
 data:
+  BARMAN_S3_CREDENTIALS_REPLICAS: "1"
   CILIUM_OPERATOR_REPLICAS: "1"
+  LOKI_REPLICAS: "1"
   POSTGRES_INSTANCES: "2"
+  POSTGRES_POOLER_INSTANCES: "1"

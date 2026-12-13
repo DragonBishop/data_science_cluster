@@ -13,7 +13,7 @@ spec:
         # Git forge: clone, API, codeload
         - matchName: "github.com"
         - matchPattern: "*.github.com"
-        # kubeconform's default Kubernetes schema registry
+        # kubeconform schemas
         - matchName: "raw.githubusercontent.com"
       toPorts:
         - ports:

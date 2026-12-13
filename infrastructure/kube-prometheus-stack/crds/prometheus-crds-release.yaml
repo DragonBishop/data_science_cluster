@@ -4,7 +4,7 @@ metadata:
   name: prometheus-community
   namespace: observability
 spec:
-  interval: 24h
+  interval: ${CHART_SOURCE_INTERVAL}
   type: oci
   url: oci://ghcr.io/prometheus-community/charts
 ---
@@ -14,7 +14,7 @@ metadata:
   name: prometheus-crds
   namespace: observability
 spec:
-  interval: 1h
+  interval: ${HELM_RELEASE_INTERVAL}
   driftDetection:
     mode: enabled
   releaseName: prometheus-crds

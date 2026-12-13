@@ -30,9 +30,10 @@ EOF
 }
 
 @test "a quiet cluster passes with one aligned row per sample" {
-    run "$BATS_TEST_DIRNAME/../../src/bash/status.sh"
+    run "$REPO_ROOT/src/bash/status.sh"
 
     [ "$status" -eq 0 ]
+    assert_call 'ALERTS{alertname!~"Watchdog|InfoInhibitor|TetragonCanary"}'
     [[ $output == *'Firing 0   Pending 0'* ]]
     [[ $output == *'CPU busy (5m)                    node-1               12.5%'* ]]
     [[ $output == *'Pods by phase                    Running              55'* ]]
@@ -42,7 +43,7 @@ EOF
 @test "a pending alert is listed and status still passes" {
     export ACTIVE_ALERTS='ALERTS{alertname="KubePodNotReady", alertstate="pending", namespace="zot", severity="warning"} => 1 @[1796496426.958]'
 
-    run "$BATS_TEST_DIRNAME/../../src/bash/status.sh" alerts
+    run "$REPO_ROOT/src/bash/status.sh" alerts
 
     [ "$status" -eq 0 ]
     [[ $output == *'Firing 0   Pending 1'* ]]
@@ -52,7 +53,7 @@ EOF
 @test "a firing alert is listed and makes status fail" {
     export ACTIVE_ALERTS='ALERTS{alertname="KubePodCrashLooping", alertstate="firing", namespace="zot", severity="warning"} => 1 @[1796496426.958]'
 
-    run "$BATS_TEST_DIRNAME/../../src/bash/status.sh" alerts
+    run "$REPO_ROOT/src/bash/status.sh" alerts
 
     [ "$status" -eq 1 ]
     [[ $output == *'Firing 1   Pending 0'* ]]
@@ -62,7 +63,7 @@ EOF
 @test "an unreachable Prometheus is reported and makes status fail" {
     export PROMETHEUS_UP=no
 
-    run "$BATS_TEST_DIRNAME/../../src/bash/status.sh" alerts resources
+    run "$REPO_ROOT/src/bash/status.sh" alerts resources
 
     [ "$status" -eq 1 ]
     [[ $output == *'❌ Prometheus alerts unavailable.'* ]]
@@ -72,7 +73,7 @@ EOF
 @test "the CloudNativePG report shows its backup block last" {
     export CNPG_REPORT=$'Cluster Summary\nStatus: Cluster in healthy state\n\nContinuous Backup status (Barman Cloud Plugin)\nWorking WAL archiving: OK\n\nInstances status\npostgres-cluster-1 Primary OK\n\nPlugins status\nbarman-cloud.cloudnative-pg.io N/A'
 
-    run "$BATS_TEST_DIRNAME/../../src/bash/status.sh" database
+    run "$REPO_ROOT/src/bash/status.sh" database
 
     [ "$status" -eq 0 ]
     [[ $output == *$'Instances status\npostgres-cluster-1 Primary OK\n\nPlugins status\nbarman-cloud.cloudnative-pg.io N/A\n\nContinuous Backup status (Barman Cloud Plugin)\nWorking WAL archiving: OK'* ]]
@@ -81,7 +82,7 @@ EOF
 @test "an unready Kustomization makes status fail" {
     export UNREADY_KUSTOMIZATIONS='flux-system  observability  main@sha1:4398319  False  False  HelmRelease not ready'
 
-    run "$BATS_TEST_DIRNAME/../../src/bash/status.sh" flux
+    run "$REPO_ROOT/src/bash/status.sh" flux
 
     [ "$status" -eq 1 ]
 }
@@ -89,7 +90,7 @@ EOF
 @test "an unavailable CloudNativePG report is reported and makes status fail" {
     export CNPG_UP=no
 
-    run "$BATS_TEST_DIRNAME/../../src/bash/status.sh" database
+    run "$REPO_ROOT/src/bash/status.sh" database
 
     [ "$status" -eq 1 ]
     [[ $output == *'❌ CloudNativePG status unavailable.'* ]]

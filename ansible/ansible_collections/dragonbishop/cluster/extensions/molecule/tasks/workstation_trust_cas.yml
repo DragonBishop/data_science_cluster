@@ -1,0 +1,42 @@
+---
+- name: Install openssl and certutil
+  ansible.builtin.dnf:
+    name:
+      - openssl
+      - nss-tools
+    state: present
+
+- name: Create the folder for the test CAs
+  ansible.builtin.file:
+    path: /tmp/workstation-trust
+    state: directory
+    mode: "0700"
+
+- name: Generate the test CAs
+  ansible.builtin.command:
+    argv:
+      - openssl
+      - req
+      - -x509
+      - -newkey
+      - ec
+      - -pkeyopt
+      - ec_paramgen_curve:P-256
+      - -nodes
+      - -days
+      - "1"
+      - -subj
+      - "/CN={{ item }}"
+      - -addext
+      - basicConstraints=critical,CA:TRUE
+      - -addext
+      - keyUsage=critical,keyCertSign,cRLSign
+      - -keyout
+      - /tmp/workstation-trust/{{ item }}.key
+      - -out
+      - /tmp/workstation-trust/{{ item }}.crt
+    creates: /tmp/workstation-trust/{{ item }}.crt
+  loop:
+    - old-desktop-ca
+    - desktop-ca
+    - openbao-ca

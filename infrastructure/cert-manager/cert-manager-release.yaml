@@ -4,7 +4,7 @@ metadata:
   name: jetstack
   namespace: cert-manager
 spec:
-  interval: 24h
+  interval: ${CHART_SOURCE_INTERVAL}
   type: oci
   url: oci://quay.io/jetstack/charts
 ---
@@ -14,7 +14,7 @@ metadata:
   name: cert-manager
   namespace: cert-manager
 spec:
-  interval: 1h
+  interval: ${HELM_RELEASE_INTERVAL}
   driftDetection:
     mode: enabled
   releaseName: cert-manager

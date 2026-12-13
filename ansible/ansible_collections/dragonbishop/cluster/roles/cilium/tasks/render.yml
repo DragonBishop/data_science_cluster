@@ -25,5 +25,6 @@
     METRICS_TLS_MEM_REQUEST: "{{ metrics_tls_mem_request }}"
     METRICS_TLS_PORT: "{{ metrics_tls_port }}"
     POD_CIDR: "{{ pod_cidr }}"
+    SPIFFE_TRUST_DOMAIN: "{{ spiffe_trust_domain }}"
   register: cilium_values_substituted
   changed_when: false

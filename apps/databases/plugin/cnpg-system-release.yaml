@@ -13,7 +13,7 @@ spec:
         memory: ${BARMAN_CLOUD_MEM_REQUEST}
       limits:
         memory: ${BARMAN_CLOUD_MEM_LIMIT}
-  interval: 1h
+  interval: ${HELM_RELEASE_INTERVAL}
   releaseName: plugin-barman-cloud
   chart:
     spec:

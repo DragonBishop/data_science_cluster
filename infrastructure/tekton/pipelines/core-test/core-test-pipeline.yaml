@@ -52,6 +52,10 @@ spec:
       params:
         - name: query
           value: '{namespace="tekton-ci"} | pod="$(tasks.flux-ready.results.pod-name)"'
+    - name: tetragon
+      runAfter: [flux-ready]
+      taskRef:
+        name: tetragon
     - name: tetragon-events
       runAfter: [flux-ready]
       taskRef:
@@ -72,6 +76,8 @@ spec:
           - name: job
             value:
               - tekton-pipelines-controller
+              - tetragon
+              - tetragon-operator-metrics
               - zot
     - name: gateway-tls
       runAfter: [flux-ready]

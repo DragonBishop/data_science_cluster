@@ -135,7 +135,7 @@ clear_selected_storage() {
 }
 
 uninstall_k3s() {
-    local uninstaller="/usr/local/bin/k3s-uninstall.sh"
+    local uninstaller="${K3S_UNINSTALLER:-/usr/local/bin/k3s-uninstall.sh}"
     if [ ! -x "$uninstaller" ]; then
         if [ -e "$uninstaller" ] || command -v k3s >/dev/null || systemctl cat k3s.service >/dev/null; then
             echo "❌ ERROR: k3s appears installed but $uninstaller is missing or not executable."

@@ -2,7 +2,7 @@ global:
   installAndUpgradeHooks:
     enabled: false
   spire:
-    trustDomain: cluster.internal
+    trustDomain: ${SPIFFE_TRUST_DOMAIN}
     clusterName: data-science-cluster
 spire-server:
   caTTL: ${SPIRE_CA_TTL}
@@ -13,7 +13,7 @@ spire-server:
       tls:
         mode: spireSVID
         authorizedSPIFFEIDs:
-          - spiffe://cluster.internal/ns/observability/sa/prometheus
+          - spiffe://${SPIFFE_TRUST_DOMAIN}/ns/observability/sa/prometheus
   upstreamAuthority:
     vault:
       enabled: true
@@ -65,7 +65,7 @@ spire-agent:
       tls:
         mode: spireSVID
         authorizedSPIFFEIDs:
-          - spiffe://cluster.internal/ns/observability/sa/prometheus
+          - spiffe://${SPIFFE_TRUST_DOMAIN}/ns/observability/sa/prometheus
   resources:
     requests:
       cpu: ${SPIRE_AGENT_CPU_REQUEST}

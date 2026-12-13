@@ -1,0 +1,35 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: tetragon-dashboard
+  namespace: observability
+  labels:
+    grafana_dashboard: "1"
+data:
+  tetragon.json: |
+    {
+      "uid": "tetragon-runtime",
+      "title": "Tetragon runtime activity",
+      "schemaVersion": 39,
+      "time": {"from": "now-6h", "to": "now"},
+      "panels": [
+        {
+          "id": 1, "type": "timeseries", "title": "Enabled policies",
+          "gridPos": {"x": 0, "y": 0, "w": 12, "h": 7},
+          "datasource": {"type": "prometheus", "uid": "prometheus"},
+          "targets": [{"refId": "A", "expr": "tetragon_tracingpolicy_loaded{state=\"enabled\"}", "legendFormat": "{{node}}"}]
+        },
+        {
+          "id": 2, "type": "timeseries", "title": "Pod lookup and other watcher errors per 5 minutes",
+          "gridPos": {"x": 12, "y": 0, "w": 12, "h": 7},
+          "datasource": {"type": "prometheus", "uid": "prometheus"},
+          "targets": [{"refId": "A", "expr": "sum by (error) (increase(tetragon_watcher_errors_total[5m]))", "legendFormat": "{{error}}"}]
+        },
+        {
+          "id": 3, "type": "logs", "title": "Policy events",
+          "gridPos": {"x": 0, "y": 7, "w": 24, "h": 14},
+          "datasource": {"type": "loki", "uid": "loki"},
+          "targets": [{"refId": "A", "expr": "{namespace=\"kube-system\",container=\"export-stdout\"} |= \"process_kprobe\""}]
+        }
+      ]
+    }

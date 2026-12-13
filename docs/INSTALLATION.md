@@ -370,7 +370,7 @@ When `GITHUB_APP_ID` is unset, the `flux` role authenticates Flux with your GitH
 
 #### Optional GitHub Apps for CI
 
-Your copy's GitHub Actions workflows use GitHub Apps too. Each workflow reads its App's values from your copy's repository secrets, under **Settings → Secrets and variables → Actions**. `gh secret set` stores a key file's contents directly, for example `gh secret set FLUX_GITHUB_APP_PRIVATE_KEY < /path/to/your/private-key.pem`. To skip an App, disable its workflow under **Actions**, then the workflow's **⋯** menu and **Disable workflow**.
+Your copy's GitHub Actions workflows use GitHub Apps too. Each workflow reads its App's values from your copy's repository secrets, under **Settings → Secrets and variables → Actions**. `gh secret set` stores a key file's contents directly, for example `gh secret set FLUX_GITHUB_APP_PRIVATE_KEY < /path/to/your/private-key.pem`. To skip the release-please or Semgrep App, disable its workflow under **Actions**, then the workflow's **⋯** menu and **Disable workflow**. The e2e workflows fail without the Flux App's secrets.
 
 | Workflow | App | Repository permissions | Repository secrets |
 | --- | --- | --- | --- |
@@ -548,7 +548,7 @@ flowchart TD
     ns["namespaces"] --> cil
     gcrds["gateway-crds"] --> cil
     cil --> sp["spire"]
-    sp --> tet["tetragon"]
+    sp --> tet["tetragon-server"] --> tp["tetragon-policies"]
     sp --> prom["kube-prometheus-stack"]
     cil --> cm["cert-manager"]
     pcrds["kube-prometheus-stack-crds"] --> cm
@@ -568,6 +568,7 @@ flowchart TD
 
 ### Dependency Details
 
+* `tetragon-server` depends on `spire`, `cluster-config` and `kube-prometheus-stack-crds`. The operator registers the TracingPolicy CRD before `tetragon-policies` applies. [Verify Tetragon](VERIFICATION.md#verify-tetragon) after reconciliation.
 * `seaweedfs` turns Ready after its install hook creates its buckets.
 * `databases-cluster` depends on `databases-objectstore`, which turns Ready when its `postgres-bootstrap` Job has created the Cluster.
 * `kube-prometheus-stack-server` depends on `spire` for Prometheus's SPIFFE identity, in addition to the upstream chain shown in the graph.

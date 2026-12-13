@@ -1,0 +1,20 @@
+---
+- name: Remove the CAs from the system trust store
+  ansible.builtin.file:
+    path: /etc/pki/ca-trust/source/anchors/{{ item }}
+    state: absent
+  loop:
+    - data-science-cluster-desktop-ca.crt
+    - data-science-cluster-openbao-ca.crt
+
+- name: Refresh the system trust store
+  ansible.builtin.command: update-ca-trust
+  changed_when: true
+
+- name: Remove the NSS database and the test CAs
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - "{{ ansible_facts.env.HOME }}/.local/share/pki"
+    - /tmp/workstation-trust

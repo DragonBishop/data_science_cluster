@@ -1,5 +1,16 @@
 [changelog]
 body = """
+{%- macro package_updates(body) -%}
+    {%- for row in body | split(pat="\n") -%}
+        {%- set cells = row | split(pat="|") -%}
+        {%- if cells | length != 6 %}{% continue %}{% endif -%}
+        {%- set package = cells[2] | trim -%}
+        {%- if package == "package" or package is starting_with("-") %}{% continue %}{% endif %}
+{#- trim = true strips indentation written in the template. #}
+{{ "  " }}- `{{ package }}` {{ cells[3] | trim }} → {{ cells[4] | trim }}
+    {%- endfor -%}
+{%- endmacro -%}
+
 {%- set base = "https://github.com/" ~ remote.github.owner ~ "/" ~ remote.github.repo -%}
 {% if version -%}
     ## [{{ version | trim_start_matches(pat="v") }}]({{ base }}/{% if previous.version %}compare/{{ previous.version }}...{% else %}releases/tag/{% endif %}{{ version }}) - {{ timestamp | date(format="%Y-%m-%d") }}
@@ -10,6 +21,7 @@ body = """
     ### {{ group | striptags | trim }}
     {% for commit in commits %}
         - {% if commit.scope %}*({{ commit.scope }})* {% endif %}{% if commit.breaking %}[**breaking**] {% endif %}{{ commit.message | upper_first }} ([{{ commit.id | truncate(length=7, end="") }}]({{ base }}/commit/{{ commit.id }}))\
+        {{ self::package_updates(body=commit.body | default(value="")) }}\
     {% endfor %}
 {% endfor %}\n
 """
@@ -24,6 +36,9 @@ offline = true
 conventional_commits = true
 filter_unconventional = true
 
+[[git.commit_parsers]]
+message = "^build\\(deps\\)"
+group = "<!-- 5 -->📦 Dependencies"
 [[git.commit_parsers]]
 message = "^feat"
 group = "<!-- 0 -->🚀 Features"
@@ -43,14 +58,11 @@ group = "<!-- 3 -->♻️ Refactor"
 message = "^chore\\([^)]*\\): release "
 skip = true
 [[git.commit_parsers]]
-message = "^chore\\(deps.*\\)"
-skip = true
-[[git.commit_parsers]]
 message = "^test"
 group = "<!-- 4 -->🧪 Testing"
 [[git.commit_parsers]]
 message = "^chore|^ci|^build"
-group = "<!-- 5 -->⚙️ Miscellaneous Tasks"
+group = "<!-- 6 -->⚙️ Miscellaneous Tasks"
 [[git.commit_parsers]]
 message = "^revert"
-group = "<!-- 6 -->◀️ Revert"
+group = "<!-- 7 -->◀️ Revert"

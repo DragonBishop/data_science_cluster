@@ -7,6 +7,8 @@ metadata:
 data:
   # renovate: datasource=helm depName=alloy registryUrl=https://grafana.github.io/helm-charts
   ALLOY_VERSION: "1.16.0"
+  # renovate: datasource=pypi depName=bandit
+  BANDIT_VERSION: "1.9.4"
   # renovate: datasource=helm depName=plugin-barman-cloud registryUrl=https://cloudnative-pg.github.io/charts
   BARMAN_CLOUD_VERSION: "0.9.0"
   # renovate: datasource=docker depName=quay.io/buildah/stable
@@ -48,6 +50,8 @@ data:
   # renovate: datasource=docker depName=ghcr.io/cloudnative-pg/postgresql
   POSTGRES_IMAGE_TAG: "19.0-minimal-trixie"
   POSTGRES_MAJOR: "19"
+  # renovate: datasource=docker depName=python
+  PYTHON_IMAGE_TAG: "3.15.2-slim"
   # renovate: datasource=helm depName=seaweedfs registryUrl=https://seaweedfs.github.io/seaweedfs/helm
   SEAWEEDFS_VERSION: "4.56.0"
   # renovate: datasource=helm depName=secrets-store-csi-driver registryUrl=https://kubernetes-sigs.github.io/secrets-store-csi-driver/charts

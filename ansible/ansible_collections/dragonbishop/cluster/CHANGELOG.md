@@ -2,288 +2,379 @@
 
 ### 🐛 Bug Fixes
 
-- *(k3s)* Preserve workstation kubeconfig metadata ([1c50538](https://github.com/DragonBishop/data_science_cluster/commit/1c5053850c8325b9011368ca73d2d908a1506fc9))
+- *(k3s)* Preserve workstation kubeconfig metadata ([bad60d8](https://github.com/DragonBishop/data_science_cluster/commit/bad60d805f01c1d3d3a12ba399647094b5159fcd))
 
 ### 📚 Documentation
 
-- *(api)* Center cluster guides on API reference ([d00bc29](https://github.com/DragonBishop/data_science_cluster/commit/d00bc299ec08f4416f1b7564d73bbae119ccba2d))
+- *(api)* Center cluster guides on API reference ([d036d8b](https://github.com/DragonBishop/data_science_cluster/commit/d036d8bff6e4a719d6be16d07e596b474a0117b1))
 
 ## [3.4.0](https://github.com/DragonBishop/data_science_cluster/compare/v3.3.0...v3.4.0) - 2026-12-07
 
 ### 🚀 Features
 
-- *(k3s)* Keep names clients store in the workstation kubeconfig ([6f4d617](https://github.com/DragonBishop/data_science_cluster/commit/6f4d617d8a149d9e892b30b627ebcb65696e8b04))
+- *(k3s)* Keep names clients store in the workstation kubeconfig ([ddb59a1](https://github.com/DragonBishop/data_science_cluster/commit/ddb59a18663699d1fa4fe582835015991c7b5707))
 
 ### 🐛 Bug Fixes
 
-- *(openbao)* Warn that lost seal keys and tokens lock out OpenBao ([8f9fd75](https://github.com/DragonBishop/data_science_cluster/commit/8f9fd75fb23cd4ec288d8cba20ac86e9a2ef43b2))
-- *(k3s)* Give PostgreSQL time to stop at a host shutdown ([a343396](https://github.com/DragonBishop/data_science_cluster/commit/a34339603717635943dcac06013a55dda2e31e98))
+- *(openbao)* Warn that lost seal keys and tokens lock out OpenBao ([63e56d2](https://github.com/DragonBishop/data_science_cluster/commit/63e56d2731ea9c7ee5d3b145e0f9298cc3343915))
+- *(k3s)* Give PostgreSQL time to stop at a host shutdown ([5ae0af3](https://github.com/DragonBishop/data_science_cluster/commit/5ae0af3d5decfcb23c480fdeae72fe8aa63c7c21))
 
 ### 📚 Documentation
 
-- Describe the CNPG resources, per-OS e2e and workstation kubeconfig ([2ffd755](https://github.com/DragonBishop/data_science_cluster/commit/2ffd755427579a4f5ec1f5f6278af4d53023234a))
+- Describe the CNPG resources, per-OS e2e and workstation kubeconfig ([f869904](https://github.com/DragonBishop/data_science_cluster/commit/f86990422060d3855498941c0111d0aa45ac99f0))
 
 ### 🧪 Testing
 
-- *(molecule)* Streamline PKI rotation checks ([ab4a786](https://github.com/DragonBishop/data_science_cluster/commit/ab4a7860e02799bf8d4cddfe88370a5968089d00))
+- *(molecule)* Streamline PKI rotation checks ([d1e8506](https://github.com/DragonBishop/data_science_cluster/commit/d1e8506dfc90e34731be0cfc4cdb29fbda03b9ec))
 
 ### ⚙️ Miscellaneous Tasks
 
-- Trim comments across repository ([0866ebf](https://github.com/DragonBishop/data_science_cluster/commit/0866ebfc73fcf479d51159d9d24af738fcf1492a))
+- Trim comments across repository ([f4c3e00](https://github.com/DragonBishop/data_science_cluster/commit/f4c3e0052b097e624aed6594b2823d1898e0cf8c))
 
 ## [3.3.0](https://github.com/DragonBishop/data_science_cluster/compare/v3.2.0...v3.3.0) - 2026-12-07
 
 ### 🐛 Bug Fixes
 
-- *(devcontainer)* Clear the image-build scan findings ([d355da3](https://github.com/DragonBishop/data_science_cluster/commit/d355da3729dca0a916b4807d27f6ecd5d7788e5f))
+- *(devcontainer)* Clear the image-build scan findings ([2730fc4](https://github.com/DragonBishop/data_science_cluster/commit/2730fc4d959ed6cb2b5b817a5c16c5c815b08b6e))
 
 ### 📚 Documentation
 
-- Describe ansible-core, Python 3.15, the collection requirements and the image-build SVID name ([fda16ac](https://github.com/DragonBishop/data_science_cluster/commit/fda16ac2be5d9e822fcf1d9fb08d11beccd5da17))
+- Describe ansible-core, Python 3.15, the collection requirements and the image-build SVID name ([31bd834](https://github.com/DragonBishop/data_science_cluster/commit/31bd834f0ef6161e12612cdd77304b8e6d236886))
 
 ## [3.2.0](https://github.com/DragonBishop/data_science_cluster/compare/v3.1.0...v3.2.0) - 2026-12-07
 
 ### ♻️ Refactor
 
-- *(ansible)* Run the bootstrap and rotation playbooks as role lists ([fa88e0e](https://github.com/DragonBishop/data_science_cluster/commit/fa88e0ef69690602794ecee7e7c728b889339c54))
+- *(ansible)* Run the bootstrap and rotation playbooks as role lists ([3039d01](https://github.com/DragonBishop/data_science_cluster/commit/3039d01e998e189900a5569353db1eb967b7ac08))
 
 ## [3.1.0](https://github.com/DragonBishop/data_science_cluster/compare/v3.0.0...v3.1.0) - 2026-12-07
 
 ### 🐛 Bug Fixes
 
-- *(ansible)* Ask for the bootstrap secrets first and report only OpenBao's credentials ([ddb41ae](https://github.com/DragonBishop/data_science_cluster/commit/ddb41aed0869ec3a4da7f3d4aa99cc606c7325f8))
-- *(workstation-trust)* Accept y/n answers and write the Postgres CA ([67c7f9a](https://github.com/DragonBishop/data_science_cluster/commit/67c7f9a88aa28deb35616a2197618b9f012c04fa))
+- *(ansible)* Ask for the bootstrap secrets first and report only OpenBao's credentials ([f440175](https://github.com/DragonBishop/data_science_cluster/commit/f440175553f11fed963fc3cddb4b9e33f5acd032))
+- *(workstation-trust)* Accept y/n answers and write the Postgres CA ([8acebb1](https://github.com/DragonBishop/data_science_cluster/commit/8acebb1ae98882d831e183336de01700f03ed666))
 
 ### 📚 Documentation
 
-- Describe the up-front prompts, the trust answers and the Postgres CA file ([f56f14f](https://github.com/DragonBishop/data_science_cluster/commit/f56f14f1261c184423883e7ea817ef8522b40851))
+- Describe the up-front prompts, the trust answers and the Postgres CA file ([2c68276](https://github.com/DragonBishop/data_science_cluster/commit/2c682766c9d223f074fa68e741ba9d48012c1fe4))
 
 ### ♻️ Refactor
 
-- *(ansible)* Remove the SPIRE rotation diagnostics ([c4a952f](https://github.com/DragonBishop/data_science_cluster/commit/c4a952f006aef69468dd4dfecf20e6c47055e34d))
+- *(ansible)* Remove the SPIRE rotation diagnostics ([56b8e1e](https://github.com/DragonBishop/data_science_cluster/commit/56b8e1e1eab95404ebd0a910dc0eebb496c7f7a3))
 
 ## [3.0.0](https://github.com/DragonBishop/data_science_cluster/compare/v2.9.0...v3.0.0) - 2026-12-01
 
 ### 🚀 Features
 
-- *(k3s)* Pull images by Zot's own hostname ([aec98db](https://github.com/DragonBishop/data_science_cluster/commit/aec98dbd1dec3f75f5f58492eeeb687b55b496c3))
-- *(workstation-trust)* Trust the CAs on CachyOS ([9ff60af](https://github.com/DragonBishop/data_science_cluster/commit/9ff60af3cde4054342531b8b9815741805614513))
-- *(opentofu)* Own SeaweedFS's S3 admin key pair in OpenTofu ([82ddd94](https://github.com/DragonBishop/data_science_cluster/commit/82ddd94cce7c031d9828cc7f236274bc0da788ed))
-- *(opentofu)* Prompt for the Grafana and SeaweedFS admin passwords ([5cec34a](https://github.com/DragonBishop/data_science_cluster/commit/5cec34a72950308c848cc738f82ba4494013931f))
-- *(k3s)* Remove images unused for KUBELET_IMAGE_MAXIMUM_GC_AGE ([0c8e3fa](https://github.com/DragonBishop/data_science_cluster/commit/0c8e3fa82f500179e16aa7677d978e76f3a5ce93))
-- *(devcontainer)* Start the in-cluster devcontainer on demand with a persistent workspace ([60ba4b9](https://github.com/DragonBishop/data_science_cluster/commit/60ba4b9c7650c1775714d1e33683599396baef5e))
-- *(ansible)* Move the cluster onto new PKI generations with just trust-rotate ([2118eb6](https://github.com/DragonBishop/data_science_cluster/commit/2118eb6b9f586fa32ea9233a03145c990cad9f58))
+- *(k3s)* Pull images by Zot's own hostname ([497567e](https://github.com/DragonBishop/data_science_cluster/commit/497567e89271c9c3d7db77d3a8b1f64f05c37777))
+- *(workstation-trust)* Trust the CAs on CachyOS ([cd5dbde](https://github.com/DragonBishop/data_science_cluster/commit/cd5dbde7d395590452e5213b5de392d596a6eb4e))
+- *(opentofu)* Own SeaweedFS's S3 admin key pair in OpenTofu ([7fa8d7c](https://github.com/DragonBishop/data_science_cluster/commit/7fa8d7c02a2b306f2c78ef62c359cbb15f6c0f7a))
+- *(opentofu)* Prompt for the Grafana and SeaweedFS admin passwords ([48537a0](https://github.com/DragonBishop/data_science_cluster/commit/48537a04fdf8accf46130385e501094c0d7caaee))
+- *(k3s)* Remove images unused for KUBELET_IMAGE_MAXIMUM_GC_AGE ([802b802](https://github.com/DragonBishop/data_science_cluster/commit/802b8026388aa5ae35bffe05594dc4de59450898))
+- *(devcontainer)* Start the in-cluster devcontainer on demand with a persistent workspace ([fc8d973](https://github.com/DragonBishop/data_science_cluster/commit/fc8d973bb3a130ae698e42d0c25f8a049df67368))
+- *(ansible)* Move the cluster onto new PKI generations with just trust-rotate ([d355c05](https://github.com/DragonBishop/data_science_cluster/commit/d355c058a94ff7066ed5900a5ebdf1e5f092b39c))
 
 ### 🐛 Bug Fixes
 
-- *(ansible)* Read OpenBao's status through kubectl exec and guard the admin login steps ([998b892](https://github.com/DragonBishop/data_science_cluster/commit/998b892c21a445c40044f0bf30de01416f16da4a))
-- *(ansible)* Preserve trust generation order ([e64b5db](https://github.com/DragonBishop/data_science_cluster/commit/e64b5db6942b16c05db6ed17704857a4483cc1ce))
+- *(ansible)* Read OpenBao's status through kubectl exec and guard the admin login steps ([e004325](https://github.com/DragonBishop/data_science_cluster/commit/e004325e2035bd6adf7d1539bbb0047ed03c32b7))
+- *(ansible)* Preserve trust generation order ([d856155](https://github.com/DragonBishop/data_science_cluster/commit/d856155756c58ba5acd9f7f64ef2014267a808d7))
 
 ### 📚 Documentation
 
-- Describe SeaweedFS all-in-one and devcontainer publishing ([c22b6f2](https://github.com/DragonBishop/data_science_cluster/commit/c22b6f27d5c32f94a721f57359fba4a7f1c27ca0))
-- Describe PKI rotation through generations ([ba0fce0](https://github.com/DragonBishop/data_science_cluster/commit/ba0fce00df39afa05bbe252052cdb10249793c30))
+- Describe SeaweedFS all-in-one and devcontainer publishing ([aabe90c](https://github.com/DragonBishop/data_science_cluster/commit/aabe90c76476c8b8598ecd650c574a93aa4dbdd7))
+- Describe PKI rotation through generations ([7e8030f](https://github.com/DragonBishop/data_science_cluster/commit/7e8030f7b07343a249a339b2547016eca7d4aef6))
 
 ### ♻️ Refactor
 
-- *(openbao)* Deploy server/ and security/ from one openbao Kustomization ([28e18c3](https://github.com/DragonBishop/data_science_cluster/commit/28e18c325258f84c3213d448a6912c0f67f58895))
-- *(tekton)* Run workloads in tekton-ci and the controllers and Dashboard in tekton-pipelines ([d2d8605](https://github.com/DragonBishop/data_science_cluster/commit/d2d86056a8fb588ce7da242f5ab57ec298a11ee0))
-- *(openbao)* [**breaking**] Remove the Raft snapshot chain ([8f6d76d](https://github.com/DragonBishop/data_science_cluster/commit/8f6d76de5babe7928316131af19c64add8c54dbe))
+- *(openbao)* Deploy server/ and security/ from one openbao Kustomization ([060d16c](https://github.com/DragonBishop/data_science_cluster/commit/060d16ceabb02ddcc8fb7701ec5c2b50c669add7))
+- *(tekton)* Run workloads in tekton-ci and the controllers and Dashboard in tekton-pipelines ([eb47381](https://github.com/DragonBishop/data_science_cluster/commit/eb4738166cedb9a4d9edab3c294fbb87f1e33e16))
+- *(openbao)* [**breaking**] Remove the Raft snapshot chain ([4a271d3](https://github.com/DragonBishop/data_science_cluster/commit/4a271d3c1302a1802915baa38f37d62164d833e1))
 
 ### 🧪 Testing
 
-- *(e2e)* Pass the typed admin passwords and run ZAP only on dispatch ([2c12667](https://github.com/DragonBishop/data_science_cluster/commit/2c1266702ecac1576a5b05d345edb5a7ff596870))
-- *(molecule)* Rotate the PKI in the full-playbook scenario ([d9a1a8d](https://github.com/DragonBishop/data_science_cluster/commit/d9a1a8dc191db7e5a4353bd5bd7d3b0a04574dda))
+- *(e2e)* Pass the typed admin passwords and run ZAP only on dispatch ([458ca8e](https://github.com/DragonBishop/data_science_cluster/commit/458ca8e419c2e2caa1cf53b1c7d70e28ca27fb78))
+- *(molecule)* Rotate the PKI in the full-playbook scenario ([e66e4d8](https://github.com/DragonBishop/data_science_cluster/commit/e66e4d847ac640f19e16085773cfbc94c15f0c89))
 
 ### ⚙️ Miscellaneous Tasks
 
-- *(release)* Relabel prior releases as 2.7.0 through 2.9.0 ([490727d](https://github.com/DragonBishop/data_science_cluster/commit/490727d537fb2b61f3faef408f3d4e80ad933f42))
+- *(release)* Relabel prior releases as 2.7.0 through 2.9.0 ([50a1676](https://github.com/DragonBishop/data_science_cluster/commit/50a16763f379c271c396fa5255ffdb9251477d84))
 
 ## [2.9.0](https://github.com/DragonBishop/data_science_cluster/compare/v2.8.0...v2.9.0) - 2026-11-30
 
 ### 🚀 Features
 
-- *(workstation-trust)* Trust the CAs on Arch ([aed6983](https://github.com/DragonBishop/data_science_cluster/commit/aed69832d554bf2c1c966840b5e6957f17fdae94))
+- *(workstation-trust)* Trust the CAs on Arch ([6e3fe1d](https://github.com/DragonBishop/data_science_cluster/commit/6e3fe1da44bf12d7960e67372eba6f0167929530))
 
 ### 🐛 Bug Fixes
 
-- *(k3s)* Stop pods gracefully at shutdown and collect terminated pods ([20d213e](https://github.com/DragonBishop/data_science_cluster/commit/20d213edfe2b0d6586a2117075f3a3f6fcc252a7))
-- *(ansible)* Run core-test only when Flux is provisioned ([938987f](https://github.com/DragonBishop/data_science_cluster/commit/938987f53165e263bfd07a59e830041895a1eaa9))
-- Queue Cilium endpoint creation and mark the SeaweedFS master ready sooner ([b67f7eb](https://github.com/DragonBishop/data_science_cluster/commit/b67f7ebdc66c868dd64cacb6bc6afad1c0b371bc))
+- *(k3s)* Stop pods gracefully at shutdown and collect terminated pods ([98e6160](https://github.com/DragonBishop/data_science_cluster/commit/98e61600b9e8d6d2d4d59c966c24f8a2d8f49f61))
+- *(ansible)* Run core-test only when Flux is provisioned ([51e0451](https://github.com/DragonBishop/data_science_cluster/commit/51e0451141b60a85f08a180679c54414f83b1c06))
+- Queue Cilium endpoint creation and mark the SeaweedFS master ready sooner ([e0e7703](https://github.com/DragonBishop/data_science_cluster/commit/e0e77032c7c0b636389a7ed2a2e122e54ea9dc69))
 
 ### ♻️ Refactor
 
-- *(ansible)* Print the Grafana login only when it exists ([03bb5e8](https://github.com/DragonBishop/data_science_cluster/commit/03bb5e818ce022207b01373fe0fc2e23cbfdda2a))
+- *(ansible)* Print the Grafana login only when it exists ([1d3e24f](https://github.com/DragonBishop/data_science_cluster/commit/1d3e24fc5d463ef9d6c01462653fd13877e12fa0))
 
 ## [2.8.0](https://github.com/DragonBishop/data_science_cluster/compare/v2.7.0...v2.8.0) - 2026-11-22
 
 ### 🚀 Features
 
-- *(ansible)* Add the workstation_trust playbook ([70e5552](https://github.com/DragonBishop/data_science_cluster/commit/70e55523d2e531603173f1ad22711f91ccd51d66))
+- *(ansible)* Add the workstation_trust playbook ([7091955](https://github.com/DragonBishop/data_science_cluster/commit/7091955c5d59c4855850c1ad31f87a387fd141b8))
 
 ### 🐛 Bug Fixes
 
-- *(ansible)* Print credentials at the end of every run ([d2f388e](https://github.com/DragonBishop/data_science_cluster/commit/d2f388eb1178b448ae0622c982e5f006bc0b8db6))
-- *(k3s)* Raise the host's inotify limits ([ffba094](https://github.com/DragonBishop/data_science_cluster/commit/ffba094f525b3c2b0494b2a7fec4e9c7a5f934ba))
+- *(ansible)* Print credentials at the end of every run ([d1e54a8](https://github.com/DragonBishop/data_science_cluster/commit/d1e54a8b7db1c619e5a6896b2af9bbf14b672f65))
+- *(k3s)* Raise the host's inotify limits ([a372a43](https://github.com/DragonBishop/data_science_cluster/commit/a372a43e5629ec8b153e38129d68cc4845bd5ea1))
 
-## [2.7.0](https://github.com/DragonBishop/data_science_cluster/compare/v1.2.0...v2.7.0) - 2026-11-22
+## [2.7.0](https://github.com/DragonBishop/data_science_cluster/compare/v2.6.0...v2.7.0) - 2026-11-22
 
 ### 🚀 Features
 
-- Add CILIUM_HELM_RETRIES configuration for Helm installation retries ([0400fed](https://github.com/DragonBishop/data_science_cluster/commit/0400fed664f9cfa0ef42c6681c3f0277737e16c3))
-- [**breaking**] Replace Vault with OpenBao ([f44929d](https://github.com/DragonBishop/data_science_cluster/commit/f44929df60fdcc0fb428f5bc27f710fbe64725e1))
-- [**breaking**] Replace Vault Secrets Operator with External Secrets Operator ([75b4f43](https://github.com/DragonBishop/data_science_cluster/commit/75b4f432ea23d467c0b0973bac784655b56b6003))
-- *(network)* [**breaking**] Apply a default-deny baseline with named additional policies ([c8d65c3](https://github.com/DragonBishop/data_science_cluster/commit/c8d65c345c88c838e17afc73ee29fe5d000e4615))
-- *(ansible)* Ask for the OpenBao root token up front, only when OpenBao is already initialized ([19fe99b](https://github.com/DragonBishop/data_science_cluster/commit/19fe99b5f4c41c6f2509d9585b70fea3d89e9e4e))
-- *(ansible)* Verify what terraform/openbao configured after each apply ([7739979](https://github.com/DragonBishop/data_science_cluster/commit/7739979284344bad718fca176943e56cebd51ae1))
-- *(cilium)* Receivers name every caller, from their own namespace too ([e46f23e](https://github.com/DragonBishop/data_science_cluster/commit/e46f23e0b90f1178f00012de1d7270e265883e65))
-- *(ansible)* Install cert-manager, trust-manager and OpenBao before Flux ([6f9bc10](https://github.com/DragonBishop/data_science_cluster/commit/6f9bc10d05baf6e2ff7a681e06b2626285c94298))
-- *(spire)* Install SPIRE before Flux with its CA signed by OpenBao's root ([fd6eb75](https://github.com/DragonBishop/data_science_cluster/commit/fd6eb7522996f7dbba8a6d7147737b55609cb26c))
-- *(flux)* Require SPIFFE mTLS between the Flux controllers ([03f807f](https://github.com/DragonBishop/data_science_cluster/commit/03f807f2292118ac18a42a81451c4f8b627991f3))
-- *(openbao)* Replace ESO with SVID logins and a daily rotate-credentials CronJob ([4dd7114](https://github.com/DragonBishop/data_science_cluster/commit/4dd7114f902a3fc30a25feff8e49179a794fe99f))
-- *(seaweedfs)* Serve HTTPS between master, filer, volume and S3 ([a3aac1e](https://github.com/DragonBishop/data_science_cluster/commit/a3aac1e63dc1e2fa8fcd6ddffaa4676e3c9491fe))
-- *(openbao)* Remove the rotate-credentials CronJob ([7ec8c5e](https://github.com/DragonBishop/data_science_cluster/commit/7ec8c5ea4ab7c1a2aca1ab596b936444e4adfb9f))
-- *(openbao)* Run the CSI provider and download the secrets-aws plugin ([b9b84c6](https://github.com/DragonBishop/data_science_cluster/commit/b9b84c6ebe1d373413ba0f3a2f52645cb0a77a7c))
-- *(openbao)* Manage Barman's SeaweedFS key pairs and the CSI logins ([5b38c92](https://github.com/DragonBishop/data_science_cluster/commit/5b38c92d4bec1626a6b1ad90f2407b509a40ec1f))
-- *(ansible)* Upgrade k3s to the pinned version and refuse downgrades ([f0bf28a](https://github.com/DragonBishop/data_science_cluster/commit/f0bf28a65b6d07ef5bbb1fc756ba524b98fa402a))
-- *(postgres)* Bootstrap postgres-cluster from the backup archive ([9d823f5](https://github.com/DragonBishop/data_science_cluster/commit/9d823f54af76cfe8a18d9791eed21ff50d69fdad))
-- *(openbao)* Use Raft storage, static auto-unseal and scheduled snapshots ([ca78cbc](https://github.com/DragonBishop/data_science_cluster/commit/ca78cbcab755b3e9a401515a36c5684b965377f5))
-- *(cluster)* Add Postgres standby and compress base backups ([1bf8329](https://github.com/DragonBishop/data_science_cluster/commit/1bf8329ee6043b8c69ef6b409e69657e5c86e393))
-- *(ansible)* End every playbook run with core-test ([794b165](https://github.com/DragonBishop/data_science_cluster/commit/794b165d608354a6036a670833f53015dad25e7b))
-- *(bootstrap)* Prompt to trust the desktop and OpenBao CAs ([47bede4](https://github.com/DragonBishop/data_science_cluster/commit/47bede47cc3628299b0828d1eadac34518a81300))
-- *(metrics)* Add Prometheus, Alertmanager, and Grafana ([b793cd7](https://github.com/DragonBishop/data_science_cluster/commit/b793cd7011c5fa3ea15e69c430856c252358ac46))
-- *(metrics)* Serve Cilium and Hubble metrics over TLS ([a2a977e](https://github.com/DragonBishop/data_science_cluster/commit/a2a977ea43605e1e0df285fb8fff8725cf8fe261))
-- *(storage)* Provision Loki’s SeaweedFS bucket and credentials ([6d51d69](https://github.com/DragonBishop/data_science_cluster/commit/6d51d69bcd40f213b5667774293e24cf5578117a))
-- *(observability)* Deploy Loki ([d198fa2](https://github.com/DragonBishop/data_science_cluster/commit/d198fa2ccca951a613f69bc66f5b77a04d8a6205))
-- *(observability)* Collect Kubernetes logs with Alloy ([5b1ddc1](https://github.com/DragonBishop/data_science_cluster/commit/5b1ddc1ecf39f731b553c067bf54ae13e8a6ea6a))
-- *(openbao)* Provision Zot S3 access and push credentials ([3cf0f89](https://github.com/DragonBishop/data_science_cluster/commit/3cf0f8997a7242ead73cf291758ef1b6e4629c17))
-- *(k3s)* Configure Zot as the cluster mirror registry ([9d27f88](https://github.com/DragonBishop/data_science_cluster/commit/9d27f88cdab3263e9b2be93e71bf75cd83e56081))
+- *(ansible)* End every playbook run with core-test ([7ab45a8](https://github.com/DragonBishop/data_science_cluster/commit/7ab45a8284cbea159d481ae5e9dc26da0f81e75a))
+- *(bootstrap)* Prompt to trust the desktop and OpenBao CAs ([4cdb5a0](https://github.com/DragonBishop/data_science_cluster/commit/4cdb5a08d8052e70dc246f7b2cc85ea05441c270))
+- *(metrics)* Add Prometheus, Alertmanager, and Grafana ([9705474](https://github.com/DragonBishop/data_science_cluster/commit/9705474f5a342c704bb162da76bbf81057188722))
+- *(metrics)* Serve Cilium and Hubble metrics over TLS ([d2fc77d](https://github.com/DragonBishop/data_science_cluster/commit/d2fc77d5e680c8b82d32598b7f51987187c4ca9f))
+- *(storage)* Provision Loki’s SeaweedFS bucket and credentials ([566e7b2](https://github.com/DragonBishop/data_science_cluster/commit/566e7b2cbbcec12a15cd8ce05f915b2ac829154c))
+- *(observability)* Deploy Loki ([616a390](https://github.com/DragonBishop/data_science_cluster/commit/616a3909a86b7a0258a226a667fbcd5f174cbbd2))
+- *(observability)* Collect Kubernetes logs with Alloy ([eadcf92](https://github.com/DragonBishop/data_science_cluster/commit/eadcf9214ad7e79c18fa366eac8bfcad6fbc6886))
+- *(openbao)* Provision Zot S3 access and push credentials ([4728f76](https://github.com/DragonBishop/data_science_cluster/commit/4728f76b28b0689e0708b3b700f105158bc276bd))
+- *(k3s)* Configure Zot as the cluster mirror registry ([f81c85e](https://github.com/DragonBishop/data_science_cluster/commit/f81c85ed4eb9fe3af51638c97fa3877ef3d354ba))
 
 ### 🐛 Bug Fixes
 
-- *(uninstall)* Leave bpffs mounted and require a reboot before reinstalling ([79c38c5](https://github.com/DragonBishop/data_science_cluster/commit/79c38c5caa4fcd13ff61431668fd8f7f3df51e45))
-- *(cilium)* Audit network policy and add LocalDirectPolicy for bao ([e2c8107](https://github.com/DragonBishop/data_science_cluster/commit/e2c8107d4ef28f39ac267ca2fc47a4e2ebb17cd7))
-- *(ansible)* Prompt for the OpenBao root token when none is available ([0a74cd0](https://github.com/DragonBishop/data_science_cluster/commit/0a74cd029034c1ebd5b377d4530c0a2fe93303cb))
-- *(ansible)* Stop reporting changes on every bootstrap re-run ([a5130c1](https://github.com/DragonBishop/data_science_cluster/commit/a5130c14727f9b6cd0e5d62ff3408ce0d2200344))
-- *(k3s)* Give the bootstrap user write access to the kubeconfig ([a386644](https://github.com/DragonBishop/data_science_cluster/commit/a386644932c48be16972e7e0a9866da9c7bf5821))
-- Update e2e workflow and sync tasks to use FLUX_GIT_BRANCH for dynamic branch handling ([be61f5e](https://github.com/DragonBishop/data_science_cluster/commit/be61f5e7b32718882543e033f075dc1830ebf0f2))
-- *(ansible-lint)* Lint the collection offline from the repository root ([7f0032c](https://github.com/DragonBishop/data_science_cluster/commit/7f0032c6208659234b48b12be6082e4ed85e3ab0))
-- *(cilium)* Keep the API port in cluster-default a string ([eb65380](https://github.com/DragonBishop/data_science_cluster/commit/eb65380d3cd133bbfca9f5dc5ead3693337d9cb2))
-- *(ansible)* Apply the baseline network policy before the workloads installed ahead of Flux ([8649e9f](https://github.com/DragonBishop/data_science_cluster/commit/8649e9f5337ba89e93c4ff3ad615ee070a6d6c00))
-- *(e2e)* Stabilize OpenBao PKI and Postgres verification ([899c44e](https://github.com/DragonBishop/data_science_cluster/commit/899c44ee8beafdef3a75a48252593d279d784931))
-- *(cert-manager)* Restrict issuer token requests (#78) ([b803f60](https://github.com/DragonBishop/data_science_cluster/commit/b803f60f3c95eaa6ac88753d37215c23790eccc3))
-- *(gateway)* Use cluster.internal for shared TLS ([08adafd](https://github.com/DragonBishop/data_science_cluster/commit/08adafdaa91b2f041c887a60b8a280a9e978d9ee))
-- *(gateway)* Require namespace approval for routes ([ea4be1b](https://github.com/DragonBishop/data_science_cluster/commit/ea4be1ba9d53d178cd1e3e36b451046015951663))
-- *(pki)* Constrain the shared certificate signing profile ([532dfbf](https://github.com/DragonBishop/data_science_cluster/commit/532dfbf649a54cac3730dc22792463e2a43d99b7))
-- *(security)* Remove cached OpenBao login and consolidate access policy ([9905e7c](https://github.com/DragonBishop/data_science_cluster/commit/9905e7c406ad85619360354e3081ea01d996eff1))
-- *(csi)* Use kubelet tokens for OpenBao mounts ([292b713](https://github.com/DragonBishop/data_science_cluster/commit/292b713557c1d6dab1e0bcc29117f07f843a33b9))
-- *(k3s)* Allow signals between stacked AppArmor container labels ([87a96f2](https://github.com/DragonBishop/data_science_cluster/commit/87a96f24c01e00ff031c06fce51e5b4277158e3f))
-- *(k3s)* Leave Gateway API CRDs to Flux ([ddad701](https://github.com/DragonBishop/data_science_cluster/commit/ddad701304e19ab5688795b7c0b8beaacdc76abd))
-- *(openbao)* Report generated credentials when provisioning fails ([526caa7](https://github.com/DragonBishop/data_science_cluster/commit/526caa7406e52aa08c7b41094c6e722d86aaea60))
-- *(ci)* Run Tekton integration tests after cluster bootstrap ([306470e](https://github.com/DragonBishop/data_science_cluster/commit/306470e9a8d43bbc6148edbb6cdf9c0fe895fcb4))
+- *(ci)* Run Tekton integration tests after cluster bootstrap ([b3b2673](https://github.com/DragonBishop/data_science_cluster/commit/b3b267343018e5a06200ffb415594613ffca94a1))
 
 ### 📚 Documentation
 
-- *(ansible)* Ready the collection for Galaxy ([61fe29d](https://github.com/DragonBishop/data_science_cluster/commit/61fe29d099131fa9060e1573765223cbfc0997dc))
-- Describe login delivery through the Secrets Store CSI driver ([266109c](https://github.com/DragonBishop/data_science_cluster/commit/266109cb42b5d7f6d8054b9fdd3c5e58d48e1fd4))
-- *(openbao)* Document external credential custody and recovery ([5b2cc11](https://github.com/DragonBishop/data_science_cluster/commit/5b2cc1184c7b33b960ea4af9cd3c266b72fc484c))
-- Correct stale descriptions and rewrite prose for readability ([79767f9](https://github.com/DragonBishop/data_science_cluster/commit/79767f9d5862ccad97767b3ad3d8020b8d7c53dd))
-- *(openbao)* Remove the retired GPG recovery-key backup ([2b64c54](https://github.com/DragonBishop/data_science_cluster/commit/2b64c548aa5f8b056d77c40585afebde622fdec0))
-- *(readme)* Rewrite architecture overview for current stack ([1fc0329](https://github.com/DragonBishop/data_science_cluster/commit/1fc03298adaa2c3bd23e42db42137c27ccbaefc4))
+- *(openbao)* Remove the retired GPG recovery-key backup ([97cafe9](https://github.com/DragonBishop/data_science_cluster/commit/97cafe9bfdc94a63570aa0969b355466df2399bf))
+- *(readme)* Rewrite architecture overview for current stack ([6b5a6c7](https://github.com/DragonBishop/data_science_cluster/commit/6b5a6c78aed7f84149dcd1d75df47ac4049ef4b6))
 
 ### ♻️ Refactor
 
-- *(ansible)* Build cluster_config from the patch files listed in kustomization.yaml ([b03f4bf](https://github.com/DragonBishop/data_science_cluster/commit/b03f4bf128f99733a91af83a58174def3643972b))
-- *(ansible)* Split each role's tasks into named task files ([ebefa04](https://github.com/DragonBishop/data_science_cluster/commit/ebefa04f7f410111324b545299b25f49a67e92d1))
-- *(ansible)* Move the roles into the collection data_science.cluster ([2c02fef](https://github.com/DragonBishop/data_science_cluster/commit/2c02fef4a87657037dce331ca1909204fc171260))
-- *(ansible)* Rename the collection to dragonbishop.cluster ([f27d23e](https://github.com/DragonBishop/data_science_cluster/commit/f27d23e530f99345ef26136695a74ee701c17a02))
-- *(ansible)* Move the playbook, its variables and the full-playbook scenario into the collection ([419a763](https://github.com/DragonBishop/data_science_cluster/commit/419a76352eb6e112997372eb6d880006a24a3ed5))
-- *(cilium)* Name each policy after its workload ([4f14999](https://github.com/DragonBishop/data_science_cluster/commit/4f149993b07688587c99b07b5445427c9d5e8de6))
-- Standardize PostgreSQL names and reorganize Tekton resources ([d2f9ba0](https://github.com/DragonBishop/data_science_cluster/commit/d2f9ba09ecb85439123d637af22bb736fa5c98ac))
-- *(flux)* One policy file per namespace and role-based file names ([45ce97b](https://github.com/DragonBishop/data_science_cluster/commit/45ce97b1663960444ae08d1a17c33a7c12791f6d))
-- *(tekton)* Split Tekton into the tekton, tekton-triggers and tekton-pipelines namespaces ([15cf071](https://github.com/DragonBishop/data_science_cluster/commit/15cf071a7f10b4cbd03e34964239a018a72a3568))
-- *(ansible)* Substitute values with flux envsubst and parse OpenBao output once ([18a4471](https://github.com/DragonBishop/data_science_cluster/commit/18a447193e25f5be727041888bfb78a467c21371))
-- *(tests)* Simplify cluster integration verification ([8a7a8cc](https://github.com/DragonBishop/data_science_cluster/commit/8a7a8cc822dcf1c8b68a1099902fd34a997d97c8))
-- *(tekton)* Remove Results and complete OpenBao snapshot configuration ([f3263c3](https://github.com/DragonBishop/data_science_cluster/commit/f3263c3aa88bb75a9f909b46a9a9c6489fa5da44))
-- *(openbao)* Remove GPG keyfiles from bootstrap ([7c61184](https://github.com/DragonBishop/data_science_cluster/commit/7c611845420b4a84918a97cb949e63956b743f3b))
-- [**breaking**] Split Cilium, the Gateway, OpenBao, SPIRE and Tekton into per-role folders and Kustomizations ([902d82b](https://github.com/DragonBishop/data_science_cluster/commit/902d82b84b9cdf80d4fccd5a880efaaa99992061))
+- [**breaking**] Split Cilium, the Gateway, OpenBao, SPIRE and Tekton into per-role folders and Kustomizations ([36c65bf](https://github.com/DragonBishop/data_science_cluster/commit/36c65bf2e0317874bd623ec895b259f3ab80279d))
 
 ### 🧪 Testing
 
-- *(molecule)* Check cluster-config drift on the live full-playbook install ([96fa5a0](https://github.com/DragonBishop/data_science_cluster/commit/96fa5a024abd8ce6479904425e05e51056a5da68))
-- *(molecule)* Template the trust base charts and check SPIRE's CA and Flux adoption ([e382d2c](https://github.com/DragonBishop/data_science_cluster/commit/e382d2c5ff5292070c80adc4a7a41035c8639eb0))
-- *(opentofu)* Check the cert auth roles and the SPIRE server role ([78e57f7](https://github.com/DragonBishop/data_science_cluster/commit/78e57f7818275d152a7bdcafb0fcf205b9fe5d15))
-- *(core-test)* Add Zot integration task ([a00712c](https://github.com/DragonBishop/data_science_cluster/commit/a00712cd2ff15cb48a448c2cebe0ccb8740ff5af))
+- *(core-test)* Add Zot integration task ([e5b2c51](https://github.com/DragonBishop/data_science_cluster/commit/e5b2c51c50c65902eaee829b8bfdfabc70e24eed))
 
 ### ⚙️ Miscellaneous Tasks
 
-- *(molecule)* Start Molecule testing of the bootstrap playbook ([47b4a4b](https://github.com/DragonBishop/data_science_cluster/commit/47b4a4b2242431e1678851c231e47551f1e9ee4a))
-- *(molecule)* Run role scenarios against one shared podman container ([66e3236](https://github.com/DragonBishop/data_science_cluster/commit/66e32367074815aa887afb2c8eadce0091c823c1))
-- *(molecule)* Run the bootstrap playbook as the default scenario ([61f1052](https://github.com/DragonBishop/data_science_cluster/commit/61f10527f326d7ecad7cc899ff7d10cdc47d31b2))
-- *(ansible)* Take collections from the ansible package and lint from the project ([c72ceed](https://github.com/DragonBishop/data_science_cluster/commit/c72ceedee65cdb25d023ecec95a46514bbcd712c))
-- *(molecule)* Add unit-k3s-config, the first role unit scenario ([3c8894a](https://github.com/DragonBishop/data_science_cluster/commit/3c8894ad3cc33fa9db5ab25849a581e5160fa07b))
-- *(molecule)* Add unit-k3s-stale-cilium-dir ([4a4509b](https://github.com/DragonBishop/data_science_cluster/commit/4a4509bf5b3587533ca5737bcb971ca101f41c7f))
-- *(molecule)* Add unit-openbao-keyfile ([30018b5](https://github.com/DragonBishop/data_science_cluster/commit/30018b59662226fe9037b1c1171c21525dfc5391))
-- *(molecule)* Add unit-openbao-no-passphrase ([c63540c](https://github.com/DragonBishop/data_science_cluster/commit/c63540cdebde2523d70035ddf0fc6a1f06df6f93))
-- *(molecule)* Add unit-k3s-stale-cilium-interface ([efe08ea](https://github.com/DragonBishop/data_science_cluster/commit/efe08ea2122aacb629411804ca4ea3939b9cbe4a))
-- *(molecule)* Add unit-opentofu ([4da5306](https://github.com/DragonBishop/data_science_cluster/commit/4da53060d39318f62ae4ec3dc7ea40a30ab2e380))
-- *(e2e)* Bootstrap a cluster from the integration scenario on pull requests ([ce9977b](https://github.com/DragonBishop/data_science_cluster/commit/ce9977bff2110a5cb04b9807f3f7e6721d9aab05))
-- *(release)* Keep the ansible collection version in step with the cluster ([91cb374](https://github.com/DragonBishop/data_science_cluster/commit/91cb374fb5e5764884cf1a769202031f2d9f7547))
-- Remove gateway_api_version from cluster_config ([f6ca396](https://github.com/DragonBishop/data_science_cluster/commit/f6ca3964e003a87d8b78a21ac4a0d03350cdbd69))
-- *(release)* Generate the collection's CHANGELOG.md with git-cliff ([c06b143](https://github.com/DragonBishop/data_science_cluster/commit/c06b143015e51d17e60357f00f4c40401db6b350))
-- *(e2e)* Bootstrap on bare Ubuntu and Fedora VMs ([c2e5ace](https://github.com/DragonBishop/data_science_cluster/commit/c2e5ace1ed8db52e9170df1374af2b3e8c53934e))
-- Install the Flux CLI version gotk-components pins ([e7da60c](https://github.com/DragonBishop/data_science_cluster/commit/e7da60ca221626096233193241ec1d0ddb75496f))
-- Drop persisted checkout credentials and scope the release token ([6682206](https://github.com/DragonBishop/data_science_cluster/commit/668220633a8542e964a0b7171bf43580b31732eb))
-- Run Tekton checks after cluster bootstrap ([f1c5b8c](https://github.com/DragonBishop/data_science_cluster/commit/f1c5b8cd5154bdd240c0bdeb88fc6aa5c4519c62))
+- Drop persisted checkout credentials and scope the release token ([d62b009](https://github.com/DragonBishop/data_science_cluster/commit/d62b0097e266a2cbf77d110ccdf10319711c006f))
+- Run Tekton checks after cluster bootstrap ([42eaef7](https://github.com/DragonBishop/data_science_cluster/commit/42eaef7d8966b1ab7dac226d04f3e5a3c4147341))
+
+## [2.6.0](https://github.com/DragonBishop/data_science_cluster/compare/v2.5.0...v2.6.0) - 2026-11-14
+
+### 🚀 Features
+
+- *(openbao)* Use Raft storage, static auto-unseal and scheduled snapshots ([aa11e30](https://github.com/DragonBishop/data_science_cluster/commit/aa11e30049798530a1d02a00a0540266b0b74626))
+- *(cluster)* Add Postgres standby and compress base backups ([10563ae](https://github.com/DragonBishop/data_science_cluster/commit/10563aeb1c975e976be8298e8e2fb28b9509a98a))
+
+### 🐛 Bug Fixes
+
+- *(k3s)* Allow signals between stacked AppArmor container labels ([09289fe](https://github.com/DragonBishop/data_science_cluster/commit/09289fe09790cb16db399e2d94d5dda17fc59119))
+- *(k3s)* Leave Gateway API CRDs to Flux ([6d83510](https://github.com/DragonBishop/data_science_cluster/commit/6d83510d19e4e7d34d0dfc48e320c453d542e25a))
+- *(openbao)* Report generated credentials when provisioning fails ([3aa345e](https://github.com/DragonBishop/data_science_cluster/commit/3aa345e798db6e6bca32b0ea0787141d8dc14f4e))
+
+### 📚 Documentation
+
+- *(openbao)* Document external credential custody and recovery ([91e7b93](https://github.com/DragonBishop/data_science_cluster/commit/91e7b93de4cd8e889311a94854d9e224db4df603))
+- Correct stale descriptions and rewrite prose for readability ([a02490b](https://github.com/DragonBishop/data_science_cluster/commit/a02490b51ae1f38019d187621a91b5802dadd9a4))
+
+### ♻️ Refactor
+
+- *(tekton)* Remove Results and complete OpenBao snapshot configuration ([068f6cd](https://github.com/DragonBishop/data_science_cluster/commit/068f6cd992019bc8d6d0137018f8f674b1e15aa9))
+- *(openbao)* Remove GPG keyfiles from bootstrap ([b9a6340](https://github.com/DragonBishop/data_science_cluster/commit/b9a63406f35f737233db3eaf131bbb0e6c587b36))
+
+### ⚙️ Miscellaneous Tasks
+
+- *(e2e)* Bootstrap on bare Ubuntu and Fedora VMs ([053c90e](https://github.com/DragonBishop/data_science_cluster/commit/053c90e88a01ef5895c3d46d6681519317ab9d0b))
+- Install the Flux CLI version gotk-components pins ([b0292b0](https://github.com/DragonBishop/data_science_cluster/commit/b0292b0249506589e4b7f0c80bf329c0f83019ad))
+
+## [2.5.0](https://github.com/DragonBishop/data_science_cluster/compare/v2.4.1...v2.5.0) - 2026-11-04
+
+### 🚀 Features
+
+- *(ansible)* Upgrade k3s to the pinned version and refuse downgrades ([427024f](https://github.com/DragonBishop/data_science_cluster/commit/427024f3f672892ab8450d9866ad19de4229d74d))
+- *(postgres)* Bootstrap postgres-cluster from the backup archive ([094148b](https://github.com/DragonBishop/data_science_cluster/commit/094148b6160d9c4a179be1926718182b8f0285be))
+
+## [2.4.1](https://github.com/DragonBishop/data_science_cluster/compare/v2.4.0...v2.4.1) - 2026-11-01
+
+### 🐛 Bug Fixes
+
+- *(cert-manager)* Restrict issuer token requests (#78) ([9a9ccc6](https://github.com/DragonBishop/data_science_cluster/commit/9a9ccc6d976263aad6d508910845863dbdc62ca0))
+- *(gateway)* Use cluster.internal for shared TLS ([f8d10e5](https://github.com/DragonBishop/data_science_cluster/commit/f8d10e5de924c298ddb70dc091ad29a3d3ba4d92))
+- *(gateway)* Require namespace approval for routes ([c96a8d6](https://github.com/DragonBishop/data_science_cluster/commit/c96a8d6e0fd1e1341e363e1c338f54351bf861dc))
+- *(pki)* Constrain the shared certificate signing profile ([9782247](https://github.com/DragonBishop/data_science_cluster/commit/97822476b59a9721c5740f74da1b8bc61e4e7951))
+- *(security)* Remove cached OpenBao login and consolidate access policy ([2a93e8e](https://github.com/DragonBishop/data_science_cluster/commit/2a93e8ea42da5ba826a1952576c41cceebde6926))
+- *(csi)* Use kubelet tokens for OpenBao mounts ([c2ee98e](https://github.com/DragonBishop/data_science_cluster/commit/c2ee98e453bb67bb230e531631f2d150faa424e1))
+
+### ♻️ Refactor
+
+- *(tests)* Simplify cluster integration verification ([9f05a53](https://github.com/DragonBishop/data_science_cluster/commit/9f05a538c2eff84c589052f58bad079cb9efbb42))
+
+## [2.4.0](https://github.com/DragonBishop/data_science_cluster/compare/v2.3.0...v2.4.0) - 2026-10-30
+
+### 🚀 Features
+
+- *(openbao)* Remove the rotate-credentials CronJob ([5816342](https://github.com/DragonBishop/data_science_cluster/commit/581634228f88d7d51c00700e5660e815c1731a16))
+- *(openbao)* Run the CSI provider and download the secrets-aws plugin ([58a200b](https://github.com/DragonBishop/data_science_cluster/commit/58a200bef86b1fc2b9cea9a9604bc74e24d6010a))
+- *(openbao)* Manage Barman's SeaweedFS key pairs and the CSI logins ([734cc58](https://github.com/DragonBishop/data_science_cluster/commit/734cc580fff6e79b744be6da2a47e75bd029d53f))
+
+### 🐛 Bug Fixes
+
+- *(ansible)* Apply the baseline network policy before the workloads installed ahead of Flux ([7b40d95](https://github.com/DragonBishop/data_science_cluster/commit/7b40d95294c01edefece43c1261ad01f6a0e2868))
+- *(e2e)* Stabilize OpenBao PKI and Postgres verification ([b818ded](https://github.com/DragonBishop/data_science_cluster/commit/b818ded5289e1ee8a5fce88bfc4dfbcb5e791da0))
+
+### 📚 Documentation
+
+- Describe login delivery through the Secrets Store CSI driver ([d892cc4](https://github.com/DragonBishop/data_science_cluster/commit/d892cc45ab09d2a4bc22a5cc791b2f5df90ecfab))
+
+## [2.3.0](https://github.com/DragonBishop/data_science_cluster/compare/v2.2.0...v2.3.0) - 2026-10-29
+
+### 🚀 Features
+
+- *(seaweedfs)* Serve HTTPS between master, filer, volume and S3 ([427fbd8](https://github.com/DragonBishop/data_science_cluster/commit/427fbd89ff2deffd241cfa60c85545a7d321022e))
+
+### 🧪 Testing
+
+- *(opentofu)* Check the cert auth roles and the SPIRE server role ([40a6d40](https://github.com/DragonBishop/data_science_cluster/commit/40a6d408a95931636583aefbacda951881abaa57))
+
+## [2.2.0](https://github.com/DragonBishop/data_science_cluster/compare/v2.1.0...v2.2.0) - 2026-10-28
+
+### 🚀 Features
+
+- *(ansible)* Install cert-manager, trust-manager and OpenBao before Flux ([0d41d49](https://github.com/DragonBishop/data_science_cluster/commit/0d41d49e24a22a2bc23e724dd27632e844bd831e))
+- *(spire)* Install SPIRE before Flux with its CA signed by OpenBao's root ([3735e41](https://github.com/DragonBishop/data_science_cluster/commit/3735e41682d0c557d0177ce8a5d5027817b111ca))
+- *(flux)* Require SPIFFE mTLS between the Flux controllers ([d7e7506](https://github.com/DragonBishop/data_science_cluster/commit/d7e7506f26de9c97fedc8904293c9ec98c01c29b))
+- *(openbao)* Replace ESO with SVID logins and a daily rotate-credentials CronJob ([4db0178](https://github.com/DragonBishop/data_science_cluster/commit/4db017884e640f823ea911a51bbf22a1c3ef2558))
+
+### ♻️ Refactor
+
+- Standardize PostgreSQL names and reorganize Tekton resources ([24647f1](https://github.com/DragonBishop/data_science_cluster/commit/24647f1d7497122c2776ca86c44c00a582b88f4a))
+- *(flux)* One policy file per namespace and role-based file names ([e5da2a4](https://github.com/DragonBishop/data_science_cluster/commit/e5da2a4979c9dab047a82f1fcc4af74ba669c9cf))
+- *(tekton)* Split Tekton into the tekton, tekton-triggers and tekton-pipelines namespaces ([29c7524](https://github.com/DragonBishop/data_science_cluster/commit/29c75246c0e0101ffd5ae00681136593f8cd70d3))
+- *(ansible)* Substitute values with flux envsubst and parse OpenBao output once ([51b6a71](https://github.com/DragonBishop/data_science_cluster/commit/51b6a71f4bacdab2f65e461b1e156d13c3818b34))
+
+### 🧪 Testing
+
+- *(molecule)* Check cluster-config drift on the live full-playbook install ([972901a](https://github.com/DragonBishop/data_science_cluster/commit/972901aa8d7dcee6c3d5299d4a8432b31bf52c2b))
+- *(molecule)* Template the trust base charts and check SPIRE's CA and Flux adoption ([1a8c9a2](https://github.com/DragonBishop/data_science_cluster/commit/1a8c9a2128c9c047d3e5287141bd8ae77477aadb))
+
+## [2.1.0](https://github.com/DragonBishop/data_science_cluster/compare/v2.0.0...v2.1.0) - 2026-10-23
+
+### 🚀 Features
+
+- *(cilium)* Receivers name every caller, from their own namespace too ([6d26f75](https://github.com/DragonBishop/data_science_cluster/commit/6d26f750b35ab578e9e1719a2fecd043dee358af))
+
+### 🐛 Bug Fixes
+
+- *(ansible-lint)* Lint the collection offline from the repository root ([2cd2842](https://github.com/DragonBishop/data_science_cluster/commit/2cd2842560c1233a80c8adb83ef39f37bbbb0cf2))
+- *(cilium)* Keep the API port in cluster-default a string ([45d6cbd](https://github.com/DragonBishop/data_science_cluster/commit/45d6cbd63ec0fa33105dcafc3de07deb9ebf9856))
+
+### 📚 Documentation
+
+- *(ansible)* Ready the collection for Galaxy ([67a25ff](https://github.com/DragonBishop/data_science_cluster/commit/67a25ffe56225bc3eeb9bebb0518f7f907ce6f62))
+
+### ♻️ Refactor
+
+- *(ansible)* Rename the collection to dragonbishop.cluster ([12a94e8](https://github.com/DragonBishop/data_science_cluster/commit/12a94e851b7212717b3847c43bd9e89aa58ad4a5))
+- *(ansible)* Move the playbook, its variables and the full-playbook scenario into the collection ([1305376](https://github.com/DragonBishop/data_science_cluster/commit/1305376dfd4777c8473abae312fe0aaf17d97821))
+- *(cilium)* Name each policy after its workload ([6ebd09a](https://github.com/DragonBishop/data_science_cluster/commit/6ebd09a4cb9f4644a261719ffd4002656b175e0c))
+
+### ⚙️ Miscellaneous Tasks
+
+- Remove gateway_api_version from cluster_config ([b75c0d1](https://github.com/DragonBishop/data_science_cluster/commit/b75c0d1d377459f7dd013d77ea0eeea6871a54c9))
+- *(release)* Generate the collection's CHANGELOG.md with git-cliff ([dd1f025](https://github.com/DragonBishop/data_science_cluster/commit/dd1f025ec7f20ce7a9f9b9570392f0468946da6e))
+
+## [2.0.0](https://github.com/DragonBishop/data_science_cluster/compare/v1.2.0...v2.0.0) - 2026-10-12
+
+### 🚀 Features
+
+- Add CILIUM_HELM_RETRIES configuration for Helm installation retries ([d374f63](https://github.com/DragonBishop/data_science_cluster/commit/d374f63d3f425e859cdf2db53d5ed409c10f5047))
+- [**breaking**] Replace Vault with OpenBao ([db20bd2](https://github.com/DragonBishop/data_science_cluster/commit/db20bd2a5a771891dc4af618d01101031e06595d))
+- [**breaking**] Replace Vault Secrets Operator with External Secrets Operator ([54e0465](https://github.com/DragonBishop/data_science_cluster/commit/54e0465cee3059ab4bc1ef3d597cc8c95de80a94))
+- *(network)* [**breaking**] Apply a default-deny baseline with named additional policies ([77e0c11](https://github.com/DragonBishop/data_science_cluster/commit/77e0c11ca08164805ba0ec758bc352c8ce4014e0))
+- *(ansible)* Ask for the OpenBao root token up front, only when OpenBao is already initialized ([9eeec41](https://github.com/DragonBishop/data_science_cluster/commit/9eeec4180f51502599a0fe6113db554db8225d67))
+- *(ansible)* Verify what terraform/openbao configured after each apply ([fa1f70d](https://github.com/DragonBishop/data_science_cluster/commit/fa1f70dae53c8267f49c8291727d20435af6cb2b))
+
+### 🐛 Bug Fixes
+
+- *(uninstall)* Leave bpffs mounted and require a reboot before reinstalling ([57f8b1b](https://github.com/DragonBishop/data_science_cluster/commit/57f8b1b8c58f713820361a6e689cc6caf58e4674))
+- *(cilium)* Audit network policy and add LocalDirectPolicy for bao ([4eb556a](https://github.com/DragonBishop/data_science_cluster/commit/4eb556adc3204220e96759bc03ce5f6bc535fc5d))
+- *(ansible)* Prompt for the OpenBao root token when none is available ([e86bf05](https://github.com/DragonBishop/data_science_cluster/commit/e86bf0523be9c01c21871727c984879c8511ceb5))
+- *(ansible)* Stop reporting changes on every bootstrap re-run ([0d348c7](https://github.com/DragonBishop/data_science_cluster/commit/0d348c76d7e4f871fca407ad2736b7c11147b810))
+- *(k3s)* Give the bootstrap user write access to the kubeconfig ([52cf7c0](https://github.com/DragonBishop/data_science_cluster/commit/52cf7c0d724de48f3f70dd12482510649c876bf8))
+- Update e2e workflow and sync tasks to use FLUX_GIT_BRANCH for dynamic branch handling ([11a659e](https://github.com/DragonBishop/data_science_cluster/commit/11a659ed928bb7932b8e8f2c398a10ae138111e2))
+
+### ♻️ Refactor
+
+- *(ansible)* Build cluster_config from the patch files listed in kustomization.yaml ([b7ac561](https://github.com/DragonBishop/data_science_cluster/commit/b7ac5615883968671d4c772e6b658af1c5b30c8f))
+- *(ansible)* Split each role's tasks into named task files ([220bc38](https://github.com/DragonBishop/data_science_cluster/commit/220bc38016eb592f9aa42bc77bd486c5ba0eb933))
+- *(ansible)* Move the roles into the collection data_science.cluster ([87b1a50](https://github.com/DragonBishop/data_science_cluster/commit/87b1a509ef88c055b81c4a3e427f0b6fe4962265))
+
+### ⚙️ Miscellaneous Tasks
+
+- *(molecule)* Start Molecule testing of the bootstrap playbook ([1ebaef8](https://github.com/DragonBishop/data_science_cluster/commit/1ebaef8338d19d1eb7607b4168d79c7c382816a7))
+- *(molecule)* Run role scenarios against one shared podman container ([35106e1](https://github.com/DragonBishop/data_science_cluster/commit/35106e15451c31078ec2d1bbabc6db438c22a1d8))
+- *(molecule)* Run the bootstrap playbook as the default scenario ([574eb38](https://github.com/DragonBishop/data_science_cluster/commit/574eb385403960a8b582da781cd19308e5cd334e))
+- *(ansible)* Take collections from the ansible package and lint from the project ([5f11162](https://github.com/DragonBishop/data_science_cluster/commit/5f111621a4285bf46e9208d82364054366a25855))
+- *(molecule)* Add unit-k3s-config, the first role unit scenario ([e731f90](https://github.com/DragonBishop/data_science_cluster/commit/e731f901b39246223b55ed7d886954265507129f))
+- *(molecule)* Add unit-k3s-stale-cilium-dir ([9137592](https://github.com/DragonBishop/data_science_cluster/commit/9137592ea6d8e5dbaa7a8507433d8a15073ebdab))
+- *(molecule)* Add unit-openbao-keyfile ([04727f7](https://github.com/DragonBishop/data_science_cluster/commit/04727f77f524d9cd5e8caefa3b8482bc0543d17f))
+- *(molecule)* Add unit-openbao-no-passphrase ([9c2e536](https://github.com/DragonBishop/data_science_cluster/commit/9c2e53606fb03d75ed3df73381ec70a3ceca0df8))
+- *(molecule)* Add unit-k3s-stale-cilium-interface ([e251958](https://github.com/DragonBishop/data_science_cluster/commit/e2519581210008bc96219437b8d69973eb99e8c5))
+- *(molecule)* Add unit-opentofu ([47518c9](https://github.com/DragonBishop/data_science_cluster/commit/47518c90aff52d57a139dbf8c8cc78edf4c9312e))
+- *(e2e)* Bootstrap a cluster from the integration scenario on pull requests ([afb70e7](https://github.com/DragonBishop/data_science_cluster/commit/afb70e799f08ab412be453e4df2a0360a058c7b4))
+- *(release)* Keep the ansible collection version in step with the cluster ([d188922](https://github.com/DragonBishop/data_science_cluster/commit/d188922df08c1ade1a89d5bf2a4b8d4223758807))
 
 ## [1.2.0](https://github.com/DragonBishop/data_science_cluster/compare/v1.1.0...v1.2.0) - 2026-10-01
 
 ### ♻️ Refactor
 
-- Centralize secret prompts in vars_prompt, allow seaweedfs.github.io egress ([7ef5bd2](https://github.com/DragonBishop/data_science_cluster/commit/7ef5bd2536d9400a7ccf28faa31a1b3389720953))
-- Move environment-specific values into cluster-config ([fdf9304](https://github.com/DragonBishop/data_science_cluster/commit/fdf930413b19522742f0b7d9e810aceca4a9db4a))
+- Centralize secret prompts in vars_prompt, allow seaweedfs.github.io egress ([731677e](https://github.com/DragonBishop/data_science_cluster/commit/731677ebf77b33ad400c1ac4ab4bb3e15c1b6c33))
+- Move environment-specific values into cluster-config ([224eaf7](https://github.com/DragonBishop/data_science_cluster/commit/224eaf78f8b6378ca568543f8ed50c24d0c4cab7))
 
 ## [1.1.0](https://github.com/DragonBishop/data_science_cluster/compare/v1.0.1...v1.1.0) - 2026-09-07
 
 ### 🚀 Features
 
-- Implement k3s Data Science Cluster provisioning and update Flux tasks for GitHub App integration ([b5f39b9](https://github.com/DragonBishop/data_science_cluster/commit/b5f39b9b7d17eb8a2ca390f4f8a27a27e834dabd))
+- Implement k3s Data Science Cluster provisioning and update Flux tasks for GitHub App integration ([81f23c6](https://github.com/DragonBishop/data_science_cluster/commit/81f23c6c32746f15d7b5fc8fce681ae0dbbadc5d))
 
 ### 🐛 Bug Fixes
 
-- *(ansible)* Migrate ansible_env to ansible_facts, pause on vault secrets, drop flux wait conditions ([0b4db0e](https://github.com/DragonBishop/data_science_cluster/commit/0b4db0eb1b7b0dccf5cde13eeed700b883a62b9d))
-- *(ansible)* Update KUBECONFIG default path to use ansible_facts for consistency ([cef26d5](https://github.com/DragonBishop/data_science_cluster/commit/cef26d575898787ffb4fe1425d317e18a2863bfa))
-- *(bootstrap)* Make one-command cluster bootstrap reliable ([370cde9](https://github.com/DragonBishop/data_science_cluster/commit/370cde91a15dc62eeb9064fda1f2d54d91aecacc))
+- *(ansible)* Migrate ansible_env to ansible_facts, pause on vault secrets, drop flux wait conditions ([8f52990](https://github.com/DragonBishop/data_science_cluster/commit/8f52990fb5a7ab16d25c4ff9483090eaaf598f21))
+- *(ansible)* Update KUBECONFIG default path to use ansible_facts for consistency ([a751cbb](https://github.com/DragonBishop/data_science_cluster/commit/a751cbb5f5039f4c0cb1a1f1c18b207cbc2bc1ec))
+- *(bootstrap)* Make one-command cluster bootstrap reliable ([21b9384](https://github.com/DragonBishop/data_science_cluster/commit/21b93845bbcc610bff4d5f139bdf3ea71c0e0877))
 
 ## [1.0.0](https://github.com/DragonBishop/data_science_cluster/compare/v0.6.0...v1.0.0) - 2026-08-31
 
 ### 🚀 Features
 
-- Add jsonpatch and kubernetes dependencies and their preflight checks ([58876ab](https://github.com/DragonBishop/data_science_cluster/commit/58876ab5cfe281d5ced8a44439e9c1173f583afc))
-- *(ansible)* Add k3s installation tasks to the k3s role ([7173d93](https://github.com/DragonBishop/data_science_cluster/commit/7173d93f1be74cd6d29f8072714d2fb59a7334af))
-- Implement firewall setup script for Kubernetes and Cilium ([5173724](https://github.com/DragonBishop/data_science_cluster/commit/5173724ac3c02b20c379b5e61c45bb1a04abc2d3))
-- Update firewall configuration and apply Cilium network policies ([7cecc7a](https://github.com/DragonBishop/data_science_cluster/commit/7cecc7a8337f839b32ef981d5cac047c3ff9b08c))
+- Add jsonpatch and kubernetes dependencies and their preflight checks ([5fc34ee](https://github.com/DragonBishop/data_science_cluster/commit/5fc34ee4e16aac436532b80db3c8ad815377e664))
+- *(ansible)* Add k3s installation tasks to the k3s role ([9ec9f23](https://github.com/DragonBishop/data_science_cluster/commit/9ec9f23c5b08c9e6ee6abc6f64d9ea1b988498b2))
+- Implement firewall setup script for Kubernetes and Cilium ([395ef6f](https://github.com/DragonBishop/data_science_cluster/commit/395ef6f95bc7d33d55ae7ee3b6be04e677f377f2))
+- Update firewall configuration and apply Cilium network policies ([f61248f](https://github.com/DragonBishop/data_science_cluster/commit/f61248fc5483bb33b809acb8b1023ace395dad76))
 
 ## [0.6.0](https://github.com/DragonBishop/data_science_cluster/compare/v0.5.0...v0.6.0) - 2026-08-30
 
 ### 🚀 Features
 
-- Add initial Ansible configuration and playbook for k3s cluster provisioning, update and regroup python dependencies ([e60bacd](https://github.com/DragonBishop/data_science_cluster/commit/e60bacd65a59addc952a5adeb7f9968288122238))
-- Update Ansible tasks for Vault installation and configuration, including TLS setup and repository adjustments ([9916f92](https://github.com/DragonBishop/data_science_cluster/commit/9916f92371f288ff1214554d8527e397554c2ca8))
-- Add Ansible tasks for k3s installation and configuration ([05e7809](https://github.com/DragonBishop/data_science_cluster/commit/05e7809ff0aeccb8213a43adc4a34770bf66d39f))
-- Add configuration files for cluster settings and resource sizing, including k3s installation tasks ([ba39421](https://github.com/DragonBishop/data_science_cluster/commit/ba39421f48c6ad04509fb289d1fc5cb49347c84a))
-- Update installation instructions and scripts to include envsubst for Cilium configuration ([ec8a1bf](https://github.com/DragonBishop/data_science_cluster/commit/ec8a1bf1cfdfa44e95499f407dd9c05ff74ecd59))
-- Update Flux role to bootstrap GitHub repository and reconcile vault kustomization ([7788158](https://github.com/DragonBishop/data_science_cluster/commit/778815863ac55790738ae5f083c9beb768045b06))
-- Add Ansible configuration and roles for Vault and k3s integration, including secret management and troubleshooting updates ([f814d81](https://github.com/DragonBishop/data_science_cluster/commit/f814d81f966ae664d40dc7c75f07f77604870e27))
-- Update Cilium Helm values substitution method and enhance preflight checks; remove deprecated bootstrap script ([4e4805b](https://github.com/DragonBishop/data_science_cluster/commit/4e4805ba2fb2adff97dcda899d9d5e2206539a39))
+- Add initial Ansible configuration and playbook for k3s cluster provisioning, update and regroup python dependencies ([1a67084](https://github.com/DragonBishop/data_science_cluster/commit/1a67084523d1a0aa5e52d7281ff850ec55be3222))
+- Update Ansible tasks for Vault installation and configuration, including TLS setup and repository adjustments ([ca21885](https://github.com/DragonBishop/data_science_cluster/commit/ca218858e10ba64f88be7c72dd762cbbea8ae446))
+- Add Ansible tasks for k3s installation and configuration ([384d3b9](https://github.com/DragonBishop/data_science_cluster/commit/384d3b97a804fb4e11382cc99feb816763c97ab0))
+- Add configuration files for cluster settings and resource sizing, including k3s installation tasks ([4cb0758](https://github.com/DragonBishop/data_science_cluster/commit/4cb075814bd06d85afabb6b1ca315eab7c68b326))
+- Update installation instructions and scripts to include envsubst for Cilium configuration ([713d9a5](https://github.com/DragonBishop/data_science_cluster/commit/713d9a583a9ca9604ac9fa028bfe927e4dc52ca0))
+- Update Flux role to bootstrap GitHub repository and reconcile vault kustomization ([6fc392b](https://github.com/DragonBishop/data_science_cluster/commit/6fc392b0a241ab3113f5d69cf4f131b2e33cedf9))
+- Add Ansible configuration and roles for Vault and k3s integration, including secret management and troubleshooting updates ([c3f5b1f](https://github.com/DragonBishop/data_science_cluster/commit/c3f5b1fc563d378a3fe3365859c98298812bc1ca))
+- Update Cilium Helm values substitution method and enhance preflight checks; remove deprecated bootstrap script ([a63bac0](https://github.com/DragonBishop/data_science_cluster/commit/a63bac04dfcd33d5c59efb2f946e990d49634867))
 
 ### ♻️ Refactor
 
-- *(vault)* Consolidate Vault deployment and initialization into the bootstrap ([07288c7](https://github.com/DragonBishop/data_science_cluster/commit/07288c7d98f119ec1ee1320844c5d361fcaea14f))
-- Clean up comments and improve variable descriptions in Terraform configurations ([a0e571c](https://github.com/DragonBishop/data_science_cluster/commit/a0e571c3a8719d34be15a706149fa22947988ada))
+- *(vault)* Consolidate Vault deployment and initialization into the bootstrap ([11e5f86](https://github.com/DragonBishop/data_science_cluster/commit/11e5f861c5a01edb7d12a2996c135fec73b06e07))
+- Clean up comments and improve variable descriptions in Terraform configurations ([a0545f5](https://github.com/DragonBishop/data_science_cluster/commit/a0545f5d13f281f6edc25bd4e6682b4d154c88be))
 
 ### ⚙️ Miscellaneous Tasks
 
-- Remove notebooks and jupyter tooling to match include_notebooks=false ([abb0dec](https://github.com/DragonBishop/data_science_cluster/commit/abb0decbf9bc52fb9a9872529725b9969f9410b6))
+- Remove notebooks and jupyter tooling to match include_notebooks=false ([c191cb1](https://github.com/DragonBishop/data_science_cluster/commit/c191cb1ba721be52cd14b3d9d9265ccc483ac62c))
 
 <!-- generated by git-cliff -->

@@ -27,7 +27,7 @@ spec:
   steps:
     - name: series-stored
       # Scrape and OTLP export intervals are up to 60s
-      timeout: 3m
+      timeout: ${PROMETHEUS_JOB_CHECK_STEP_TIMEOUT}
       script: |
         #!/usr/bin/env bash
         set -uo pipefail

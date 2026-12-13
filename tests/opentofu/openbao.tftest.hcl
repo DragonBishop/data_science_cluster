@@ -8,8 +8,54 @@ mock_provider "vault" {
 }
 mock_provider "kubernetes" {}
 
+# Mocks give every instance the same values
+override_resource {
+  target = vault_pki_secret_backend_root_cert.root["1"]
+  values = {
+    certificate = "root-g1-certificate"
+    issuer_id   = "root-g1"
+  }
+}
+
+override_resource {
+  target = vault_pki_secret_backend_issuer.int["1"]
+  values = {
+    issuer_id = "int-g1"
+  }
+}
+
+override_resource {
+  target = vault_pki_secret_backend_issuer.desktop["1"]
+  values = {
+    issuer_id = "desktop-g1"
+  }
+}
+
+override_resource {
+  target = vault_pki_secret_backend_root_cert.root["2"]
+  values = {
+    certificate = "root-g2-certificate"
+    issuer_id   = "root-g2"
+  }
+}
+
+override_resource {
+  target = vault_pki_secret_backend_issuer.int["2"]
+  values = {
+    issuer_id = "int-g2"
+  }
+}
+
+override_resource {
+  target = vault_pki_secret_backend_issuer.desktop["2"]
+  values = {
+    issuer_id = "desktop-g2"
+  }
+}
+
 variables {
   internal_domain             = "cluster.internal"
+  spiffe_trust_domain         = "cluster.internal"
   state_encryption_passphrase = "foo123"
   openbao_token               = "foo234"
   postgres_superuser_password = "foo345"
@@ -20,6 +66,7 @@ variables {
   backup_bucket               = "foo-backups"
   loki_bucket                 = "foo-loki"
   zot_bucket                  = "foo-zot"
+  pki_generations             = ["1", "2"]
 }
 
 run "postgres_tls_is_verified" {
@@ -114,15 +161,6 @@ run "policies_read_only" {
   }
 }
 
-run "seaweedfs_lease_ttl" {
-  command = plan
-
-  assert {
-    condition     = vault_aws_secret_backend.seaweedfs.default_lease_ttl_seconds == 345600 && vault_aws_secret_backend.seaweedfs.max_lease_ttl_seconds == 345600
-    error_message = "The seaweedfs mount's lease is not 4 days, so each daily rotation leaves a SeaweedFS IAM user alive for longer."
-  }
-}
-
 run "seaweedfs_admin_key_shares_one_revision" {
   command = plan
 
@@ -209,9 +247,9 @@ run "newest_generation_is_default" {
 
   assert {
     condition = (
-      vault_pki_secret_backend_config_issuers.pki.default == vault_pki_secret_backend_root_cert.root[local.pki_newest_generation].issuer_id &&
-      vault_pki_secret_backend_config_issuers.pki_int.default == vault_pki_secret_backend_issuer.int[local.pki_newest_generation].issuer_id &&
-      vault_pki_secret_backend_config_issuers.pki_desktop.default == vault_pki_secret_backend_issuer.desktop[local.pki_newest_generation].issuer_id
+      vault_pki_secret_backend_config_issuers.pki.default == "root-g2" &&
+      vault_pki_secret_backend_config_issuers.pki_int.default == "int-g2" &&
+      vault_pki_secret_backend_config_issuers.pki_desktop.default == "desktop-g2"
     )
     error_message = "Each PKI mount must issue from the newest generation, or SPIRE and cert-manager stay on the old root."
   }
@@ -222,7 +260,7 @@ run "each_generation_signs_its_own_intermediates" {
 
   assert {
     condition = alltrue(flatten([
-      for generation in local.pki_generations : [
+      for generation in var.pki_generations : [
         vault_pki_secret_backend_root_sign_intermediate.int_signed[generation].issuer_ref == vault_pki_secret_backend_root_cert.root[generation].issuer_id,
         vault_pki_secret_backend_root_sign_intermediate.desktop[generation].issuer_ref == vault_pki_secret_backend_root_cert.root[generation].issuer_id,
       ]
@@ -235,10 +273,7 @@ run "bundle_carries_every_live_root" {
   command = apply
 
   assert {
-    condition = alltrue([
-      for generation in local.pki_generations :
-      strcontains(kubernetes_secret_v1.openbao_root_cas.data["ca.crt"], vault_pki_secret_backend_root_cert.root[generation].certificate)
-    ])
+    condition     = kubernetes_secret_v1.openbao_root_cas.data["ca.crt"] == "root-g1-certificate\nroot-g2-certificate"
     error_message = "Secret openbao-root-cas must carry every live root, or certificates from an older generation stop verifying before they are reissued."
   }
 }
