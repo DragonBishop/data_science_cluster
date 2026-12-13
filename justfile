@@ -209,7 +209,7 @@ update:
 
 # Run the bash scripts' bats tests
 test-bash:
-  bats tests/bash
+  bats tests/bats
 
 # Set up pre-commit hooks
 git-setup:

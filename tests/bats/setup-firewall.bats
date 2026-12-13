@@ -5,30 +5,26 @@ load test_helper
 setup() {
     isolate_path
     fake_host_commands
-    firewalld_os_release
+    os_release fedora fedora
     fake ip <<'EOF'
 exit 0
 EOF
     fake kubectl <<'EOF'
+cat "$REPO_ROOT/infrastructure/cluster-config/networking.yaml"
+EOF
+    # A failing query is a missing rule
+    fake firewall-cmd <<'EOF'
 case "$*" in
-    kustomize\ *)
-        cat "$REPO_ROOT/infrastructure/cluster-config/networking.yaml"
-        ;;
+    --get-zone-of-interface=*) printf 'public\n' ;;
+    '--zone=public --list-all') printf 'public (active)\n  target: DROP\n' ;;
+    '--permanent --get-policies') printf '%s\n' "${POLICIES:-}" ;;
+    *--query-*) exit "${QUERY_EXIT:-0}" ;;
 esac
 EOF
 }
 
 @test "Fedora receives the LAN, pod, Cilium, and forwarding rules" {
-    fake firewall-cmd <<'EOF'
-case "$*" in
-    --state) exit 0 ;;
-    --get-zone-of-interface=*) printf 'public\n' ;;
-    '--zone=public --list-all') printf 'public (active)\n  target: DROP\n' ;;
-    *) exit 0 ;;
-esac
-EOF
-
-    run "$BATS_TEST_DIRNAME/../../src/bash/setup-firewall.sh"
+    run "$REPO_ROOT/src/bash/setup-firewall.sh"
 
     [ "$status" -eq 0 ]
     assert_call 'firewall-cmd --zone=public --add-service=dns --permanent'
@@ -46,21 +42,13 @@ EOF
 }
 
 @test "Ubuntu with active ufw receives Gateway, pod, and Cilium rules" {
-    printf 'ID=ubuntu\nID_LIKE="debian"\n' > "$BATS_TEST_TMPDIR/os-release"
-    export OS_RELEASE_FILE="$BATS_TEST_TMPDIR/os-release"
-    fake kubectl <<'EOF'
-case "$*" in
-    kustomize\ *) cat "$REPO_ROOT/infrastructure/cluster-config/networking.yaml" ;;
-esac
-EOF
+    os_release ubuntu debian
     fake ufw <<'EOF'
-case "$*" in
-    status) printf 'Status: active\n' ;;
-    *) exit 0 ;;
-esac
+[ "$*" = status ] && printf 'Status: active\n'
+exit 0
 EOF
 
-    run "$BATS_TEST_DIRNAME/../../src/bash/setup-firewall.sh"
+    run "$REPO_ROOT/src/bash/setup-firewall.sh"
 
     [ "$status" -eq 0 ]
     assert_call 'ufw allow 443/tcp comment k8s gateway api'
@@ -74,37 +62,33 @@ EOF
 }
 
 @test "firewall check reports missing rules without applying changes" {
-    fake firewall-cmd <<'EOF'
-case "$*" in
-    --state) exit 0 ;;
-    --get-zone-of-interface=*) printf 'public\n' ;;
-    '--zone=public --list-all') printf 'public (active)\n  target: DROP\n' ;;
-    *) exit 1 ;;
-esac
-EOF
+    export QUERY_EXIT=1
 
-    run "$BATS_TEST_DIRNAME/../../src/bash/setup-firewall.sh" --check
+    run "$REPO_ROOT/src/bash/setup-firewall.sh" --check
 
     [ "$status" -eq 1 ]
-    [[ "$output" == *"missing required rules"* ]]
-    assert_no_call '--permanent'
-    assert_no_call 'ufw allow'
+    [[ $output == *"missing required rules"* ]]
+    assert_no_call '--add-'
+    assert_no_call '--remove-'
+    assert_no_call '--set-'
+    assert_no_call '--new-policy'
+    assert_no_call '--reload'
 }
 
-@test "firewalld policy lookup matches complete policy names" {
-    fake firewall-cmd <<'EOF'
-case "$*" in
-    '--permanent --get-policies') printf '%s\n' "${POLICIES:-}" ;;
-    *) exit 0 ;;
-esac
-EOF
+@test "firewalld policy lookup finds a policy by its full name" {
+    export POLICIES='k8s-forwarding-in k8s-forwarding-out'
     source "$REPO_ROOT/src/bash/setup-firewall.sh"
 
-    export POLICIES=k8s-forwarding-in-extra
     run firewalld_policy_exists k8s-forwarding-in
-    [ "$status" -eq 1 ]
 
-    export POLICIES='k8s-forwarding-in k8s-forwarding-out'
-    run firewalld_policy_exists k8s-forwarding-in
     [ "$status" -eq 0 ]
+}
+
+@test "firewalld policy lookup ignores a policy whose name only starts the same" {
+    export POLICIES=k8s-forwarding-in-extra
+    source "$REPO_ROOT/src/bash/setup-firewall.sh"
+
+    run firewalld_policy_exists k8s-forwarding-in
+
+    [ "$status" -eq 1 ]
 }

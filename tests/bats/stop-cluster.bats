@@ -6,9 +6,6 @@ setup() {
     isolate_path
     fake_host_commands
     export K3S_ACTIVE=yes
-}
-
-fake_stop_commands() {
     fake systemctl <<'EOF'
 case "${1:-}" in
     is-active) [ "$K3S_ACTIVE" = yes ] ;;
@@ -19,7 +16,10 @@ EOF
     fake kubectl <<'EOF'
 case "$*" in
     'get --raw=/readyz') exit 0 ;;
-    'get cluster postgres-cluster -n databases --ignore-not-found -o name') printf 'cluster.postgresql.cnpg.io/postgres-cluster\n' ;;
+    'get cluster postgres-cluster -n databases --ignore-not-found -o name')
+        [ "${CLUSTER_READABLE:-yes}" = yes ] || exit 1
+        printf 'cluster.postgresql.cnpg.io/postgres-cluster\n'
+        ;;
     *'jsonpath={.metadata.annotations.cnpg\.io/hibernation}'*) printf '%s\n' "${HIBERNATION:-}" ;;
     *'.status.conditions'*)
         if [ "${HIBERNATION_CONFIRMED:-no}" = yes ]; then
@@ -36,9 +36,8 @@ EOF
 
 @test "confirmed hibernation pauses backups, drains nodes, and stops k3s" {
     export HIBERNATION_CONFIRMED=yes
-    fake_stop_commands
 
-    run "$BATS_TEST_DIRNAME/../../src/bash/stop-cluster.sh"
+    run "$REPO_ROOT/src/bash/stop-cluster.sh"
 
     [ "$status" -eq 0 ]
     assert_call 'kubectl cnpg hibernate on postgres-cluster -n databases'
@@ -49,9 +48,8 @@ EOF
 
 @test "a cluster already set to hibernate is not asked again" {
     export HIBERNATION=on HIBERNATION_CONFIRMED=yes
-    fake_stop_commands
 
-    run "$BATS_TEST_DIRNAME/../../src/bash/stop-cluster.sh"
+    run "$REPO_ROOT/src/bash/stop-cluster.sh"
 
     [ "$status" -eq 0 ]
     assert_no_call 'kubectl cnpg hibernate on postgres-cluster -n databases'
@@ -59,9 +57,7 @@ EOF
 }
 
 @test "unconfirmed hibernation leaves k3s running" {
-    fake_stop_commands
-
-    run "$BATS_TEST_DIRNAME/../../src/bash/stop-cluster.sh"
+    run "$REPO_ROOT/src/bash/stop-cluster.sh"
 
     [ "$status" -eq 1 ]
     [[ "$output" == *"Hibernation not confirmed within 300s"* ]]
@@ -69,9 +65,7 @@ EOF
 }
 
 @test "force stops k3s when hibernation is unconfirmed" {
-    fake_stop_commands
-
-    run "$BATS_TEST_DIRNAME/../../src/bash/stop-cluster.sh" --force
+    run "$REPO_ROOT/src/bash/stop-cluster.sh" --force
 
     [ "$status" -eq 0 ]
     assert_call 'systemctl disable --now k3s'
@@ -79,11 +73,19 @@ EOF
 
 @test "inactive k3s exits without contacting Kubernetes" {
     export K3S_ACTIVE=no
-    fake_stop_commands
 
-    run "$BATS_TEST_DIRNAME/../../src/bash/stop-cluster.sh"
+    run "$REPO_ROOT/src/bash/stop-cluster.sh"
 
     [ "$status" -eq 0 ]
     assert_no_call 'kubectl '
+    assert_no_call 'systemctl disable --now k3s'
+}
+
+@test "an unreadable Postgres cluster leaves k3s running" {
+    export CLUSTER_READABLE=no
+
+    run "$REPO_ROOT/src/bash/stop-cluster.sh"
+
+    [ "$status" -ne 0 ]
     assert_no_call 'systemctl disable --now k3s'
 }
