@@ -4,7 +4,7 @@ metadata:
   name: zot
   namespace: zot
 spec:
-  interval: 24h
+  interval: ${CHART_SOURCE_INTERVAL}
   url: https://zotregistry.dev/helm-charts
 ---
 apiVersion: helm.toolkit.fluxcd.io/v2
@@ -13,7 +13,7 @@ metadata:
   name: zot
   namespace: zot
 spec:
-  interval: 1h
+  interval: ${HELM_RELEASE_INTERVAL}
   releaseName: zot
   chart:
     spec:

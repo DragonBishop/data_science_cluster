@@ -4,7 +4,7 @@ metadata:
   name: tetragon
   namespace: kube-system
 spec:
-  interval: 24h
+  interval: ${CHART_SOURCE_INTERVAL}
   # Not published to the cilium OCI repository
   url: https://helm.cilium.io
 ---
@@ -14,7 +14,7 @@ metadata:
   name: tetragon
   namespace: kube-system
 spec:
-  interval: 1h
+  interval: ${HELM_RELEASE_INTERVAL}
   driftDetection:
     mode: enabled
   releaseName: tetragon

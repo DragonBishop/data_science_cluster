@@ -5,7 +5,7 @@ metadata:
   name: trust-manager
   namespace: cert-manager
 spec:
-  interval: 1h
+  interval: ${HELM_RELEASE_INTERVAL}
   driftDetection:
     mode: enabled
   releaseName: trust-manager

@@ -4,7 +4,7 @@ metadata:
   name: spire
   namespace: spire
 spec:
-  interval: 24h
+  interval: ${CHART_SOURCE_INTERVAL}
   url: https://spiffe.github.io/helm-charts-hardened/
 ---
 apiVersion: helm.toolkit.fluxcd.io/v2
@@ -15,7 +15,7 @@ metadata:
 spec:
   driftDetection:
     mode: enabled
-  interval: 1h
+  interval: ${HELM_RELEASE_INTERVAL}
   releaseName: spire-crds
   chart:
     spec:
@@ -40,7 +40,7 @@ metadata:
 spec:
   driftDetection:
     mode: enabled
-  interval: 1h
+  interval: ${HELM_RELEASE_INTERVAL}
   releaseName: spire
   chart:
     spec:
