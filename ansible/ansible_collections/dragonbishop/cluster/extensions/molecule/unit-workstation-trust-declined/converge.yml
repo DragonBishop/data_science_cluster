@@ -1,0 +1,16 @@
+---
+- name: A workstation whose user declines the cluster CAs
+  hosts: molecule
+  gather_facts: true
+  vars:
+    workstation_trust_install: "no"
+  tasks:
+    - name: Run the workstation_trust role's system trust tasks
+      ansible.builtin.import_role:
+        name: dragonbishop.cluster.workstation_trust
+        tasks_from: system_trust
+
+    - name: Run the workstation_trust role's NSS database tasks
+      ansible.builtin.import_role:
+        name: dragonbishop.cluster.workstation_trust
+        tasks_from: vscode_trust
