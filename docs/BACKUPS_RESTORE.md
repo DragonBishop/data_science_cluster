@@ -9,16 +9,15 @@ OpenBao keeps no backup. OpenTofu creates everything in it: mounts, auth roles, 
 
 Grafana's dashboards and settings live in database `grafana` in the same CNPG Cluster, so physical recovery restores them with the data-science database. Prometheus and Alertmanager default to `/var/lib/data-cluster/prometheus` and `/var/lib/data-cluster/alertmanager`. Their data persists on the host filesystem across pod replacements. The cluster's backup jobs exclude these directories.
 
-Workstation-specific command notebooks, dump files and saved recovery manifests belong outside this repository.
-
 The [Cluster API Reference](CLUSTER_API.md#database-commands) defines the database command signatures and execution context. This guide covers export choices, retention, and restore procedures.
 
 ## Logical Exports
 
-`just dump` runs `pg_dump` inside the current primary Pod so its version matches PostgreSQL, writes a timestamped archive under `$XDG_DATA_HOME/data_science_cluster/dumps/` (or `~/.local/share/data_science_cluster/dumps/`), and verifies the archive's table of contents with `pg_restore --list`. It never overwrites an existing file. Pass an explicit destination outside this repository when you want to choose its name or location:
+`just dump` runs `pg_dump` inside the current primary Pod so its version matches PostgreSQL, writes a timestamped archive under `$XDG_DATA_HOME/data_science_cluster/dumps/` (or `~/.local/share/data_science_cluster/dumps/`), and verifies the archive's table of contents with `pg_restore --list`. It never overwrites an existing file. `--repo` writes the archive to the repository's gitignored `.local/dumps/` instead. Pass a destination to choose its name or location:
 
 ```bash
 just dump
+just dump --repo
 just dump /mnt/backup/data_science.dump
 # Or export another database:
 just dump /mnt/backup/grafana.dump grafana

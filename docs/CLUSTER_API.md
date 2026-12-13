@@ -114,7 +114,7 @@ kubectl get pods -A --no-headers | fzf | awk '{print "-n", $1, $2}' | xargs kube
 
 | Signature | Effect and execution context | Required dependencies | Optional dependencies / alternatives |
 | --- | --- | --- | --- |
-| `just dump [<output.dump>] [<database>]` | Create and verify a custom-format archive from the current CNPG primary | `kubectl`, `git`, primary pod | — |
+| `just dump [<output.dump> \| --repo] [<database>]` | Create and verify a custom-format archive from the current CNPG primary. `--repo` writes it to `.local/dumps/` | `kubectl`, primary pod | — |
 | `just backup` | Request a CNPG base backup through the Barman Cloud plugin | `kubectl`, `kubectl-cnpg`, Kubernetes credentials | — |
 | `just pg-dump <pg_dump args...>` | Run PostgreSQL-matched `pg_dump` and forward stdin and stdout. | `kubectl`, primary pod | — |
 | `just pg-restore <pg_restore args...>` | Run PostgreSQL-matched `pg_restore` and forward stdin and stdout. | `kubectl`, primary pod | — |
@@ -134,10 +134,10 @@ kubectl get pods -A --no-headers | fzf | awk '{print "-n", $1, $2}' | xargs kube
 | `just setup` | Run `install`, then `git-setup` | `uv`, Git | — |
 | `just install` | Install locked dependency groups and extras | `uv` | — |
 | `just update` | Update dependencies and lockfile | `uv` | — |
-| `just test-bash` | Run the shell-script Bats suite | `bats` | — |
+| `just test-bash` | Run the shell-script Bats suite | `bats`, `weed` | — |
 | `just git-setup` | Initialize Git if needed and install pre-commit hooks | Git, `uv` | — |
 
-The direct test command is `bats tests/bash`.
+The direct test command is `bats tests/bats`.
 
 ## Gateway API design and routes
 
@@ -319,7 +319,7 @@ These clients are optional for the core cluster workflow. Some recipes require t
 
 | Host tool | Requirement | Justfile use or alternative |
 | --- | --- | --- |
-| `weed` | Conditional. | `just uninstall` needs it when preserving SeaweedFS storage. Otherwise, the CLI can run in its service pod. |
+| `weed` | Conditional. | `just uninstall` needs it when preserving SeaweedFS storage, and `just test-bash` runs it. Otherwise, the CLI can run in its service pod. |
 | `fzf` | Optional | Only `just fuzzypods` |
 | `bats` | Optional | Only `just test-bash` |
 | `cilium`, `hubble`, `tetra`, `promtool`, `amtool`, `bao`, `pg_dump`, `pg_restore` | Not required on the host | Use the corresponding Justfile passthrough |

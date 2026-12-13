@@ -54,7 +54,7 @@
 │       ├── devcontainer.json
 │       └── Dockerfile
 ├── .github/
-│   ├── actions/                         # Composite actions the e2e workflows share
+│   ├── actions/                         # Composite actions the bootstrap jobs share
 │   │   ├── cluster-diagnostics/
 │   │   │   └── action.yml
 │   │   ├── cluster-test/
@@ -76,14 +76,15 @@
 │   │   └── technical-debt-resolution.yml
 │   └── workflows/
 │       ├── devcontainer.yml             # build the cluster devcontainer and push it to GHCR
-│       ├── e2e-arch.yml                 # bootstrap a cluster in an Arch VM, then Flux on the PR branch
-│       ├── e2e-fedora.yml               # bootstrap a cluster in a Fedora VM, then Flux on the PR branch
-│       ├── e2e-scope.yml                # skip e2e when a PR changes no cluster file
-│       ├── e2e-ubuntu.yml               # bootstrap a cluster on an Ubuntu runner, then Flux on the PR branch
+│       ├── e2e-arch.yml                 # bootstrap and test the cluster in an Arch VM after the unit tests pass
+│       ├── e2e-fedora.yml               # bootstrap and test the cluster in a Fedora VM after the unit tests pass
+│       ├── e2e-gate.yml                 # wait for tests on the same commit and fail on the first failed job
+│       ├── e2e-ubuntu.yml               # bootstrap and test the cluster on Ubuntu after the unit tests pass, with optional ZAP
 │       ├── lint.yml                     # ansible-lint, tofu fmt, ShellCheck, Renovate config, zizmor, Trivy
-│       ├── release.yml                  # PR-title lint + release-please + git-cliff changelog
+│       ├── pr-scope.yml                 # tells the test workflows which files a PR changes
+│       ├── release.yml                  # commit-message lint + release-please + git-cliff changelog
 │       ├── semgrep.yml                  # Semgrep SAST and supply-chain scan
-│       └── tests.yml                    # pytest, bats, Molecule unit scenarios, tofu test
+│       └── tests.yml                    # pytest, bats, Molecule unit scenarios and tofu test
 ├── ansible/
 │   └── ansible_collections/
 │       └── dragonbishop/cluster/        # The bootstrap playbook, its roles and their Molecule scenarios (tree in its README.md)
@@ -388,7 +389,7 @@
 │       └── __init__.py                  # Package version, bumped by release-please
 ├── terraform/                           # OpenTofu module configuring OpenBao's internals
 │   └── openbao/                         # In-cluster OpenBao: KV mount, Kubernetes and cert auth, 2-tier PKI engine, DB and SeaweedFS secrets
-│       ├── .gitignore
+│       ├── .terraform.lock.hcl          # provider versions and checksums tofu init installs
 │       ├── cert-auth.tf
 │       ├── database.tf
 │       ├── encryption.tf
@@ -397,23 +398,26 @@
 │       ├── pki.tf
 │       ├── provider.tf
 │       ├── seaweedfs.tf
-│       ├── tests/
-│       │   └── openbao.tftest.hcl       # mocked plan tests
 │       ├── variables.tf
 │       └── versions.tf
 ├── tests/
-│   ├── __init__.py
-│   ├── bash/                            # bats tests of src/bash/ and the bootstrap Job's archive read
+│   ├── bats/                            # bats tests of src/bash/ and the bootstrap Job's archive read
 │   │   ├── databases-bootstrap.bats     # Checks the archive read's initdb, recovery and failure decisions
+│   │   ├── dump.bats                    # Checks where dumps land and that a failed or clashing dump leaves no file
 │   │   ├── preflight.bats               # Exercises preflight behavior with fake host commands
 │   │   ├── setup-firewall.bats          # Checks firewall setup and read-only checks
 │   │   ├── start-cluster.bats           # Checks start, resume, kubeconfig refresh and sealed-OpenBao behavior
 │   │   ├── status.bats                  # Checks status rows, alerts, an unreachable Prometheus and the CNPG report order
 │   │   ├── stop-cluster.bats            # Checks hibernation, drain, force and stop behavior
+│   │   ├── uninstall-cluster.bats       # Checks the state an uninstall keeps or removes
 │   │   └── test_helper.bash             # Isolates PATH and creates fake host commands
-│   ├── conftest.py
-│   ├── test_network_policy.py
-│   └── test_openbao_credential_output.py
+│   ├── opentofu/
+│   │   └── openbao.tftest.hcl           # mocked plan tests of terraform/openbao
+│   └── pytest/
+│       ├── __init__.py
+│       ├── conftest.py
+│       ├── test_network_policy.py
+│       └── test_openbao_credential_output.py
 ├── .copier-answers.yml                  # Records copier template + answers, for future `copier update`
 ├── .gitattributes
 ├── .gitignore
@@ -428,7 +432,7 @@
 ├── pyproject.toml                       # uv-managed project dependency + dev tooling
 ├── README.md                            # Architecture and component reference
 ├── release-please-config.json           # Release type, and the extra files each release bumps
-├── renovate.json                        # Renovate schedule, area groups, and own PRs for hand-rotated dependencies
+├── renovate.json                        # Renovate schedule, tooling and cluster component groups, and own PRs for hand-rotated dependencies
 └── uv.lock
 ```
 
@@ -451,21 +455,22 @@
 * **`.github/`**
   * **`actions/cluster-tools/action.yml`**: Installs uv, the Flux CLI, OpenTofu, and the kubectl CNPG plugin matching the chart's operator on the runner.
   * **`actions/cluster-test/action.yml`**: Runs the `full-playbook` Molecule scenario on the node reached by `ON_NODE`, then creates `core-test` and `code-quality` PipelineRuns through the Kubernetes API at the Flux source revision. It prints their task logs and fails when either run fails. Each scenario rotates the PKI through a new generation before its second verification. Flux follows the tested branch. The action takes the Flux GitHub App's ID, installation ID, and private key as inputs.
-  * **`actions/cluster-diagnostics/action.yml`**: After a failed or cancelled e2e job, prints the Flux objects, the Flux controller logs, pods, Postgres clusters, Tekton runs, recent events and the logs of unready pods.
+  * **`actions/cluster-diagnostics/action.yml`**: After a failed or cancelled bootstrap job, prints the Flux objects, the Flux controller logs, pods, Postgres clusters, Tekton runs, recent events and the logs of unready pods.
   * **`actions/cluster-vm-start/action.yml`**: Installs the pinned Lima release and starts the VM `node` from the Lima template the workflow names.
   * **`actions/cluster-zap/action.yml`**: Reads the cluster's internal domain from cluster-config, runs `zap-plan.yaml` in the pinned ZAP image against Grafana (logged in as admin), Zot, OpenBao, the Tekton Dashboard and Hubble UI, and adds the report to the job summary.
   * **`actions/cluster-zap/zap-plan.yaml`**: The ZAP automation plan: a spider, an AJAX spider and an active scan per UI, with passive scan waits, each job time-capped, then the report and a High-alert exit status.
   * **`actions/cluster-vm-load/action.yml`**: Adds the cluster's LAN interface to the VM as a dummy link, then copies the runner's tools into `/usr/local/bin` and the repository into `REPO_DIR` over rsync.
   * **`ISSUE_TEMPLATE/`**: Issue templates for bug reports, documentation updates, feature proposals, and technical-debt resolution.
   * **`workflows/devcontainer.yml`**: On pushes to `main` and manual runs, tags the cluster devcontainer with `image-tag.sh`. When GHCR lacks that tag, it builds `.devcontainer/cluster/Dockerfile` and pushes the tag and `latest` to `ghcr.io/dragonbishop/data-science-cluster-devcontainer` with `GITHUB_TOKEN`.
-  * **`workflows/e2e-ubuntu.yml`**: On manual runs and pull requests that touch the cluster, the e2e workflows, the cluster actions, devcontainer files or `.trivyignore.yaml`, runs the cluster actions directly on an Ubuntu 26.04 runner as the `bootstrap-ubuntu` job. A manual run with the `zap` input checked then scans the web UIs with ZAP. Uses the Flux GitHub App through the `FLUX_GITHUB_APP_*` repository secrets.
-  * **`workflows/e2e-fedora.yml`**: On the same triggers, starts a Fedora 44 Lima VM with firewalld on, loads it and runs the cluster actions there as the `bootstrap-fedora` job. Prints SELinux denials when the job fails.
-  * **`workflows/e2e-arch.yml`**: On the same triggers, starts an Arch Lima VM, upgrades it and reboots into the new kernel, turns on ufw, loads it and runs the cluster actions there as the `bootstrap-arch` job. Prints ufw's rules and blocked packets when the job fails.
-  * **`workflows/e2e-scope.yml`**: A reusable workflow each e2e workflow calls on pull requests. It lists the PR's files and outputs `skip` when none of them is a file the cluster is built from, ignoring release-please's own files.
-  * **`workflows/lint.yml`**: On pull requests, runs ansible-lint, `tofu fmt -check` on `terraform/`, ShellCheck on `src/bash/*.sh`, and `renovate-config-validator --strict`. Zizmor audits `.github/workflows/` and `.github/actions/` offline, and Trivy scans `terraform/openbao` and `.devcontainer`. Ruff and the Markdown, YAML and whitespace checks run only in the local pre-commit hooks, which also run the bats tests when `src/bash/` or `tests/bash/` changes.
-  * **`workflows/release.yml`**: On pull requests, lints the PR title against Conventional Commits (`amannn/action-semantic-pull-request`). On push to `main`, `release-please` opens or updates a release PR, and `git-cliff` commits `docs/CHANGELOG.md`, plus the collection's own `CHANGELOG.md` (the commits that touched `ansible/`, back to the roles' playbook days), onto that PR's branch.
+  * **`workflows/e2e-ubuntu.yml`**, **`e2e-fedora.yml`** and **`e2e-arch.yml`**: On pull requests that touch the cluster, the cluster actions, devcontainer files, `.trivyignore.yaml` or these workflows, and on manual runs, each calls `e2e-gate.yml` to wait for `tests.yml` on the same commit. The gate checks every ten seconds and fails as soon as a job fails, times out or is cancelled. Its bootstrap job then runs the cluster actions with the Flux GitHub App's `FLUX_GITHUB_APP_*` secrets:
+    * **`bootstrap-ubuntu`**: Runs directly on an Ubuntu 26.04 runner. A manual run with the `zap` input checked then scans the web UIs with ZAP.
+    * **`bootstrap-fedora`**: Starts a Fedora 44 Lima VM with firewalld on, loads it and runs there. Prints SELinux denials when the job fails.
+    * **`bootstrap-arch`**: Starts an Arch Lima VM, upgrades it and reboots into the new kernel, turns on ufw, loads it and runs there. Prints ufw's rules and blocked packets when the job fails.
+  * **`workflows/lint.yml`**: On pull requests, runs ansible-lint, `tofu fmt -check` on `terraform/` and `tests/opentofu/`, ShellCheck on `src/bash/*.sh`, and `renovate-config-validator --strict`. Zizmor audits `.github/workflows/` and `.github/actions/` offline, and Trivy scans `terraform/openbao` and `.devcontainer`. Ruff and the Markdown, YAML and whitespace checks run only in the local pre-commit hooks, which also run the bats tests when `src/bash/` or `tests/bats/` changes.
+  * **`workflows/pr-scope.yml`**: A reusable workflow that `tests.yml` and the e2e workflows call first. On a pull request it outputs `release-files-only` when the PR changes only release-please's files, and `no-cluster-files` when it changes no file the cluster is built from.
+  * **`workflows/release.yml`**: On pull requests, checks that each commit subject is a Conventional Commit. On push to `main`, `release-please` opens or updates a release PR, and `git-cliff` commits `docs/CHANGELOG.md`, plus the collection's own `CHANGELOG.md` (the commits that touched `ansible/`, back to the roles' playbook days), onto that PR's branch.
   * **`workflows/semgrep.yml`**: On pull requests and pushes to `main`, runs `semgrep ci` in the pinned `semgrep/semgrep` image as the `semgrep/ci` job, reporting to semgrep.dev through `SEMGREP_APP_TOKEN`.
-  * **`workflows/tests.yml`**: On pull requests, via `astral-sh/setup-uv`, runs `pytest`, installs Bats on Ubuntu and runs the script behavior tests in `tests/bash/`, every Molecule unit scenario against root's podman (`molecule test --all --exclude full-playbook`), and `tofu validate` and `tofu test` in `terraform/openbao`.
+  * **`workflows/tests.yml`**: On pull requests and manual runs, via `astral-sh/setup-uv`, runs `pytest`, installs Bats and the `weed` release the cluster runs on Ubuntu and runs the script behavior tests in `tests/bats/`, every Molecule unit scenario against root's podman (`molecule test --all --exclude full-playbook`), and `tofu validate` in `terraform/openbao` with `tofu test` on `tests/opentofu/`. A pull request that changes only release-please's files skips them.
 
 ### Ansible
 
@@ -695,7 +700,7 @@
     * **`fetch-artifact.yaml`**: Downloads a GitRepository's stored artifact from source-controller over SPIFFE mTLS with the pod's SVID, checks the server's `flux-system.metrics.spiffe` name and the artifact's digest, and unpacks it into the `source` workspace.
     * **`fetch-source.yaml`**: Reads a GitRepository's URL and the given Flux revision (or the GitRepository's stored one when none is given) and clones that commit into the `source` workspace with the `git-clone` StepAction, which the git resolver fetches from `tektoncd-catalog/git-clone`. It returns the revision.
     * **`flux-ready.yaml`**: Waits until every Kustomization in `flux-system` has applied a given Flux revision, or GitRepository `flux-system`'s stored revision when none is given, and is Ready.
-    * **`image-build.yaml`**: Builds one planned image, one action per step, in a pod with its own user namespace (`hostUsers: false`). It checks the planned Containerfile or Dockerfile with Trivy, builds with rootless Buildah, scans the image, pushes its tag to Zot over verified TLS, and points `latest` at the same manifest.
+    * **`image-build.yaml`**: Builds one planned image, one action per step, in a pod with its own user namespace (`hostUsers: false`). Before fetching any credential it checks the source: Trivy for secrets, Bandit for Python security issues, Trivy for the Containerfile and the Kubernetes manifests, and kubeconform for the manifests' schemas, with Kubernetes and CRDs-catalog schemas. The cluster devcontainer skips the manifest checks, which `code-quality` runs on this repository. It builds with rootless Buildah, then Trivy fails the image on a fixed HIGH or CRITICAL vulnerability in its OS or Python packages and on any secret in its files, environment or build history. It pushes the tag to Zot over verified TLS and points `latest` at the same manifest.
     * **`gateway-tls.yaml`**: Requests an HTTPRoute hostname through Gateway `internal-gateway`, verifying the edge certificate against `openbao-root-ca`, which the desktop intermediate chains to.
     * **`loki-logs.yaml`**: Checks that Loki returns log lines from a given `tekton-ci` pod within 2 minutes, querying over HTTPS verified against `openbao-root-ca`.
     * **`manifests.yaml`**: Builds every Flux Kustomization with kustomize and substitutes `cluster-config` with `flux envsubst --strict`. It validates the result with kubeconform using Kubernetes schemas and the live cluster's CRD schemas. Trivy scans the rendered manifests, `terraform/openbao/` and `.devcontainer/` using `.trivyignore.yaml`.
@@ -742,18 +747,20 @@
 
 * **`terraform/`**: The OpenTofu module that configures OpenBao's KV secrets, Kubernetes auth backend, 2-tier PKI engine, and database and SeaweedFS secrets engines. Its state is local, gitignored, and encrypted at rest. `just bootstrap` applies it.
   * **`openbao/`**: Configures in-cluster OpenBao. Declares the KV mount `secret/`, Kubernetes auth backend roles, 2-tier PKI (`pki_root` → `pki_int` for services, `pki_desktop` for the workstation) for each generation in `pki_generations`, with the newest as each mount's default issuer and every live root in Secret `cert-manager/openbao-root-cas`, database secrets engine (`ds-app-role`, `grafana-app-role`) and SeaweedFS S3 credentials (`barman`, `loki`, `zot`). It also generates SeaweedFS's admin key pair and writes it to the `seaweedfs` mount and Secret `seaweedfs-credentials`. Raising `seaweedfs_admin_key_revision` in `seaweedfs.tf` rotates it.
-    * **`tests/openbao.tftest.hcl`**: Mocked-provider tests of the roles, policies, TTLs and PKI generations, run by `tofu test` in the `opentofu-unit` job.
 
 ### Tests
 
 * **`tests/`**
-  * **`bash/test_helper.bash`**: Restricts each script's `PATH` to test fakes and harmless system tools, then records each fake command call.
-  * **`bash/stop-cluster.bats`**: Checks hibernation, backup suspension, node draining, forced stop, and the already-inactive path.
-  * **`bash/start-cluster.bats`**: Checks starting and resuming a hibernated cluster, reporting a sealed OpenBao or an unwritable kubeconfig, and, with the real kubectl, that the kubeconfig refresh keeps a Headlamp name and takes k3s's credentials.
-  * **`bash/databases-bootstrap.bats`**: Runs the `read-archive` script from `databases-bootstrap.yaml` against a fake `aws`. It checks initdb for an empty archive, recovery for a completed base backup, and failure for WAL without a base backup, an unfinished base backup or an unreachable archive.
-  * **`bash/status.bats`**: Checks that a quiet cluster passes with one aligned row per sample, that a pending alert is listed and the run still passes, that a firing alert is listed and fails the run, that an unreachable Prometheus is reported and fails the run, and that the CloudNativePG report shows its Continuous Backup block last.
-  * **`bash/preflight.bats`**: Checks missing-tool reporting and a successful preflight with matching pinned versions.
-  * **`bash/setup-firewall.bats`**: Checks Fedora firewalld setup, Ubuntu ufw setup and read-only failure reporting.
-  * **`conftest.py`**: Adds `.venv/bin` to `PATH` and stops if `kubectl` or `ansible-playbook` is missing.
-  * **`test_network_policy.py`**: Checks that the rendered network policies admit the connections the manifests need and refuse others.
-  * **`test_openbao_credential_output.py`**: Checks that the `openbao` role prints new credentials, even when provisioning fails.
+  * **`bats/test_helper.bash`**: Restricts each script's `PATH` to test fakes and harmless system tools, then records each fake command call.
+  * **`bats/dump.bats`**: Runs a copy of `dump.sh` against a fake `kubectl`. It checks that a dump lands in the user's data folder, or in `.local/dumps/` with `--repo`, that an existing destination keeps its contents and that a dump that fails verification leaves no file.
+  * **`bats/stop-cluster.bats`**: Checks hibernation, backup suspension, node draining, forced stop, and the already-inactive path.
+  * **`bats/start-cluster.bats`**: Checks starting and resuming a hibernated cluster, reporting a sealed OpenBao or an unwritable kubeconfig, and, with the real kubectl, that the kubeconfig refresh keeps a Headlamp name and takes k3s's credentials.
+  * **`bats/databases-bootstrap.bats`**: Runs the `read-archive` script from `databases-bootstrap.yaml` against a fake `aws`. It checks initdb for an empty archive, recovery for a completed base backup, and failure for WAL without a base backup, an unfinished base backup or an unreachable archive.
+  * **`bats/status.bats`**: Checks that a quiet cluster passes with one aligned row per sample, that a pending alert is listed and the run still passes, that a firing alert is listed and fails the run, that an unreachable Prometheus is reported and fails the run, and that the CloudNativePG report shows its Continuous Backup block last.
+  * **`bats/preflight.bats`**: Checks missing-tool reporting and a successful preflight with matching pinned versions.
+  * **`bats/setup-firewall.bats`**: Checks Fedora firewalld setup, Ubuntu ufw setup and read-only failure reporting.
+  * **`bats/uninstall-cluster.bats`**: Runs a copy of `uninstall-cluster.sh` in a temporary repo. It checks that an uninstall that cannot remove k3s keeps the OpenTofu state, and that a missing `weed` stops it before k3s is removed. With the real `weed` on a temporary SeaweedFS storage, it checks that the old OpenBao's `vault-*` S3 users are deleted and every other user stays.
+  * **`opentofu/openbao.tftest.hcl`**: Mocked-provider tests of `terraform/openbao`'s roles, policies, TTLs and PKI generations, run by `tofu test` in the `opentofu-unit` job.
+  * **`pytest/conftest.py`**: Adds `.venv/bin` to `PATH` and stops if `kubectl` or `ansible-playbook` is missing.
+  * **`pytest/test_network_policy.py`**: Checks that the rendered network policies admit the connections the manifests need and refuse others.
+  * **`pytest/test_openbao_credential_output.py`**: Checks that the `openbao` role prints new credentials, even when provisioning fails.
