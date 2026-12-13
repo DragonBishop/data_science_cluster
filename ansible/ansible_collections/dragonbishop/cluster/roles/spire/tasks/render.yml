@@ -18,5 +18,6 @@
     SPIFFE_CSI_DRIVER_MEM_LIMIT: "{{ spiffe_csi_driver_mem_limit }}"
     SPIFFE_CSI_DRIVER_MEM_REQUEST: "{{ spiffe_csi_driver_mem_request }}"
     SPIRE_SERVER_STORAGE_SIZE: "{{ spire_server_storage_size }}"
+    SPIFFE_TRUST_DOMAIN: "{{ spiffe_trust_domain }}"
   register: spire_values_substituted
   changed_when: false

@@ -3,6 +3,11 @@ variable "internal_domain" {
   description = "Domain for Gateway certificates (cluster-config INTERNAL_DOMAIN)."
 }
 
+variable "spiffe_trust_domain" {
+  type        = string
+  description = "SPIRE trust domain (cluster-config SPIFFE_TRUST_DOMAIN)."
+}
+
 variable "postgres_superuser_password" {
   type      = string
   sensitive = true

@@ -55,6 +55,7 @@ override_resource {
 
 variables {
   internal_domain             = "cluster.internal"
+  spiffe_trust_domain         = "cluster.internal"
   state_encryption_passphrase = "foo123"
   openbao_token               = "foo234"
   postgres_superuser_password = "foo345"

@@ -21,4 +21,4 @@ data:
       client_ca_file: /svid/bundle.pem
       client_auth_type: RequireAndVerifyClientCert
       client_allowed_sans:
-        - spiffe://cluster.internal/ns/observability/sa/prometheus
+        - spiffe://${SPIFFE_TRUST_DOMAIN}/ns/observability/sa/prometheus

@@ -75,7 +75,7 @@ spec:
                     - --listen=0.0.0.0:${TETRAGON_METRICS_TLS_PORT}
                     - --target=127.0.0.1:2112
                     - --use-workload-api-addr=unix:///spiffe-workload-api/spire-agent.sock
-                    - --allow-uri=spiffe://cluster.internal/ns/observability/sa/prometheus
+                    - --allow-uri=spiffe://${SPIFFE_TRUST_DOMAIN}/ns/observability/sa/prometheus
                   ports:
                     - name: metrics-tls
                       containerPort: ${TETRAGON_METRICS_TLS_PORT}
@@ -123,7 +123,7 @@ spec:
                     - --listen=0.0.0.0:${METRICS_TLS_PORT}
                     - --target=127.0.0.1:2113
                     - --use-workload-api-addr=unix:///spiffe-workload-api/spire-agent.sock
-                    - --allow-uri=spiffe://cluster.internal/ns/observability/sa/prometheus
+                    - --allow-uri=spiffe://${SPIFFE_TRUST_DOMAIN}/ns/observability/sa/prometheus
                   ports:
                     - name: metrics-tls
                       containerPort: ${METRICS_TLS_PORT}
