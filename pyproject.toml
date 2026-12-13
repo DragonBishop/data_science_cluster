@@ -26,13 +26,13 @@ dev = [
   "ansible-core>=2.22.0",
   "pytest>=9.2.0",
   "pytest-cov>=7.1.0",
-  "prek>=0.5.11",
+  "prek>=0.6.0",
   "molecule>=26.8.0",
   "jsonpatch>=1.33",
   "ansible-lint>=26.9.0",
 ]
 lint = [
-  "ruff>=0.17.4",
+  "ruff>=0.17.6",
 ]
 notebook = [
   "ipykernel>=7.4.0",
