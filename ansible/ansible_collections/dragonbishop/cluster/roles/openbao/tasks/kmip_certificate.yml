@@ -1,0 +1,52 @@
+---
+# Matches the rotation CronJob's request
+- name: Log in to OVHcloud with the rotation service account
+  ansible.builtin.uri:
+    url: "{{ openbao_ovh_urls[openbao_ovh_region].token }}"
+    method: POST
+    body_format: form-urlencoded
+    body:
+      grant_type: client_credentials
+      scope: all
+      client_id: "{{ lookup('ansible.builtin.file', openbao_kmip_dir + '/rotation-client-id') }}"
+      client_secret: "{{ lookup('ansible.builtin.file', openbao_kmip_dir + '/rotation-client-secret') }}"
+  register: openbao_ovh_token
+  delegate_to: localhost
+  no_log: true
+
+- name: Request a 30-day KMIP certificate from OVHcloud KMS
+  ansible.builtin.uri:
+    url: "{{ openbao_ovh_credentials }}"
+    method: POST
+    headers:
+      Authorization: "Bearer {{ openbao_ovh_token.json.access_token }}"
+    body_format: json
+    body:
+      name: "openbao-unseal-{{ now(utc=true, fmt='%Y-%m-%d') }}"
+      description: OpenBao KMIP seal
+      identityURNs: ["{{ lookup('ansible.builtin.file', openbao_kmip_dir + '/identity-urn') }}"]
+      validity: 30
+      certificateType: ECDSA
+    status_code: [200, 201]
+  register: openbao_kmip_credential
+  delegate_to: localhost
+  no_log: true
+
+- name: Wait for OVHcloud to sign the certificate
+  ansible.builtin.uri:
+    url: "{{ openbao_ovh_credentials }}/{{ openbao_kmip_credential.json.id }}"
+    headers:
+      Authorization: "Bearer {{ openbao_ovh_token.json.access_token }}"
+  register: openbao_kmip_signed
+  until: openbao_kmip_signed.json.status == 'READY'
+  retries: 30
+  delay: 5
+  delegate_to: localhost
+  no_log: true
+
+- name: Keep the new certificate and key for Secret openbao-seal
+  ansible.builtin.set_fact:
+    openbao_kmip_tls:
+      tls.crt: "{{ openbao_kmip_signed.json.certificatePEM }}"
+      tls.key: "{{ openbao_kmip_credential.json.privateKeyPEM }}"
+  no_log: true

@@ -5,7 +5,7 @@
       - openbao_storage_claims.resources | length == 0
       - not openbao_status.initialized | default(false)
     fail_msg: >-
-      Secret openbao-seal-key is missing but OpenBao storage or an initialized server
+      Secret openbao-seal holds no seal key but OpenBao storage or an initialized server
       already exists. Supply the original seal key as openbao_seal_key or
       OPENBAO_SEAL_KEY from your external store; a replacement cannot unseal existing data.
 

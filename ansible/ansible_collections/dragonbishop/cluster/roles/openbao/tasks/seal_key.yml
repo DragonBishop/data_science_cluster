@@ -1,21 +1,23 @@
 ---
-- name: Read OpenBao's seal key Secret
+# Secret openbao-seal-key held the key before Secret openbao-seal
+- name: Read the Secrets that may hold the seal key
   kubernetes.core.k8s_info:
     api_version: v1
     kind: Secret
-    name: openbao-seal-key
+    name: "{{ item }}"
     namespace: "{{ openbao_namespace }}"
-  register: openbao_seal_key_secret
+  loop: [openbao-seal, openbao-seal-key]
+  register: openbao_seal_key_secrets
   no_log: true
 
-- name: Note whether the seal key Secret exists
-  ansible.builtin.set_fact:
-    openbao_seal_key_secret_exists: "{{ openbao_seal_key_secret.resources | length > 0 }}"
-
 - name: Read the existing seal key
-  when: openbao_seal_key_secret_exists
+  vars:
+    openbao_stored_keys: >-
+      {{ openbao_seal_key_secrets.results | map(attribute='resources') | flatten
+         | map(attribute='data') | selectattr('key', 'defined') | map(attribute='key') | list }}
   ansible.builtin.set_fact:
-    openbao_effective_seal_key: "{{ openbao_seal_key_secret.resources[0].data.key | b64decode }}"
+    openbao_seal_key_secret_exists: "{{ openbao_stored_keys | length > 0 }}"
+    openbao_effective_seal_key: "{{ (openbao_stored_keys | first | default('')) | b64decode }}"
   no_log: true
 
 - name: Prepare a missing seal key Secret
@@ -41,18 +43,3 @@
 
     - name: Validate the selected seal key
       ansible.builtin.import_tasks: validate_seal_key.yml
-
-- name: Create OpenBao's seal key Secret
-  when: not openbao_seal_key_secret_exists
-  kubernetes.core.k8s:
-    state: present
-    definition:
-      apiVersion: v1
-      kind: Secret
-      metadata:
-        name: openbao-seal-key
-        namespace: "{{ openbao_namespace }}"
-      type: Opaque
-      stringData:
-        key: "{{ openbao_effective_seal_key }}"
-  no_log: true

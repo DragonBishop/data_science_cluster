@@ -199,7 +199,8 @@ Kubernetes recipes use the current context selected by `KUBECONFIG`. They do not
 | --- | --- |
 | `target_host` | Ansible extra variable. Defaults to `localhost` for all three playbooks. |
 | `opentofu_binary` | Ansible extra variable for the OpenTofu executable. Defaults to `/usr/bin/tofu`. |
-| `OPENBAO_SEAL_KEY` / `openbao_seal_key` | Environment variable or Ansible variable. An optional 32-byte base64 seal key can initialize a fresh install. Restoring a missing Secret when Raft data exists requires the original key. |
+| `OPENBAO_SEAL_KEY` / `openbao_seal_key` | Environment variable or Ansible variable. An optional 32-byte base64 static seal key can initialize a fresh install. Restoring a missing Secret when Raft data exists requires the original key. |
+| `OPENBAO_KMIP_DIR` / `openbao_kmip_dir` | Environment variable or Ansible variable. The folder with the KMIP endpoint, the key ID, the KMS ID, the certificates' identity and the OVHcloud login that issues them. Defaults to `.local/okms`. Without these files OpenBao uses the static seal. |
 | `OPENBAO_ROOT_TOKEN` / `openbao_root_token` | Environment variable or Ansible variable. Used when OpenBao is initialized. Otherwise, the playbook prompts for it. |
 | `opentofu_state_encryption_passphrase` | Ansible extra variable. The playbook prompts when it is absent. Existing encrypted state requires the original passphrase. |
 | `opentofu_postgres_superuser_password`, `opentofu_grafana_admin_password`, `opentofu_seaweedfs_admin_password` | Ansible extra variables. The playbook prompts when they are absent, then passes the values to OpenTofu and OpenBao. |

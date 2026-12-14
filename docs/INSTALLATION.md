@@ -462,7 +462,18 @@ cd <your-repository>
 
 ### Step 2: Execute Ansible Bootstrap
 
-On a fresh installation, before OpenBao has storage claims, Ansible generates a random static seal key. You can optionally supply your own key as `OPENBAO_SEAL_KEY` (or Ansible variable `openbao_seal_key`): 32 random bytes encoded as base64, without a trailing newline. An existing `openbao-seal-key` Secret is reused. If that Secret is lost while storage exists, supply the **original** key. Bootstrap refuses to generate a replacement for existing data.
+Choose how OpenBao unseals itself. Bootstrap writes the choice to Secret `openbao-seal`.
+
+* **OVHcloud KMS over KMIP (paid).** The wrapping key stays in OVHcloud KMS and cannot be exported, so a copy of the cluster's data does not include the key that opens it. Put six files in `.local/okms`, or in the folder `OPENBAO_KMIP_DIR` names:
+  * `identity-urn`: the OVHcloud identity the certificates belong to, for example `urn:v1:us:identity:user:<account>/<user>`. It may encrypt, decrypt and read attributes with the key.
+  * `endpoint`: the KMIP endpoint, for example `us-east-vin.okms.ovh.us:5696`.
+  * `key-id`: an active, non-exportable AES-256 key. The optional `okms` CLI creates one with `okms kmip create symmetric --alg AES --size 256 --usage Encrypt,Decrypt --extractable=false --sensitive=true`, then `okms kmip activate <key-id>`.
+  * `okms-id`: the KMS ID.
+  * `rotation-client-id` and `rotation-client-secret`: an OVHcloud OAuth2 service account allowed `okms:apiovh:credential/create`, `get` and `delete` on the KMS.
+
+  CronJob `openbao-kmip-rotation` replaces the certificate at 03:00 on the 1st and 15th of every month. It issues a 30-day certificate, restarts `openbao-0` on it and deletes the previous one once OpenBao unseals. If OpenBao stays sealed, it restores the previous certificate. When Secret `openbao-seal` holds no certificate, as on every install, bootstrap requests a fresh 30-day certificate the same way. After a shutdown that outlasts the certificate, the CronJob's missed run replaces it when the cluster starts.
+
+* **Static key (free).** Without those files, Ansible generates a random static seal key before OpenBao has storage claims. You can optionally supply your own key as `OPENBAO_SEAL_KEY` (or Ansible variable `openbao_seal_key`): 32 random bytes encoded as base64, without a trailing newline. An existing key in Secret `openbao-seal`, or in the older Secret `openbao-seal-key`, is reused. If it is lost while storage exists, supply the **original** key. Bootstrap refuses to generate a replacement for existing data.
 
 Installs the collections that the `dragonbishop.cluster` `galaxy.yml` depends on, then runs the full setup via the collection's playbook (`dragonbishop.cluster.data_cluster`): k3s, Cilium, cert-manager, trust-manager, OpenBao, `terraform/openbao`, SPIRE, Flux, the Zot mirror and `core-test`. On a fresh clone, `uv run` first builds `.venv` from `uv.lock`. Idempotent and accepts optional flags (e.g. `--tags`, `--check`, `-v`). When prompted for `BECOME password:`, enter your local user's `sudo` password to allow root-level setup of `/etc/rancher/k3s/` and systemd services.
 
@@ -485,16 +496,23 @@ Installs the collections that the `dragonbishop.cluster` `galaxy.yml` depends on
 
 The bootstrap script prompts for an OpenTofu state-encryption passphrase and the Postgres superuser, Grafana admin and SeaweedFS admin passwords at the start of the run.
 
-At the end of provisioning, the `openbao` role's handler prints the generated seal key and any freshly initialized recovery keys and root token, including when a provisioning task fails.
+At the end of provisioning, the `openbao` role's handler prints any generated static seal key and any freshly initialized recovery keys and root token, including when a provisioning task fails.
 
 > [!IMPORTANT]
-> Store the seal key, generated recovery keys and root token in a secure password manager immediately. `generate-root` needs the recovery keys if the root token is lost.
+> Store any static seal key, the generated recovery keys and the root token in a secure password manager immediately. `generate-root` needs the recovery keys if the root token is lost.
 
-OpenBao unseals itself from the static seal key in Secret `openbao-seal-key`. `just start` checks that it did. Bootstrap preserves an existing Secret. For a missing Secret it uses a supplied key, or generates one on a fresh installation, before any OpenBao storage claim exists and before the server is initialized.
+OpenBao unseals itself with the seal in Secret `openbao-seal`. `just start` checks that it did.
 
 After a failed task, the play still exits with a failure status. Bootstrap keeps every credential off the local disk.
 
 For an existing installation, save the current seal key from Secret `openbao-seal-key` in your external store, along with the recovery keys and root token.
+
+To move an existing static installation to the KMIP seal:
+
+1. Put the six KMIP files in `.local/okms` and run `just bootstrap --tags openbao`. Secret `openbao-seal` then holds the static seal, disabled, beside the KMIP seal.
+2. Merge the change that loads Secret `openbao-seal`, or restart `openbao-0` if Flux already applied it.
+3. Run `kubectl exec -it -n openbao openbao-0 -- bao operator unseal -migrate` once per recovery key, up to the threshold.
+4. Run `just bootstrap --tags openbao` again. Secret `openbao-seal` then holds only the KMIP seal. Delete Secret `openbao-seal-key`.
 
 ### Step 4: Set Up the Workstation (optional)
 

@@ -64,4 +64,21 @@ misconfigurations:
     paths:
       - cluster/Dockerfile
       - host/Dockerfile
-    statement: Devcontainers run interactively in VS Code without any HEALTHCHECK
+      - openbao-kmip-rotation/Containerfile
+    statement: Devcontainers run interactively in VS Code and the KMIP rotation job runs to completion, without any HEALTHCHECK
+  - id: KSV-0013
+    paths:
+      - openbao.yaml
+    statement: CronJob openbao-kmip-rotation pulls image-build's latest push of images/openbao-kmip-rotation on every run
+  - id: KSV-0125
+    paths:
+      - openbao.yaml
+    statement: CronJob openbao-kmip-rotation pulls its image from the cluster's Zot registry
+  - id: KSV-0048
+    paths:
+      - openbao.yaml
+    statement: Role openbao-kmip-rotation deletes only pod openbao-0, to restart OpenBao on a new KMIP certificate
+  - id: KSV-0113
+    paths:
+      - openbao.yaml
+    statement: Role openbao-kmip-rotation reads and patches only Secret openbao-seal, to replace its KMIP certificate

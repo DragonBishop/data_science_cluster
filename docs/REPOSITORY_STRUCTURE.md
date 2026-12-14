@@ -23,6 +23,7 @@
 | `-objectstore` | a Barman Cloud ObjectStore |
 | `-schedule` | a ScheduledBackup |
 | `-bootstrap` | the Job that bootstraps a CNPG Cluster and the ConfigMap of bootstrap sections it applies |
+| `-cronjob` | a CronJob, and the ServiceAccount and RBAC it runs as |
 | `-credentials` | a SecretProviderClass, and the Deployment that holds its mount when the consumer can't mount it |
 | `-issuers` | ClusterIssuers and Issuers, their ServiceAccounts and RBAC, and the CA Certificates they sign with |
 | `-tls` | Certificates and Bundles |
@@ -177,6 +178,9 @@
 │   ├── TROUBLESHOOTING.md               # Symptom → cause → fix, by subsystem
 │   └── VERIFICATION.md                  # Checks after the bootstrap, once Flux has reconciled
 ├── images/                              # Images image-build pushes to Zot
+│   └── openbao-kmip-rotation/
+│       ├── Containerfile
+│       └── inputs
 ├── infrastructure/                      # Cluster-wide platform components
 │   ├── alloy/                           # Pod logs to Loki
 │   │   ├── alloy-release.yaml
@@ -272,6 +276,9 @@
 │   │   └── namespaces.yaml
 │   ├── openbao/
 │   │   ├── kustomization.yaml
+│   │   ├── seal/
+│   │   │   ├── kustomization.yaml
+│   │   │   └── openbao-cronjob.yaml
 │   │   ├── security/
 │   │   │   ├── kustomization.yaml
 │   │   │   ├── openbao-issuers.yaml
@@ -396,7 +403,8 @@
 │   │   └── uninstall-cluster.sh         # Tears down k3s and clears stale local cluster state
 │   └── data_science_cluster/
 │       ├── __init__.py                  # Package version, bumped by release-please
-│       └── image_tag.py                 # Prints an image's content-hash tag
+│       ├── image_tag.py                 # Prints an image's content-hash tag
+│       └── openbao_kmip_rotation.py     # Replaces OpenBao's KMIP certificate
 ├── terraform/                           # OpenTofu module configuring OpenBao's internals
 │   └── openbao/                         # In-cluster OpenBao: KV mount, Kubernetes and cert auth, 2-tier PKI engine, DB and SeaweedFS secrets
 │       ├── .terraform.lock.hcl          # provider versions and checksums tofu init installs
@@ -577,6 +585,9 @@
 ### Images
 
 * **`images/`**: One folder per image. `image-build` builds each `images/<name>/Containerfile` from the repository root and pushes it to Zot as `images/<name>`, tagged by `image_tag.py`, and as `latest`.
+  * **`openbao-kmip-rotation/`**: The image CronJob `openbao-kmip-rotation` runs.
+    * **`Containerfile`**: Copies `openbao_kmip_rotation.py` onto the Python base image and runs it as UID 65532.
+    * **`inputs`**: Lists `openbao_kmip_rotation.py`.
 
 ### Infrastructure
 
@@ -619,15 +630,17 @@
 * **`cert-manager/`**: `cert-manager-release.yaml`, `cert-manager-values.yaml` (the Helm values the `cert_manager` role and the HelmRelease share, through ConfigMap `cert-manager-values`), `kustomization.yaml`
   * **`cert-manager-networkpolicy.yaml`**: `cert-manager`'s policy file. It admits Prometheus to cert-manager's metrics on 9402, and Prometheus to trust-manager's Ghostunnel sidecar on 9445. It denies every source, the host included, on trust-manager's plaintext metrics port 9402.
 * **`trust-manager/`**: trust-manager in `cert-manager`. Copies CA certificates from Secrets in `cert-manager` into ConfigMaps and Secrets in every namespace labelled `data-cluster/ca-bundles`. Values shared with the Ansible role through ConfigMap `trust-manager-values`.
-* **`openbao/`**: In-cluster OpenBao, in two subfolders applied by the Flux `Kustomization` `openbao` (`clusters/local/openbao.yaml`). The `openbao` Ansible role applies the same files before Flux exists.
+* **`openbao/`**: In-cluster OpenBao, in three subfolders applied by the Flux `Kustomization` `openbao` (`clusters/local/openbao.yaml`). The `openbao` Ansible role applies the same files before Flux exists.
+  * **`seal/`**: CronJob `openbao-kmip-rotation`, which replaces the KMIP seal's OVHcloud certificate twice a month.
+    * **`openbao-cronjob.yaml`**: The CronJob, its ServiceAccount and its Role. It pulls `images/openbao-kmip-rotation:latest` from Zot on every run.
   * **`security/`**: OpenBao's issuers and their RBAC, and its network policy.
     * **`openbao-issuers.yaml`**: The OpenBao ClusterIssuers, the namespaced Role/RoleBinding allowing cert-manager to request only its own account's token, and the local CA `openbao-local-ca`, name-constrained to `openbao-server-cert`'s names and `127.0.0.1`. It also holds the desktop CA's Issuer `openbao-desktop-issuer` in `gateway`, `kube-system`, `observability`, `seaweedfs` and `tekton-pipelines`, each with ServiceAccount `openbao-desktop-issuer` and a Role/RoleBinding letting cert-manager request that account's token. Each Issuer logs in as its own OpenBao role `desktop-issuer-<namespace>-role`.
-    * **`openbao-networkpolicy.yaml`**: `openbao`'s policy file.
+    * **`openbao-networkpolicy.yaml`**: `openbao`'s policy file. It also lets CronJob `openbao-kmip-rotation` reach OVHcloud's API on 443.
   * **`server/`**: The OpenBao HelmRelease, its values, certificates and Bundles, and its localhost redirect.
     * **`openbao-localhost.yaml`**: CiliumLocalRedirectPolicy `openbao-localhost`, which serves OpenBao to the host on `127.0.0.1`.
     * **`openbao-release.yaml`**: HelmRepository and HelmRelease `openbao`, which reads `openbao-values.yaml` through ConfigMap `openbao-values`. Its Flux-only values turn the chart's ServiceMonitor on, and a post-renderer points it at container port `metrics` (8204), which the `openbao-internal` Service doesn't list.
     * **`openbao-tls.yaml`**: OpenBao's server certificate, the `openbao-ca-bundle` Bundle, Bundle `openbao-issuer-ca` (OpenBao's CA as a Secret in `gateway`, `kube-system`, `observability`, `seaweedfs` and `tekton-pipelines`, for their desktop Issuers), and the `openbao-root-ca` Bundle, which copies the live roots from Secret `openbao-root-cas`.
-    * **`openbao-values.yaml`**: The chart's values. API on 8200, metrics-only listener on 8204. Downloads the secrets-aws plugin at startup. Integrated Storage (Raft), `static` seal from Secret `openbao-seal-key`.
+    * **`openbao-values.yaml`**: The chart's values. API on 8200, metrics-only listener on 8204. Downloads the secrets-aws plugin at startup. Integrated Storage (Raft). Reads its seal stanza, KMIP or `static`, from Secret `openbao-seal`.
 * **`secrets-store-csi-driver/`**: `kustomization.yaml`, `secrets-store-csi-driver-release.yaml`, `secrets-store-csi-driver-monitors.yaml` (PodMonitor `secrets-store-csi-driver`, which scrapes the driver's Ghostunnel sidecar, since the chart ships no monitor, and PrometheusRule `secrets-store-csi-driver`, which alerts when a mounted credential failed to refresh in the last hour). The Secrets Store CSI Driver in `kube-system`. It mirrors each mounted login into the Secret its `SecretProviderClass` names, and reads it again every `CREDENTIAL_ROTATION_INTERVAL`.
 
 #### Identity
@@ -761,6 +774,7 @@
     * **`uninstall-cluster.sh`**: Tears down k3s and clears Cilium's persistent host files, the cluster's CA certificates in the system trust store, `.local/openbao` and the `terraform/openbao` state. When SeaweedFS's storage is kept, it runs `weed` on that storage after k3s is gone and deletes the `vault-*` S3 users the old OpenBao created. It asks for a reboot before reinstalling.
   * **`src/data_science_cluster/__init__.py`**: The project package and its `__version__`, which release-please bumps.
   * **`src/data_science_cluster/image_tag.py`**: Prints the tag of the image in a given folder, a hash of the folder and of the files its `inputs` lists. `image-build` and `devcontainer.yml` both tag the cluster devcontainer with it, so the Zot and GHCR copies of one source share a tag.
+  * **`src/data_science_cluster/openbao_kmip_rotation.py`**: Issues a new KMIP certificate from OVHcloud KMS, restarts OpenBao on it, and deletes the old ones once OpenBao unseals. It restores the previous certificate when OpenBao stays sealed. CronJob `openbao-kmip-rotation` runs it.
 
 ### OpenTofu
 

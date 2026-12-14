@@ -1,0 +1,4 @@
+FROM python:3.15.2-slim
+COPY src/data_science_cluster/openbao_kmip_rotation.py /app/openbao_kmip_rotation.py
+USER 65532
+ENTRYPOINT ["python3", "/app/openbao_kmip_rotation.py"]

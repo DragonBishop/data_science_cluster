@@ -165,14 +165,15 @@ Follow the [Cluster API Reference](CLUSTER_API.md) from host setup through data 
 ## OpenBao and Credentials
 
 * **OpenBao stays sealed after a restart**
-  * **What's happening:** OpenBao unseals itself from the static seal key at `/openbao/userconfig/openbao-seal-key/key`, mounted from Secret `openbao-seal-key`. The pod needs that Secret to start. A Secret holding a different key leaves OpenBao sealed, and its log names the seal error. `bao status` returns `0` for unsealed, `2` for sealed, and another code if the command itself failed.
+  * **What's happening:** OpenBao reads its seal from `/openbao/userconfig/openbao-seal/seal.hcl`, mounted from Secret `openbao-seal`. The pod needs that Secret to start. The KMIP seal needs a valid certificate and a connection to OVHcloud KMS on TCP 5696. The static seal needs the original key. Otherwise OpenBao stays sealed, and its log names the seal error. `bao status` returns `0` for unsealed, `2` for sealed, and another code if the command itself failed.
   * **How to fix it:**
     1. Check the status by its exit code: `kubectl exec -n openbao openbao-0 -- bao status; echo "exit=$?"`.
-    2. Check the Secret and the log: `kubectl get secret openbao-seal-key -n openbao` and `kubectl logs openbao-0 -n openbao`.
-    3. If the Secret is missing, inject the original seal key from your external store as `OPENBAO_SEAL_KEY` (or `openbao_seal_key`) and run `just bootstrap --tags openbao` to restore it. Then `kubectl delete pod openbao-0 -n openbao` starts OpenBao with it.
+    2. Check the Secret and the log: `kubectl get secret openbao-seal -n openbao` and `kubectl logs openbao-0 -n openbao`.
+    3. For the KMIP seal, check the last rotation with `kubectl get jobs -n openbao` and its log with `kubectl logs -n openbao job/<job>`.
+    4. For the static seal, if the Secret is missing, inject the original seal key from your external store as `OPENBAO_SEAL_KEY` (or `openbao_seal_key`) and run `just bootstrap --tags openbao` to restore it. Then `kubectl delete pod openbao-0 -n openbao` starts OpenBao with it.
 
 * **Bootstrap refuses because the seal key is missing**
-  * **What's happening:** Secret `openbao-seal-key` is missing while OpenBao storage or an initialized server exists, and the run lacks an external seal key. Bootstrap refuses to generate a replacement key, which would lock existing Raft data away.
+  * **What's happening:** The static seal key is missing from Secrets `openbao-seal` and `openbao-seal-key` while OpenBao storage or an initialized server exists, and the run lacks an external seal key. Bootstrap refuses to generate a replacement key, which would lock existing Raft data away.
   * **How to fix it:** Retrieve the original key from your external store and inject it as `OPENBAO_SEAL_KEY` or `openbao_seal_key`. It must be 32 bytes, base64-encoded, without a trailing newline. For a fresh installation without OpenBao storage, Ansible generates the key automatically and prints it with the other credentials at the end of the play.
 
 * **The OpenBao root token is needed and was lost**

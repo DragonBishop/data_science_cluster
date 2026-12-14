@@ -46,3 +46,32 @@ spec:
         - ports:
             - port: "443"
               protocol: TCP
+    # The KMIP seal reaches OVHcloud KMS
+    - toFQDNs:
+        - matchPattern: "*.okms.ovh.net"
+        - matchPattern: "*.okms.ovh.us"
+      toPorts:
+        - ports:
+            - port: "5696"
+              protocol: TCP
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: openbao-kmip-rotation
+  namespace: openbao
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: openbao-kmip-rotation
+  egress:
+    # OVHcloud's OAuth2 and API hosts
+    - toFQDNs:
+        - matchPattern: "*.us.ovhcloud.com"
+        - matchPattern: "*.eu.ovhcloud.com"
+        - matchPattern: "*.ca.ovhcloud.com"
+        - matchPattern: "*.api.ovh.com"
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP

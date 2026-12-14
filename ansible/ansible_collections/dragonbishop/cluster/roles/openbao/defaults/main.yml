@@ -1,3 +1,13 @@
 ---
 # Optional for first install.
 openbao_seal_key: "{{ lookup('ansible.builtin.env', 'OPENBAO_SEAL_KEY') }}"
+# Holds the KMIP seal's key and the OVHcloud login that issues its certificates
+openbao_kmip_dir: "{{ lookup('ansible.builtin.env', 'OPENBAO_KMIP_DIR', default=repo_root + '/.local/okms') }}"
+# OVHcloud's region from the KMIP endpoint, such as us-east-vin
+openbao_ovh_region: "{{ lookup('ansible.builtin.file', openbao_kmip_dir + '/endpoint') | split('-') | first }}"
+openbao_ovh_urls:
+  us: {api: https://api.us.ovhcloud.com/v2, token: https://auth.us.ovhcloud.com/oauth2/token}
+  ca: {api: https://ca.api.ovh.com/v2, token: https://auth.ca.ovhcloud.com/oauth2/token}
+  eu: {api: https://eu.api.ovh.com/v2, token: https://auth.eu.ovhcloud.com/oauth2/token}
+openbao_ovh_credentials: >-
+  {{ openbao_ovh_urls[openbao_ovh_region].api }}/okms/resource/{{ lookup('ansible.builtin.file', openbao_kmip_dir + '/okms-id') }}/credential
