@@ -73,10 +73,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Scan OpenTofu and devcontainer files
+      - name: Scan OpenTofu, devcontainer and image files
         run: |
           trivy_version="$(yq '.data.TRIVY_VERSION' infrastructure/cluster-config/versions.yaml)"
-          for path in terraform/openbao .devcontainer; do
+          for path in terraform/openbao .devcontainer images; do
             docker run --rm -v "$PWD:/mnt:ro" -w /mnt "aquasec/trivy:$trivy_version" \
               config --quiet --skip-check-update --exit-code 1 --ignorefile .trivyignore.yaml "$path"
           done

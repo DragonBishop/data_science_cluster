@@ -21,8 +21,7 @@ spec:
         - name: source
           workspace: source
 
-    # Builds each images/<name>/ of flux-system at <NAME>_IMAGE_TAG and the cluster devcontainer at its input hash
-    # Or another GitRepository's root at its ref.tag
+    # Builds each images/<name>/Containerfile, and flux-system's cluster devcontainer, from the repository root
     - name: plan
       runAfter: [fetch-artifact]
       workspaces:
@@ -33,7 +32,7 @@ spec:
           - name: source
         results:
           - name: images
-            description: The images to build, each <name>|<tag>|<context>|<file>[|<repo-ref>|<repo-sha>]
+            description: The images to build, each <name>|<tag>|<file>|<repo-ref>|<repo-sha>
             type: array
         volumes:
           - name: plan
@@ -57,52 +56,32 @@ spec:
             - name: openbao-root-ca
               mountPath: /ca/root
         steps:
-          - name: list-folder-images
+          # flux-system images take image_tag.py's hash, other repositories' images their ref.tag
+          - name: list-images
             script: |
               #!/usr/bin/env bash
-              set -eu
+              set -euo pipefail
+              shopt -s nullglob
               touch /plan/images
-              if [[ $GIT_REPOSITORY != flux-system || ! -d images ]]; then
-                exit 0
-              fi
-              find images -mindepth 1 -maxdepth 1 -type d -print | sort | while IFS= read -r context; do
-                name=$(basename "$context")
-                tag_key="$(tr 'a-z-' 'A-Z_' <<< "$name")_IMAGE_TAG"
-                tag=$(kubectl create --dry-run=client -o jsonpath="{.data.$tag_key}" -f infrastructure/cluster-config/versions.yaml)
-                if [[ -z $tag ]]; then
-                  echo "images/$name has no $tag_key in versions.yaml"
+              revision=$(kubectl -n flux-system get gitrepository "$GIT_REPOSITORY" -o jsonpath='{.status.artifact.revision}')
+              repo_ref=$(cut -d@ -f1 <<< "$revision")
+              repo_sha=$(cut -d: -f2 <<< "$revision")
+              ref_tag=$(kubectl -n flux-system get gitrepository "$GIT_REPOSITORY" -o jsonpath='{.spec.ref.tag}')
+              for containerfile in images/*/Containerfile; do
+                image_dir=$(dirname "$containerfile")
+                name=$(basename "$image_dir")
+                if [[ $GIT_REPOSITORY == flux-system ]]; then
+                  echo "$name|$(python3 src/data_science_cluster/image_tag.py "$image_dir")|$containerfile|$repo_ref|$repo_sha" >> /plan/images
+                elif [[ -n $ref_tag ]]; then
+                  echo "$GIT_REPOSITORY/$name|$ref_tag|$containerfile|$repo_ref|$repo_sha" >> /plan/images
+                else
+                  echo "GitRepository $GIT_REPOSITORY has no spec.ref.tag"
                   exit 1
                 fi
-                echo "$name|$tag|$context|$context/Containerfile" >> /plan/images
               done
-
-          # Clones flux-system's branch at the commit Flux fetched
-          - name: list-devcontainer-image
-            script: |
-              #!/usr/bin/env bash
-              set -eu
-              if [[ $GIT_REPOSITORY != flux-system ]]; then
-                exit 0
-              fi
-              tag=$(bash .devcontainer/cluster/image-tag.sh)
-              repo_ref=$(kubectl -n flux-system get gitrepository flux-system -o jsonpath='{.spec.ref.branch}')
-              artifact_revision=$(kubectl -n flux-system get gitrepository flux-system -o jsonpath='{.status.artifact.revision}')
-              repo_sha=$(cut -d: -f2 <<< "$artifact_revision")
-              echo "cluster-devcontainer|$tag|.|.devcontainer/cluster/Dockerfile|$repo_ref|$repo_sha" >> /plan/images
-
-          - name: list-repository-image
-            script: |
-              #!/usr/bin/env bash
-              set -eu
               if [[ $GIT_REPOSITORY == flux-system ]]; then
-                exit 0
+                echo "cluster-devcontainer|$(python3 src/data_science_cluster/image_tag.py .devcontainer/cluster)|.devcontainer/cluster/Dockerfile|$repo_ref|$repo_sha" >> /plan/images
               fi
-              tag=$(kubectl -n flux-system get gitrepository "$GIT_REPOSITORY" -o jsonpath='{.spec.ref.tag}')
-              if [[ -z $tag ]]; then
-                echo "GitRepository $GIT_REPOSITORY has no spec.ref.tag"
-                exit 1
-              fi
-              echo "$GIT_REPOSITORY|$tag|.|Containerfile" >> /plan/images
 
           - name: skip-built
             script: |
@@ -132,6 +111,9 @@ spec:
     - name: build
       taskRef:
         name: image-build
+      params:
+        - name: repository
+          value: $(params.repository)
       matrix:
         params:
           - name: image
