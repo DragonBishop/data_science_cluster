@@ -1,0 +1,17 @@
+{% if openbao_static_seal | bool %}
+seal "static" {
+{% if openbao_kmip_seal | bool %}
+  disabled       = "true"
+{% endif %}
+  current_key_id = "openbao-seal-1"
+  current_key    = "file:///openbao/userconfig/openbao-seal/key"
+}
+{% endif %}
+{% if openbao_kmip_seal | bool %}
+seal "kmip" {
+  endpoint    = "{{ lookup('ansible.builtin.file', openbao_kmip_dir + '/endpoint') }}"
+  kms_key_id  = "{{ lookup('ansible.builtin.file', openbao_kmip_dir + '/key-id') }}"
+  client_cert = "/openbao/userconfig/openbao-seal/tls.crt"
+  client_key  = "/openbao/userconfig/openbao-seal/tls.key"
+}
+{% endif %}

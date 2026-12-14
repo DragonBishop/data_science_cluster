@@ -1,0 +1,84 @@
+---
+- name: Read OpenBao's status
+  ansible.builtin.import_tasks: status.yml
+
+- name: Check for the KMIP seal files
+  ansible.builtin.stat:
+    path: "{{ openbao_kmip_dir }}/{{ item }}"
+  loop:
+    - endpoint
+    - key-id
+    - okms-id
+    - identity-urn
+    - rotation-client-id
+    - rotation-client-secret
+  register: openbao_kmip_files
+  delegate_to: localhost
+
+# Keep the static stanza until a static server finishes migrating
+- name: Choose the seals
+  vars:
+    openbao_kmip_files_present: "{{ openbao_kmip_files.results | map(attribute='stat.exists') is all }}"
+  ansible.builtin.set_fact:
+    openbao_kmip_seal: "{{ openbao_kmip_files_present }}"
+    openbao_static_seal: >-
+      {{ not openbao_kmip_files_present
+         or openbao_status.type | default('') == 'static'
+         or openbao_status.migration | default(false) }}
+
+- name: Ensure the static seal key
+  when: openbao_static_seal | bool
+  ansible.builtin.include_tasks: seal_key.yml
+
+- name: Read Secret openbao-seal
+  kubernetes.core.k8s_info:
+    api_version: v1
+    kind: Secret
+    name: openbao-seal
+    namespace: "{{ openbao_namespace }}"
+  register: openbao_seal_secret
+  no_log: true
+
+# The rotation CronJob replaces the certificate after the first install
+- name: Note whether the cluster already has a KMIP certificate
+  ansible.builtin.set_fact:
+    openbao_kmip_cert_installed: "{{ (openbao_seal_secret.resources | first | default({})).data['tls.crt'] is defined }}"
+
+- name: Issue the first KMIP certificate
+  when: openbao_kmip_seal | bool and not openbao_kmip_cert_installed | bool
+  ansible.builtin.include_tasks: kmip_certificate.yml
+
+- name: Write the seal stanza and its files to Secret openbao-seal
+  kubernetes.core.k8s:
+    state: present
+    definition:
+      apiVersion: v1
+      kind: Secret
+      metadata:
+        name: openbao-seal
+        namespace: "{{ openbao_namespace }}"
+      type: Opaque
+      stringData: >-
+        {{ {'seal.hcl': lookup('ansible.builtin.template', 'seal.hcl.j2')}
+           | combine({'key': openbao_effective_seal_key} if openbao_static_seal | bool else {})
+           | combine(openbao_kmip_tls | default({})) }}
+  no_log: true
+
+- name: Write the rotation job's OVHcloud login to Secret openbao-kmip-rotation
+  when: openbao_kmip_seal | bool
+  kubernetes.core.k8s:
+    state: present
+    definition:
+      apiVersion: v1
+      kind: Secret
+      metadata:
+        name: openbao-kmip-rotation
+        namespace: "{{ openbao_namespace }}"
+      type: Opaque
+      stringData:
+        client-id: "{{ lookup('ansible.builtin.file', openbao_kmip_dir + '/rotation-client-id') }}"
+        client-secret: "{{ lookup('ansible.builtin.file', openbao_kmip_dir + '/rotation-client-secret') }}"
+        identity-urn: "{{ lookup('ansible.builtin.file', openbao_kmip_dir + '/identity-urn') }}"
+        token-url: "{{ openbao_ovh_urls[openbao_ovh_region].token }}"
+        credentials-url: "{{ openbao_ovh_credentials }}"
+  no_log: true

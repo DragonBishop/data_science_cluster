@@ -4,7 +4,7 @@
     that:
       - openbao_effective_seal_key | default('') | length > 0
     fail_msg: >-
-      Secret openbao-seal-key is missing. Supply openbao_seal_key or OPENBAO_SEAL_KEY
+      Secret openbao-seal holds no seal key. Supply openbao_seal_key or OPENBAO_SEAL_KEY
       from your external secret store. For existing Raft data, supply the original
       seal key; a replacement key cannot unseal it. Fresh installations generate a key automatically when no OpenBao storage exists.
 
