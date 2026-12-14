@@ -516,9 +516,14 @@ Flux follows `main` by default. To test another branch, set `FLUX_GIT_BRANCH=<br
 
 ### Build and use images
 
-Workloads pull images through Zot. `just image-build <repository>` builds a Flux `GitRepository` artifact and pushes it to `zot.<INTERNAL_DOMAIN>/images/<name>:<tag>`. It also updates `latest` to the built manifest. The recipe supports `images/<name>/`, the cluster devcontainer, and other repositories with a root `Containerfile`. Private repositories use `provider: github`. If a tag already exists, assign a new one when the source changes. Images in `images/` run as non-root. Their build policies allow only the required HTTPS registries and package sources.
+Workloads pull images through Zot. Each GitRepository's new artifact starts `image-build`, and `just image-build <repository>` starts it by hand. It builds every `images/<name>/Containerfile` in the repository, with the repository root as the build context, and pushes each new tag with `latest` naming the same image.
 
-Register a source in `flux-system` with its name, URL and tag:
+* **This repository.** Add a folder `images/<name>/` with a `Containerfile`. List any file outside the folder that the image copies in `images/<name>/inputs`. The image is pushed to `zot.<INTERNAL_DOMAIN>/images/<name>`, tagged with the hash `python3 src/data_science_cluster/image_tag.py images/<name>` prints, so a changed input builds a new tag. A workload that should follow each build pulls `latest` with `imagePullPolicy: Always`.
+* **Another repository.** Use the same `images/<name>/Containerfile` layout. Its images are pushed to `zot.<INTERNAL_DOMAIN>/images/<repository>/<name>` at the GitRepository's `ref.tag`. Assign a new tag when the source changes. Private repositories use `provider: github`.
+
+Every build receives the source's ref and commit as build arguments `REPO_REF` and `REPO_SHA`. Images run as non-root. Their build policies allow only the required HTTPS registries and package sources.
+
+Register another repository in `flux-system` with its name, URL and tag:
 
 ```yaml
 apiVersion: source.toolkit.fluxcd.io/v1
@@ -533,7 +538,7 @@ spec:
     tag: <tag>
 ```
 
-The GitHub Actions `devcontainer` workflow separately publishes the cluster devcontainer to `ghcr.io/dragonbishop/data-science-cluster-devcontainer` with a content-hash tag and `latest`. Workstations pull that image from GHCR. The cluster build uses `images/cluster-devcontainer`.
+The GitHub Actions `devcontainer` workflow separately publishes the cluster devcontainer to `ghcr.io/dragonbishop/data-science-cluster-devcontainer` with a content-hash tag and `latest`. Workstations pull that image from GHCR. Both builds use `.devcontainer/cluster/Dockerfile`.
 
 ### Use the cluster devcontainer
 

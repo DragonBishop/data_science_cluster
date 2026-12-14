@@ -1,6 +1,9 @@
 # In-cluster runtime image.
 
-FROM python:3.15.2-slim
+FROM python:3.15.3-slim
+
+# pip's vendored setuptools fails the image scan
+RUN pip uninstall --yes pip
 
 # Source repo; the image's clone seeds a devcontainer's empty workspace volume.
 ARG REPOSITORY=DragonBishop/data_science_cluster
