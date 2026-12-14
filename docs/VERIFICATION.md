@@ -194,12 +194,13 @@ Alloy counts shell executions in databases, SeaweedFS, Zot, OpenBao and Flux. In
 
 The shell alert excludes credential watcher and SeaweedFS startup shells and PostgreSQL-spawned `/bin/sh`. Review those exceptions after upgrades. Tekton and devcontainer shells are expected.
 
-The GitHub Actions `prometheus` job tests these rules. To run the same checks locally from the repository root with `yq` and `promtool` installed, run
+The GitHub Actions `prometheus` job tests these rules. To run the same checks locally from the repository root with `promtool` installed, run
 
 ```bash
 test_dir=$(mktemp -d)
 cp tests/prometheus/tetragon.yaml "$test_dir"
-yq '.spec' infrastructure/tetragon/policies/tetragon-monitors.yaml > "$test_dir/rules.yaml"
+uv run --frozen python -c 'import sys, yaml; yaml.safe_dump(yaml.safe_load(open(sys.argv[1]))["spec"], sys.stdout)' \
+  infrastructure/tetragon/policies/tetragon-monitors.yaml > "$test_dir/rules.yaml"
 promtool test rules "$test_dir/tetragon.yaml"
 ```
 

@@ -5,8 +5,11 @@ load test_helper
 # The read-archive script runs as written in the Job, with its decision written under the test directory
 setup() {
     local manifest="$BATS_TEST_DIRNAME/../../apps/databases/objectstore/databases-bootstrap.yaml"
-    yq 'select(.kind == "Job") | .spec.template.spec.initContainers[] | select(.name == "read-archive") | .args[0]' \
-        "$manifest" | sed "s#/decision/#$BATS_TEST_TMPDIR/decision/#g" > "$BATS_TEST_TMPDIR/read-archive.sh"
+    uv run --frozen python -c '
+import sys, yaml
+job = next(doc for doc in yaml.safe_load_all(open(sys.argv[1])) if doc["kind"] == "Job")
+print(next(c["args"][0] for c in job["spec"]["template"]["spec"]["initContainers"] if c["name"] == "read-archive"))
+' "$manifest" | sed "s#/decision/#$BATS_TEST_TMPDIR/decision/#g" > "$BATS_TEST_TMPDIR/read-archive.sh"
     mkdir -p "$BATS_TEST_TMPDIR/decision"
     isolate_path
     export S3_ENDPOINT_URL=https://seaweedfs-all-in-one.seaweedfs.svc:9000
