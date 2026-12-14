@@ -27,7 +27,7 @@ Once host-side prerequisites are met, running `just bootstrap` orchestrates the 
 
 ### Host Tooling
 
-This guide is the detailed reference for required and optional host tools, installation methods, and alternatives. The [Cluster API Reference](CLUSTER_API.md#optional-host-tools) notes which optional clients complement its recipes. `just preflight` checks baseline tools and warns if optional `fzf`, `bats`, `weed`, `logcli`, or `k9s` is missing. Preflight checks GitHub CLI authentication when `GITHUB_APP_ID` is unset. `just start` warns if kubectl is more than one minor version from k3s or the CNPG plugin is on a different minor version from the CNPG operator.
+This guide is the detailed reference for required and optional host tools, installation methods, and alternatives. The [Cluster API Reference](CLUSTER_API.md#optional-host-tools) notes which optional clients complement its recipes. `just preflight` checks baseline tools and warns if optional `fzf`, `bats`, `weed`, `logcli`, `k9s`, or `okms` is missing. Preflight checks GitHub CLI authentication when `GITHUB_APP_ID` is unset. `just start` warns if kubectl is more than one minor version from k3s or the CNPG plugin is on a different minor version from the CNPG operator.
 
 Workstation tasks that bootstrap the host, manage the repository, or use privileged Kubernetes credentials still need their host tooling.
 
@@ -44,6 +44,8 @@ These clients are conveniences, not cluster prerequisites. `just preflight` repo
 * [K9s installation](https://k9scli.io/topics/install/) provides an interactive Kubernetes terminal UI.
 
 * [Grafana LogCLI installation](https://grafana.com/docs/loki/latest/query/logcli/getting-started/) provides direct Loki queries. Match its version to the deployed Loki release. Grafana also provides log queries through its UI.
+
+* [OVHcloud KMS CLI releases](https://github.com/ovh/okms-cli/releases) provide `okms`, which manages OVHcloud KMS keys and access.
 
 * **Fedora**: the [krouma/kubernetes](https://copr.fedorainfracloud.org/coprs/krouma/kubernetes/) COPR provides the Flux CLI.
 

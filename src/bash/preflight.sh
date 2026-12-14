@@ -114,6 +114,7 @@ EOF
         flux:apt) print_wakemeops_setup; echo "   sudo apt install -y flux" ;;
         k9s:*) echo "   Optional terminal UI; install from https://k9scli.io/topics/install/. See docs/INSTALLATION.md (Optional terminal clients)." ;;
         logcli:*) echo "   Optional Loki query client; install the version matching Loki from https://grafana.com/docs/loki/latest/query/logcli/getting-started/. See docs/INSTALLATION.md (Optional terminal clients)." ;;
+        okms:*) echo "   Optional OVHcloud KMS client; install from https://github.com/ovh/okms-cli/releases. See docs/INSTALLATION.md (Optional terminal clients)." ;;
         kubectl:dnf) echo "   sudo dnf install -y kubernetes$(get_kubectl_minor_version)-client" ;;
         kubectl:apt) print_kubernetes_apt_setup "$(get_kubectl_minor_version)" ;;
         kubectl-cnpg:dnf)
@@ -199,7 +200,7 @@ check_host_tooling() {
 
 check_optional_tooling() {
     echo "== Optional tooling =="
-    check_commands_present "⚠️ " fzf bats weed logcli k9s
+    check_commands_present "⚠️ " fzf bats weed logcli k9s okms
 }
 
 get_minor_version() {

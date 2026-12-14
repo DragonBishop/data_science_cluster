@@ -224,9 +224,10 @@ The [Cluster API Reference](docs/CLUSTER_API.md) defines recipe arguments, execu
 | [bats-core](https://bats-core.readthedocs.io/) | `bats` | Runs shell-script checks with `just test-bash`. |
 | [SeaweedFS CLI (`weed`)](https://github.com/seaweedfs/seaweedfs/wiki) | Release binary matching the chart `appVersion` | Needed by `just uninstall` when retaining SeaweedFS data so it can clean up S3 users after the service pod is gone. |
 | [Grafana LogCLI](https://grafana.com/docs/loki/latest/query/logcli/getting-started/) | `logcli` matching the deployed Loki version | Optional direct Loki queries. Grafana also provides log queries. |
+| [OVHcloud KMS CLI (`okms`)](https://github.com/ovh/okms-cli) | `.devcontainer/install-tools.sh` pin | Optional OVHcloud KMS key and access management. |
 | [K9s](https://k9scli.io/topics/install/) / [Headlamp](https://headlamp.dev/docs/latest/) | Optional workstation clients | Interactive Kubernetes browsing. The Justfile does not require them. |
 
-`just preflight` reports missing `fzf`, `bats`, `weed`, `logcli`, and `k9s` as warnings.
+`just preflight` reports missing `fzf`, `bats`, `weed`, `logcli`, `k9s`, and `okms` as warnings.
 
 #### In-cluster CLIs
 

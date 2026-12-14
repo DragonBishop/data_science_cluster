@@ -325,7 +325,8 @@ These clients are optional for the core cluster workflow. Some recipes require t
 | `cilium`, `hubble`, `tetra`, `promtool`, `amtool`, `bao`, `pg_dump`, `pg_restore` | Not required on the host | Use the corresponding Justfile passthrough |
 | `logcli` | Optional | Query Loki through Grafana or configure a host LogCLI client |
 | `k9s` / Headlamp | Optional | Interactive Kubernetes browsers. The Justfile does not require them. |
+| `okms` | Optional | Manages OVHcloud KMS keys and certificates for the KMIP seal. The Justfile does not require it. |
 
-`just preflight` reports missing optional clients as warnings. The [Installation guide](INSTALLATION.md#optional-terminal-clients) links to vendor setup instructions for `logcli` and `k9s`.
+`just preflight` reports missing optional clients as warnings. The [Installation guide](INSTALLATION.md#optional-terminal-clients) links to vendor setup instructions for `logcli`, `k9s` and `okms`.
 
 For read-only resource checks, see [Verification](VERIFICATION.md). Recovery procedures are in [Backups and Restore](BACKUPS_RESTORE.md).

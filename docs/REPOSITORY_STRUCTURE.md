@@ -455,7 +455,7 @@
     * **`devcontainer.json`**: Pulls `ghcr.io/dragonbishop/data-science-cluster-devcontainer:latest`, which `devcontainer.yml` publishes. Its empty workspace volume is seeded with the image's clone.
     * **`Dockerfile`**: Builds the runtime image with Python 3.15, the `cluster` CLIs from `install-tools.sh`, `just`, the project `.venv` with the dev and notebook groups and the VS Code CLI tunnel daemon (`code tunnel`). git authenticates to GitHub through `gh` once `gh auth login` has run.
     * **`image-tag.sh`**: Prints the image's tag, a hash of the files it is built from. `image-build` and `devcontainer.yml` both tag with it, so the Zot and GHCR copies of one source share a tag.
-  * **`install-tools.sh`**: Installs a devcontainer's CLIs at the versions cluster-config pins. `cluster` installs gh, uv, helm, kubectl, the CNPG plugin, flux, and DuckDB. `host` adds the Cilium CLI, OpenTofu, and `weed`.
+  * **`install-tools.sh`**: Installs a devcontainer's CLIs at the versions cluster-config pins. `cluster` installs gh, uv, helm, kubectl, the CNPG plugin, flux, and DuckDB. `host` adds the Cilium CLI, OpenTofu, `weed`, and `okms`.
   * **`host/`**: The cluster management container, which runs with host networking (`--network=host`).
     * **`devcontainer.json`**: Mounts the host's `~/.kube/config` read-only. `postCreateCommand` clones the repo, rebuilds the `.venv` and installs Galaxy dependencies into `ansible/`. Maps Ansible file types to the Ansible extension.
     * **`Dockerfile`**: Builds the management environment with host CLIs from the shared pinned installer. Reads kubectl and plugin versions from cluster-config and the Flux CLI version from `gotk-components.yaml` at `REPO_REF`.
