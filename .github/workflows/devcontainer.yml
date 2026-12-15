@@ -23,7 +23,7 @@ jobs:
       # image-build tags the Zot copy with the same hash
       - name: Tag the image by its inputs
         id: tag
-        run: echo "tag=$(bash .devcontainer/cluster/image-tag.sh)" >> "$GITHUB_OUTPUT"
+        run: echo "tag=$(python3 src/data_science_cluster/image_tag.py .devcontainer/cluster)" >> "$GITHUB_OUTPUT"
 
       - name: Log in to GHCR
         env:

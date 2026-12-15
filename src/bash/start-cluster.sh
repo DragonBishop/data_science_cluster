@@ -156,8 +156,8 @@ check_openbao() {
             echo "✅ In-cluster OpenBao unsealed itself."
             ;;
         sealed)
-            echo "❌ ERROR: In-cluster OpenBao is still sealed. It should unseal itself from Secret openbao-seal-key."
-            echo "💡 TROUBLESHOOTING: kubectl get secret openbao-seal-key -n openbao"
+            echo "❌ ERROR: In-cluster OpenBao is still sealed. It should unseal itself with the seal in Secret openbao-seal."
+            echo "💡 TROUBLESHOOTING: kubectl get secret openbao-seal -n openbao"
             echo "                    kubectl logs openbao-0 -n openbao"
             return 1
             ;;

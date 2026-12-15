@@ -1,5 +1,5 @@
 ---
-- name: OpenBao replaced, and its seal key restored, after the bootstrap
+- name: OpenBao replaced, and its static seal key restored, after the bootstrap
   hosts: localhost
   gather_facts: true
   tasks:
@@ -7,17 +7,17 @@
       kubernetes.core.k8s_info:
         api_version: v1
         kind: Secret
-        name: openbao-seal-key
+        name: openbao-seal
         namespace: "{{ openbao_namespace }}"
       register: openbao_original_seal_secret
       no_log: true
 
-    - name: Delete OpenBao's seal key Secret
+    - name: Delete OpenBao's seal Secret
       kubernetes.core.k8s:
         state: absent
         api_version: v1
         kind: Secret
-        name: openbao-seal-key
+        name: openbao-seal
         namespace: "{{ openbao_namespace }}"
 
     - name: Restore the seal key with the openbao role

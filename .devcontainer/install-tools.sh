@@ -91,6 +91,10 @@ install_just_lsp() {
     install_from_tarball "https://github.com/terror/just-lsp/releases/download/${JUST_LSP_VERSION}/just-lsp-${JUST_LSP_VERSION}-x86_64-unknown-linux-gnu.tar.gz" ./just-lsp
 }
 
+install_okms() {
+    install_from_tarball "https://github.com/ovh/okms-cli/releases/download/${OKMS_CLI_VERSION}/okms-cli-linux-x86_64.tar.gz" okms
+}
+
 # weed matches the SeaweedFS the cluster's chart deploys
 install_weed() {
     local version
@@ -114,6 +118,7 @@ print_host_versions() {
     cilium version --client
     tofu version
     weed version
+    okms version
 }
 
 main() {
@@ -132,6 +137,7 @@ main() {
     install_cilium
     install_tofu
     install_weed
+    install_okms
     print_host_versions
 }
 

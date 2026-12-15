@@ -1,0 +1,6 @@
+FROM python:3.15.3-slim
+# pip's vendored setuptools fails the image scan
+RUN pip uninstall --yes pip
+COPY --chmod=0644 src/data_science_cluster/openbao_kmip_rotation.py /app/openbao_kmip_rotation.py
+USER 65532
+ENTRYPOINT ["python3", "/app/openbao_kmip_rotation.py"]

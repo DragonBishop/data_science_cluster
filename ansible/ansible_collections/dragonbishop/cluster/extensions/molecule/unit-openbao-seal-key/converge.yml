@@ -19,7 +19,7 @@
         - name: Verify the missing-key failure
           ansible.builtin.assert:
             that:
-              - "'Secret openbao-seal-key is missing' in ansible_failed_result.msg"
+              - "'Secret openbao-seal holds no seal key' in ansible_failed_result.msg"
 
     - name: Reject a malformed seal key
       block:

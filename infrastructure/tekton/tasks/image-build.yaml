@@ -5,8 +5,11 @@ metadata:
   namespace: tekton-ci
 spec:
   params:
+    - name: repository
+      description: The GitRepository the image is built from
+      type: string
     - name: image
-      description: One planned image, <name>|<tag>|<context>|<file>[|<repo-ref>|<repo-sha>]
+      description: One planned image, <name>|<tag>|<file>|<repo-ref>|<repo-sha>
       type: string
   workspaces:
     - name: source
@@ -84,10 +87,9 @@ spec:
       script: |
         #!/usr/bin/env bash
         set -eu
-        IFS='|' read -r name tag context file repo_ref repo_sha <<< "$IMAGE_SPEC"
+        IFS='|' read -r name tag file repo_ref repo_sha <<< "$IMAGE_SPEC"
         printf '%s' "$name" > "$(step.results.name.path)"
         printf '%s' "$tag" > "$(step.results.tag.path)"
-        printf '%s' "$context" > "$(step.results.context.path)"
         printf '%s' "$file" > "$(step.results.file.path)"
         printf '%s' "$repo_ref" > "$(step.results.repo-ref.path)"
         printf '%s' "$repo_sha" > "$(step.results.repo-sha.path)"
@@ -95,8 +97,6 @@ spec:
         - name: name
           type: string
         - name: tag
-          type: string
-        - name: context
           type: string
         - name: file
           type: string
@@ -107,19 +107,14 @@ spec:
 
     - name: source-secrets
       image: aquasec/trivy:${TRIVY_VERSION}
-      env:
-        - name: CONTEXT
-          value: $(steps.read-plan.results.context)
       script: |
         #!/bin/sh
         set -eu
-        trivy fs --quiet --exit-code 1 --scanners secret "$CONTEXT"
+        trivy fs --quiet --exit-code 1 --scanners secret .
 
     - name: python-code
       image: python:${PYTHON_IMAGE_TAG}
       env:
-        - name: CONTEXT
-          value: $(steps.read-plan.results.context)
         # pip trusts its own CA bundle for PyPI
         - name: CURL_CA_BUNDLE
           value: ""
@@ -127,7 +122,7 @@ spec:
         #!/bin/sh
         set -eu
         pip install --quiet --no-cache-dir --user "bandit==${BANDIT_VERSION}"
-        python -m bandit --recursive --quiet --severity-level medium --confidence-level medium "$CONTEXT"
+        python -m bandit --recursive --quiet --severity-level medium --confidence-level medium .
 
     # Fails on a root USER or an unpinned base image
     - name: containerfile-checks
@@ -144,30 +139,26 @@ spec:
     - name: manifest-checks
       image: aquasec/trivy:${TRIVY_VERSION}
       env:
-        - name: IMAGE_NAME
-          value: $(steps.read-plan.results.name)
-        - name: CONTEXT
-          value: $(steps.read-plan.results.context)
+        - name: REPOSITORY
+          value: $(params.repository)
       script: |
         #!/bin/sh
         set -eu
-        if [ "$IMAGE_NAME" = cluster-devcontainer ]; then
+        if [ "$REPOSITORY" = flux-system ]; then
           exit 0
         fi
-        trivy config --quiet --skip-check-update --exit-code 1 --severity HIGH,CRITICAL --misconfig-scanners kubernetes "$CONTEXT"
+        trivy config --quiet --skip-check-update --exit-code 1 --severity HIGH,CRITICAL --misconfig-scanners kubernetes .
 
     # CRDs-catalog covers custom resources
     - name: manifest-schemas
       image: alpine/k8s:${ALPINE_K8S_VERSION}
       env:
-        - name: IMAGE_NAME
-          value: $(steps.read-plan.results.name)
-        - name: CONTEXT
-          value: $(steps.read-plan.results.context)
+        - name: REPOSITORY
+          value: $(params.repository)
       script: |
         #!/usr/bin/env bash
         set -euo pipefail
-        if [[ $IMAGE_NAME == cluster-devcontainer ]]; then
+        if [[ $REPOSITORY == flux-system ]]; then
           exit 0
         fi
         set --
@@ -176,9 +167,9 @@ spec:
           if [[ $kinds -gt 0 ]]; then
             set -- "$@" "$file"
           fi
-        done < <(find "$CONTEXT" -type f \( -name '*.yaml' -o -name '*.yml' \) -print0)
+        done < <(find . -type f \( -name '*.yaml' -o -name '*.yml' \) -print0)
         if [[ $# -eq 0 ]]; then
-          echo "No Kubernetes manifests in $CONTEXT"
+          echo "No Kubernetes manifests in the repository"
           exit 0
         fi
         kubeconform -strict -summary -schema-location default \
@@ -230,8 +221,6 @@ spec:
       env:
         - name: IMAGE_NAME
           value: $(steps.read-plan.results.name)
-        - name: CONTEXT
-          value: $(steps.read-plan.results.context)
         - name: FILE
           value: $(steps.read-plan.results.file)
         - name: REPO_REF
@@ -241,12 +230,8 @@ spec:
       script: |
         #!/usr/bin/env bash
         set -eu
-        set --
-        if [ -n "$REPO_REF" ]; then
-          set -- --build-arg "REPO_REF=$REPO_REF" --build-arg "REPO_SHA=$REPO_SHA"
-        fi
-        buildah build --format oci "$@" \
-          --file "$FILE" --tag "localhost/$IMAGE_NAME" "$CONTEXT"
+        buildah build --format oci --build-arg "REPO_REF=$REPO_REF" --build-arg "REPO_SHA=$REPO_SHA" \
+          --file "$FILE" --tag "localhost/$IMAGE_NAME" .
 
     - name: export
       image: quay.io/buildah/stable:${BUILDAH_VERSION}

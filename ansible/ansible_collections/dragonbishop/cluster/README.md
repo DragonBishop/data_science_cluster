@@ -25,7 +25,7 @@ The playbook runs them in this order.
 | `cilium` | Applies the cluster's Namespaces, then installs Cilium with Helm, from the same values Flux later manages, before Flux exists. Applies the cluster's baseline network policy and `kube-system`'s policies. |
 | `cert_manager` | Installs cert-manager from `cert-manager-values.yaml`, the values Flux later manages. |
 | `trust_manager` | Installs trust-manager from `trust-manager-values.yaml`, the values Flux later manages. |
-| `openbao` | Installs OpenBao with its certificates, Bundles, network policy and local redirect, gives it a static seal key in Secret `openbao-seal-key` so it unseals itself, initializes it, and generates a random seal key on fresh installations. Its handler prints the seal key, fresh recovery keys and root token at the end of the play for external storage. A missing seal Secret with existing storage requires the original key. |
+| `openbao` | Installs OpenBao with its certificates, Bundles, network policy and local redirect, writes its seal to Secret `openbao-seal` so it unseals itself, and initializes it. The seal is OVHcloud KMS over KMIP when the KMIP files exist, and a static key otherwise. It generates a random static key on fresh installations. Its handler prints a generated seal key, fresh recovery keys and root token at the end of the play for external storage. A missing static key with existing storage requires the original key. |
 | `opentofu` | Prompts for the secrets it writes, writes the Postgres superuser Secret, then applies `terraform/openbao`, which sets up OpenBao's secrets engines, PKI and Kubernetes authentication, SeaweedFS's admin identity, and the Grafana and SeaweedFS admin logins you typed. When a typed admin password differs from the current one, it resets Grafana's stored password and restarts Grafana and the SeaweedFS admin UI. A changed password gets a new write-only version. OpenTofu sends it to OpenBao on the same run. |
 | `spire` | Installs SPIRE, whose CA OpenBao's PKI root signs. The Flux controllers then have identities when they start. |
 | `flux` | Installs Flux, its Git credentials and the network policy Flux needs to fetch its first source. |
@@ -86,7 +86,8 @@ The `opentofu` role prompts for the state-encryption passphrase and the Postgres
 
 | Input | Source | Used for |
 | --- | --- | --- |
-| `openbao_seal_key` | variable, or `OPENBAO_SEAL_KEY` | Optional 32-byte base64 key for first install. The original key is required to recover a missing Secret with existing Raft data |
+| `openbao_seal_key` | variable, or `OPENBAO_SEAL_KEY` | Optional 32-byte base64 static key for first install. The original key is required to recover a missing Secret with existing Raft data |
+| `openbao_kmip_dir` | variable, or `OPENBAO_KMIP_DIR` | Folder with the KMIP seal's files: `endpoint`, `key-id`, `okms-id`, `identity-urn`, `rotation-client-id` and `rotation-client-secret`. Defaults to `.local/okms`. Without these files OpenBao uses the static seal |
 | `opentofu_state_encryption_passphrase` | `opentofu` prompt, or `-e` | Encrypting the `terraform/openbao` state |
 | `opentofu_postgres_superuser_password` | `opentofu` prompt, or `-e` | The Postgres superuser password OpenTofu writes to OpenBao |
 | `opentofu_grafana_admin_password` | `opentofu` prompt, or `-e` | Grafana's admin password, which OpenTofu writes to OpenBao |
@@ -152,7 +153,7 @@ At the end of provisioning, the `openbao` role's handler prints the generated se
 | `unit-trust-rotation-mid-rollout` | With two live roots, the rotation takes the newest root, flags a bundle missing it, reissues only OpenBao-signed certificates, restarts only running Deployment, StatefulSet and DaemonSet pods, and writes the root's key ID as SPIRE prints it |
 | `unit-workstation-trust-declined` | Answering no removes both CAs from the system trust store and the NSS database |
 | `unit-workstation-trust-stale-ca` | With the previous desktop CA trusted, the role trusts the new desktop CA and the OpenBao CA system-wide and in the NSS database, and the previous CA loses its trust |
-| `full-playbook` | The whole playbook on a fresh host: converge and idempotence, then it verifies seal-key recovery and rotates the PKI. It adds a generation, asserts that every OpenBao certificate and SPIRE moved to the new root, removes the old generation and asserts that OpenBao deleted its issuers. `cleanup.yml` restores `pki.tf` |
+| `full-playbook` | The whole playbook on a fresh host: converge and idempotence, then it verifies static seal-key recovery and rotates the PKI. It adds a generation, asserts that every OpenBao certificate and SPIRE moved to the new root, removes the old generation and asserts that OpenBao deleted its issuers. `cleanup.yml` restores `pki.tf` |
 
 The unit scenarios share one podman container, which `default` creates and destroys. From the collection's directory:
 
@@ -243,7 +244,7 @@ uv run ansible-lint --offline ansible/ansible_collections/dragonbishop/cluster
     * **`tasks/vscode_trust.yml`**: Installs or removes both CAs in the NSS database VS Code reads.
     * **`tasks/firefox.yml`**: Writes or removes the Flatpak Firefox policy.
     * **`tasks/gateway_hosts.yml`**: Waits for every Flux Kustomization, then points each HTTPRoute hostname at `GATEWAY_IP` in one `/etc/hosts` block.
-* **`extensions/molecule/`**: The Molecule scenarios. `config.yml` holds shared settings. `default/` creates and destroys the shared podman container. `molecule test --all --exclude full-playbook` runs the unit scenarios. `full-playbook/` runs the whole playbook for the bootstrap jobs in `tests.yml`. Its `verify.yml` checks the Cilium values Flux applies, the PKI chain, cert-manager token grants, WAL archiving and Gateway routing. Its `side_effect.yml` verifies seal-key recovery, then adds a PKI generation, runs `trust_rotation.yml`, removes the old generation and runs it again.
+* **`extensions/molecule/`**: The Molecule scenarios. `config.yml` holds shared settings. `default/` creates and destroys the shared podman container. `molecule test --all --exclude full-playbook` runs the unit scenarios. `full-playbook/` runs the whole playbook for the bootstrap jobs in `tests.yml`. Its `verify.yml` checks the Cilium values Flux applies, the PKI chain, cert-manager token grants, WAL archiving and Gateway routing. Its `side_effect.yml` verifies static seal-key recovery, then adds a PKI generation, runs `trust_rotation.yml`, removes the old generation and runs it again.
 
 ## License
 

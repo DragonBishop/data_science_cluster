@@ -86,7 +86,7 @@ The OpenTofu role verifies OpenBao's listener certificate using the public CA in
 
 Ansible installs trust-manager and OpenBao's listener certificates and Bundle before OpenTofu and Flux. The listener CA is independent of the service PKI managed by OpenTofu.
 
-OpenBao unseals itself with the `static` seal from Secret `openbao-seal-key`. Keep an external copy of that key, the recovery keys and the root token. Bootstrap generates a random key on a fresh installation, prints it at the end, and preserves an existing Secret. When the Secret is missing while storage exists, supply the original key through `openbao_seal_key` or `OPENBAO_SEAL_KEY`.
+OpenBao unseals itself with the seal in Secret `openbao-seal`. With the KMIP seal, OVHcloud KMS holds the non-exportable wrapping key, and the cluster holds a client certificate that may only encrypt, decrypt and read that key's attributes. With the `static` seal, the Secret holds the key itself. Keep an external copy of the recovery keys, the root token and any static key. Bootstrap generates a random static key on a fresh installation without KMIP files, prints it at the end, and preserves an existing key. When the key is missing while storage exists, supply the original key through `openbao_seal_key` or `OPENBAO_SEAL_KEY`.
 
 ## Workload Credentials
 

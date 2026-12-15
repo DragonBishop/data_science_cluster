@@ -5,9 +5,9 @@
 - name: Render and apply OpenBao's certificates, Bundles, policy and redirect
   ansible.builtin.import_tasks: manifests.yml
 
-# The pod can't start without the Secret its static seal key is mounted from
-- name: Ensure OpenBao's seal key exists
-  ansible.builtin.import_tasks: seal_key.yml
+# The pod can't start without the Secret its seal is mounted from
+- name: Write OpenBao's seal
+  ansible.builtin.import_tasks: seal.yml
 
 - name: Install OpenBao
   ansible.builtin.import_tasks: install.yml

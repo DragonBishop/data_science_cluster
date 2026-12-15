@@ -15,8 +15,10 @@ server:
       memory: ${OPENBAO_MEM_REQUEST}
     limits:
       memory: ${OPENBAO_MEM_LIMIT}
-  # The static seal unseals each new pod
+  # The seal unseals each new pod
   updateStrategyType: RollingUpdate
+  # Bootstrap writes the static or KMIP seal stanza to Secret openbao-seal
+  extraArgs: "-config=/openbao/userconfig/openbao-seal/seal.hcl"
   extraEnvironmentVars:
     BAO_CACERT: /openbao/userconfig/openbao-server-cert/ca.crt
   # The metrics-only listener below
@@ -29,7 +31,7 @@ server:
     - type: secret
       name: openbao-server-cert
     - type: secret
-      name: openbao-seal-key
+      name: openbao-seal
 
   # Public CA bundles for SeaweedFS S3 and PostgreSQL connections
   volumes:
@@ -95,11 +97,6 @@ server:
       storage "raft" {
         path    = "/openbao/data/raft"
         node_id = "openbao-0"
-      }
-
-      seal "static" {
-        current_key_id = "openbao-seal-1"
-        current_key    = "file:///openbao/userconfig/openbao-seal-key/key"
       }
 
 csi:

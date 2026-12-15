@@ -1,6 +1,6 @@
 # Cluster management image.
 
-FROM python:3.15.2-slim
+FROM python:3.15.3-slim
 
 # Source repo for cluster-config and the workspace clone.
 ARG REPOSITORY=DragonBishop/data_science_cluster

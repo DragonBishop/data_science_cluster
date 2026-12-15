@@ -1,0 +1,87 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: openbao-kmip-rotation
+  namespace: openbao
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: openbao-kmip-rotation
+  namespace: openbao
+rules:
+  - apiGroups: [""]
+    resources: [secrets]
+    resourceNames: [openbao-seal]
+    verbs: [get, patch]
+  - apiGroups: [""]
+    resources: [pods]
+    resourceNames: [openbao-0]
+    verbs: [get, delete]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: openbao-kmip-rotation
+  namespace: openbao
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: openbao-kmip-rotation
+subjects:
+  - kind: ServiceAccount
+    name: openbao-kmip-rotation
+    namespace: openbao
+---
+# Twice a month, on certificates that last 30 days
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: openbao-kmip-rotation
+  namespace: openbao
+spec:
+  schedule: "0 3 1,15 * *"
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      backoffLimit: 3
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: openbao-kmip-rotation
+        spec:
+          serviceAccountName: openbao-kmip-rotation
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+            runAsGroup: 65532
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: rotate
+              # Each run takes image-build's newest push
+              image: zot.${INTERNAL_DOMAIN}/images/openbao-kmip-rotation:latest
+              imagePullPolicy: Always
+              resources:
+                requests:
+                  cpu: ${OPENBAO_KMIP_ROTATION_CPU_REQUEST}
+                  memory: ${OPENBAO_KMIP_ROTATION_MEM_REQUEST}
+                limits:
+                  cpu: ${OPENBAO_KMIP_ROTATION_CPU_LIMIT}
+                  memory: ${OPENBAO_KMIP_ROTATION_MEM_LIMIT}
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: [ALL]
+              volumeMounts:
+                - name: rotation
+                  mountPath: /etc/okms-rotation
+                  readOnly: true
+          volumes:
+            # Absent on static-seal clusters
+            - name: rotation
+              secret:
+                secretName: openbao-kmip-rotation
+                optional: true

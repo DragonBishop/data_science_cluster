@@ -95,6 +95,10 @@ spec:
       value: "${repository}"
   taskRunTemplate:
     serviceAccountName: image-build
+    podTemplate:
+      hostUsers: false
+      securityContext:
+        fsGroup: 1000
   workspaces:
     - name: source
       volumeClaimTemplate:
@@ -103,10 +107,6 @@ spec:
           resources:
             requests:
               storage: 1Gi
-  podTemplate:
-    hostUsers: false
-    securityContext:
-      fsGroup: 1000
 EOF
 }
 
