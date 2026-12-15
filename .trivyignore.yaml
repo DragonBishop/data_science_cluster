@@ -82,3 +82,14 @@ misconfigurations:
     paths:
       - openbao.yaml
     statement: Role openbao-kmip-rotation reads and patches only Secret openbao-seal, to replace its KMIP certificate
+vulnerabilities:
+  - id: CVE-2026-116591
+    paths:
+      - usr/local/bin/flux
+    statement: Flux v2.10.2, its newest release, still builds on klauspost/compress v1.20.1
+    expired_at: 2027-01-15
+  - id: CVE-2026-78661
+    paths:
+      - usr/local/bin/flux
+    statement: Flux v2.10.2, its newest release, still builds on golang.org/x/net v0.61.0
+    expired_at: 2027-01-15

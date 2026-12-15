@@ -256,8 +256,12 @@ spec:
       script: |
         #!/bin/sh
         set -eu
-        trivy image --quiet --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed --scanners vuln \
-          --input /var/tmp/image
+        set -- --input /var/tmp/image
+        # Other repositories may not have one
+        if [ -f .trivyignore.yaml ]; then
+          set -- --ignorefile .trivyignore.yaml "$@"
+        fi
+        trivy image --quiet --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed --scanners vuln "$@"
 
     - name: image-secrets
       image: aquasec/trivy:${TRIVY_VERSION}
