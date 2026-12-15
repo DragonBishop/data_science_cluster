@@ -534,7 +534,7 @@ Flux follows `main` by default. To test another branch, set `FLUX_GIT_BRANCH=<br
 
 ### Build and use images
 
-Workloads pull images through Zot. Each GitRepository's new artifact starts `image-build`, and `just image-build <repository>` starts it by hand. It builds every `images/<name>/Containerfile` in the repository, with the repository root as the build context, and pushes each new tag with `latest` naming the same image.
+Workloads pull images through Zot. Each GitRepository's new artifact starts `image-build`. This repository's build starts after Flux applies the commit's `tekton-ci` Kustomization. `just image-build <repository>` starts a build by hand. It builds every `images/<name>/Containerfile` in the repository, with the repository root as the build context, and pushes each new tag with `latest` naming the same image.
 
 * **This repository.** Add a folder `images/<name>/` with a `Containerfile`. List any file outside the folder that the image copies in `images/<name>/inputs`. The image is pushed to `zot.<INTERNAL_DOMAIN>/images/<name>`, tagged with the hash `python3 src/data_science_cluster/image_tag.py images/<name>` prints, so a changed input builds a new tag. A workload that should follow each build pulls `latest` with `imagePullPolicy: Always`.
 * **Another repository.** Use the same `images/<name>/Containerfile` layout. Its images are pushed to `zot.<INTERNAL_DOMAIN>/images/<repository>/<name>` at the GitRepository's `ref.tag`. Assign a new tag when the source changes. Private repositories use `provider: github`.

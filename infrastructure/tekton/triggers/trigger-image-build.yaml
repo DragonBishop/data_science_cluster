@@ -9,20 +9,26 @@ spec:
         name: cel
         kind: ClusterInterceptor
       params:
-        # Flux sends NewArtifact once per new commit
+        # flux-system builds after tekton-ci applies
         - name: filter
           value: >-
-            body.involvedObject.kind == 'GitRepository' &&
-            body.reason == 'NewArtifact' &&
+            ((body.involvedObject.kind == 'GitRepository' &&
+            body.involvedObject.name != 'flux-system' &&
+            body.reason == 'NewArtifact') ||
+            (body.involvedObject.kind == 'Kustomization' &&
+            body.involvedObject.name == 'tekton-ci' &&
+            body.reason == 'ReconciliationSucceeded')) &&
             has(body.metadata.revision) &&
             body.metadata.revision.matches('^[A-Za-z0-9._/-]+@sha1:[0-9a-f]{40}$')
         - name: overlays
           value:
+            - key: repository
+              expression: "body.involvedObject.kind == 'Kustomization' ? 'flux-system' : body.involvedObject.name"
             - key: short_sha
               expression: body.metadata.revision.split('@sha1:')[1].substring(0, 12)
   bindings:
     - name: repository
-      value: $(body.involvedObject.name)
+      value: $(extensions.repository)
     - name: short_sha
       value: $(extensions.short_sha)
   template:
@@ -31,6 +37,7 @@ spec:
         - name: repository
         - name: short_sha
       resourcetemplates:
+        # One run per commit
         - apiVersion: tekton.dev/v1
           kind: PipelineRun
           metadata:

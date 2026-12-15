@@ -13,6 +13,7 @@ spec:
         - name: filter
           value: >-
             body.involvedObject.kind == 'Kustomization' &&
+            body.reason != 'ReconciliationSucceeded' &&
             has(body.metadata.revision) &&
             body.metadata.revision.matches('^[A-Za-z0-9._/-]+@sha1:[0-9a-f]{40}$') &&
             !body.metadata.revision.startsWith('main@')
