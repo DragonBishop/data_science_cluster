@@ -1,0 +1,46 @@
+#!/usr/bin/env bats
+
+load test_helper
+
+setup() {
+    isolate_path
+    PIPELINERUN="$BATS_TEST_TMPDIR/pipelinerun.yaml"
+    fake kubectl <<'EOF'
+case "$*" in
+    create\ *)
+        cat > "$BATS_TEST_TMPDIR/pipelinerun.yaml"
+        printf 'core-test-abc12'
+        ;;
+    *'.status}') printf '%s' "${SUCCEEDED:-True}" ;;
+    *'.message}') printf 'Tasks Completed: 3 (Failed: 1)' ;;
+esac
+EOF
+}
+
+@test "a successful PipelineRun makes the command pass" {
+    run "$REPO_ROOT/src/bash/tekton-run.sh" core-test main@sha1:abc123
+
+    [ "$status" -eq 0 ]
+}
+
+@test "a failed PipelineRun makes the command fail with its message" {
+    export SUCCEEDED=False
+
+    run "$REPO_ROOT/src/bash/tekton-run.sh" core-test main@sha1:abc123
+
+    [ "$status" -eq 1 ]
+    [[ $output == *'core-test-abc12 failed: Tasks Completed: 3 (Failed: 1)'* ]]
+}
+
+@test "the PipelineRun tests the requested revision" {
+    run "$REPO_ROOT/src/bash/tekton-run.sh" core-test main@sha1:abc123
+
+    grep -A1 'name: revision' "$PIPELINERUN" | grep -qF 'value: "main@sha1:abc123"'
+}
+
+@test "a revision that would add YAML to the PipelineRun is refused" {
+    run "$REPO_ROOT/src/bash/tekton-run.sh" core-test $'main"\n  timeouts: {}'
+
+    [ "$status" -eq 2 ]
+    [ ! -e "$PIPELINERUN" ]
+}

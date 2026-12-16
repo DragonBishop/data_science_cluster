@@ -1,4 +1,8 @@
 #!/usr/bin/env bash
+#
+# tekton-run.sh: Starts a PipelineRun, prints its logs and returns its result.
+# Usage: tekton-run.sh core-test [revision] | code-quality <revision> | image-build <repository>
+#
 set -euo pipefail
 
 namespace=tekton-ci
