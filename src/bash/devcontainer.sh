@@ -13,7 +13,6 @@ delete_pod() {
     kubectl delete pod devcontainer -n devcontainer --ignore-not-found --wait
 }
 
-# The script asks before it deletes anything
 delete_workspace() {
     "$(dirname "${BASH_SOURCE[0]}")/devcontainer-workspace.sh"
 }
@@ -60,7 +59,6 @@ spec:
 EOF
 }
 
-# The image's registry name and the Pod's resources come from cluster-config
 create_pod() {
     local settings internal_domain cpu_request memory_request memory_limit image
     settings=$(kubectl get configmap cluster-config -n flux-system \
@@ -84,7 +82,6 @@ spec:
     seccompProfile:
       type: RuntimeDefault
   initContainers:
-    # An empty workspace starts from the image's clone
     - name: seed-workspace
       image: ${image}
       imagePullPolicy: Always
