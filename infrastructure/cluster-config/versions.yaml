@@ -22,11 +22,11 @@ data:
   # renovate: datasource=docker depName=ghcr.io/fluxcd/flux-cli
   FLUX_CLI_VERSION: "v2.10.1"
   # renovate: datasource=docker depName=ghostunnel/ghostunnel
-  GHOSTUNNEL_VERSION: "v1.11.5"
+  GHOSTUNNEL_VERSION: "v1.12.0"
   # renovate: datasource=github-releases depName=k3s-io/k3s
   K3S_VERSION: "v1.37.3+k3s1"
   # renovate: datasource=helm depName=kube-prometheus-stack registryUrl=https://prometheus-community.github.io/helm-charts
-  KUBE_PROMETHEUS_STACK_VERSION: "94.5.0"
+  KUBE_PROMETHEUS_STACK_VERSION: "94.6.0"
   # renovate: datasource=github-releases depName=kubernetes/kubernetes
   KUBECTL_VERSION: "v1.37.4"
   # renovate: datasource=docker depName=alpine/k8s
@@ -53,7 +53,7 @@ data:
   # renovate: datasource=docker depName=python
   PYTHON_IMAGE_TAG: "3.15.3-slim"
   # renovate: datasource=helm depName=seaweedfs registryUrl=https://seaweedfs.github.io/seaweedfs/helm
-  SEAWEEDFS_VERSION: "4.56.0"
+  SEAWEEDFS_VERSION: "4.57.0"
   # renovate: datasource=helm depName=secrets-store-csi-driver registryUrl=https://kubernetes-sigs.github.io/secrets-store-csi-driver/charts
   SECRETS_STORE_CSI_DRIVER_VERSION: "1.6.2"
   # renovate: datasource=docker depName=ghcr.io/spiffe/spiffe-helper
@@ -71,4 +71,4 @@ data:
   # renovate: datasource=docker depName=aquasec/trivy
   TRIVY_VERSION: "0.77.0"
   # renovate: datasource=helm depName=zot registryUrl=https://zotregistry.dev/helm-charts
-  ZOT_VERSION: "0.1.137"
+  ZOT_VERSION: "0.2.0"
