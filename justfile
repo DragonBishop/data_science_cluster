@@ -1,3 +1,7 @@
+# The repository holds the collections when the shared folder is absent
+shared_collections := home_directory() / ".config/ansible/collections"
+collections := if path_exists(shared_collections) == "true" { shared_collections } else { "ansible" }
+
 # List available recipes
 default:
   @just --list --unsorted
@@ -18,12 +22,12 @@ ansible-check:
 
 # Bootstrap with Ansible, prompting for sudo and passing extra flags to the playbook
 bootstrap *ARGS:
-  uv run ansible-galaxy collection install --upgrade -p ansible ansible/ansible_collections/dragonbishop/cluster
+  uv run ansible-galaxy collection install --upgrade -p "{{collections}}" ansible/ansible_collections/dragonbishop/cluster
   uv run ansible-playbook dragonbishop.cluster.data_cluster --ask-become-pass {{ARGS}}
 
 # Trust the cluster's CAs and resolve its Gateway hostnames on this machine
 workstation-trust *ARGS:
-  uv run ansible-galaxy collection install --upgrade -p ansible ansible/ansible_collections/dragonbishop/cluster
+  uv run ansible-galaxy collection install --upgrade -p "{{collections}}" ansible/ansible_collections/dragonbishop/cluster
   uv run ansible-playbook dragonbishop.cluster.workstation_trust --ask-become-pass {{ARGS}}
 
 # --- Cluster session ------------------------------------------------------
@@ -183,7 +187,7 @@ pg-restore *ARGS:
 
 # Apply terraform/openbao's PKI generations and move the cluster onto them
 trust-rotate *ARGS:
-  uv run ansible-galaxy collection install --upgrade -p ansible ansible/ansible_collections/dragonbishop/cluster
+  uv run ansible-galaxy collection install --upgrade -p "{{collections}}" ansible/ansible_collections/dragonbishop/cluster
   uv run ansible-playbook dragonbishop.cluster.trust_rotation --ask-become-pass {{ARGS}}
 
 # Stop the cluster (--force stops k3s even when hibernation isn't confirmed)
