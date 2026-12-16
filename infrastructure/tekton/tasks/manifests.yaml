@@ -74,4 +74,4 @@ spec:
         #!/bin/sh
         set -eu
         cd /manifests/rendered
-        trivy config --quiet --skip-check-update --exit-code 1 --ignorefile "$(workspaces.source.path)/.trivyignore.yaml" .
+        trivy config --quiet --skip-check-update --exit-code 1 --ignorefile "$(workspaces.source.path)/infrastructure/tekton/tasks/.trivyignore.yaml" .
