@@ -58,6 +58,8 @@ jobs:
         id: release
         with:
           token: ${{ steps.app-token.outputs.token }}
+          config-file: .github/release-please-config.json
+          manifest-file: .github/.release-please-manifest.json
       # The next step pushes the regenerated changelogs with these credentials
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 # zizmor: ignore[artipacked]
         if: ${{ steps.release.outputs.prs_created == 'true' }}
@@ -67,18 +69,21 @@ jobs:
           fetch-depth: 0
       - id: version
         if: ${{ steps.release.outputs.prs_created == 'true' }}
-        run: echo "tag=v$(jq -r '."."' .release-please-manifest.json)" >> "$GITHUB_OUTPUT"
+        run: echo "tag=v$(jq -r '."."' .github/.release-please-manifest.json)" >> "$GITHUB_OUTPUT"
       - uses: orhun/git-cliff-action@a9a95522b26fe6403f7bb24031f21fb573d0f5ff # v4.9.1
         if: ${{ steps.release.outputs.prs_created == 'true' }}
         with:
+          config: .github/cliff.toml
           args: --tag ${{ steps.version.outputs.tag }} -o docs/CHANGELOG.md --github-repo ${{ github.repository }}
       - uses: orhun/git-cliff-action@a9a95522b26fe6403f7bb24031f21fb573d0f5ff # v4.9.1
         if: ${{ steps.release.outputs.prs_created == 'true' }}
         with:
+          config: .github/cliff.toml
           args: >-
             --tag ${{ steps.version.outputs.tag }}
             --include-path "ansible/**"
             --include-path ".release-please-manifest.json"
+            --include-path ".github/.release-please-manifest.json"
             --skip-commit e636763ed22e85c960c2ad44cfd7775fc360afe5
             -o ansible/ansible_collections/dragonbishop/cluster/CHANGELOG.md
             --github-repo ${{ github.repository }}
@@ -99,6 +104,7 @@ jobs:
       - uses: orhun/git-cliff-action@a9a95522b26fe6403f7bb24031f21fb573d0f5ff # v4.9.1
         if: ${{ steps.release.outputs.release_created }}
         with:
+          config: .github/cliff.toml
           args: --latest --strip all -o release-notes.md --github-repo ${{ github.repository }}
       - if: ${{ steps.release.outputs.release_created }}
         env:

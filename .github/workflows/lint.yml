@@ -53,7 +53,7 @@ jobs:
       - run: |
           # renovate: datasource=docker depName=renovate/renovate
           docker run --rm -v "$PWD:/mnt:ro" -w /mnt renovate/renovate:45.16.1 \
-            renovate-config-validator --strict renovate.json
+            renovate-config-validator --strict .github/renovate.json
   zizmor:
     runs-on: ubuntu-latest
     steps:
