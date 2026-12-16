@@ -1,8 +1,12 @@
 #!/usr/bin/env bash
+#
+# dump.sh: Writes a verified PostgreSQL dump.
+# Usage: dump.sh [output.dump | --repo] [database]
+#
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-temporary=''
+temporary_dump=''
 
 usage() {
   printf 'Usage: dump.sh [output.dump | --repo] [database]\n' >&2
@@ -21,24 +25,29 @@ require_commands() {
   done
 }
 
-default_output() {
+build_default_output_path() {
   local directory=$1 database=$2
   printf '%s/%s-%s.dump\n' \
     "$directory" "${database//[^a-zA-Z0-9_-]/_}" "$(date +%Y%m%dT%H%M%S%N)"
 }
 
-resolve_output() {
-  local requested_output=$1 database=$2 directory=$3 output
-  output=${requested_output:-$(default_output "$directory" "$database")}
-  output=$(realpath -m -- "$output")
+resolve_output_path() {
+  local requested_path=$1 database=$2 output_path
+  case "$requested_path" in
+    '') output_path=$(build_default_output_path "${XDG_DATA_HOME:-$HOME/.local/share}/data_science_cluster/dumps" "$database") ;;
+    # .local/ is gitignored
+    --repo) output_path=$(build_default_output_path "$REPO_ROOT/.local/dumps" "$database") ;;
+    *) output_path=$requested_path ;;
+  esac
+  output_path=$(realpath -m -- "$output_path")
 
-  [[ "$output" == *.dump ]] || fail "Choose a .dump destination: $output" 2
-  [[ ! -e "$output" && ! -L "$output" ]] || fail "Dump destination already exists: $output" 2
+  [[ "$output_path" == *.dump ]] || fail "Choose a .dump destination: $output_path" 2
+  [[ ! -e "$output_path" && ! -L "$output_path" ]] || fail "Dump destination already exists: $output_path" 2
 
-  printf '%s\n' "$output"
+  printf '%s\n' "$output_path"
 }
 
-primary_pod() {
+get_primary_pod() {
   local pod
   pod=$(kubectl get pods -n databases \
     -l cnpg.io/cluster=postgres-cluster,cnpg.io/instanceRole=primary \
@@ -48,52 +57,38 @@ primary_pod() {
 }
 
 create_dump() {
-  local pod=$1 database=$2 output=$3
-  mkdir -p -- "$(dirname -- "$output")"
-  temporary=$(mktemp "${output}.tmp.XXXXXX")
+  local pod=$1 database=$2 output_path=$3
+  mkdir -p -- "$(dirname -- "$output_path")"
+  temporary_dump=$(mktemp "${output_path}.tmp.XXXXXX")
+  trap 'rm -f -- "$temporary_dump"' EXIT
   kubectl exec -n databases "$pod" -c postgres -- \
-    pg_dump -U postgres -d "$database" --format=custom --compress=6 > "$temporary"
+    pg_dump -U postgres -d "$database" --format=custom --compress=6 > "$temporary_dump"
 }
 
 verify_dump() {
   local pod=$1
   kubectl exec -i -n databases "$pod" -c postgres -- pg_restore --list \
-    < "$temporary" > /dev/null
+    < "$temporary_dump" > /dev/null
 }
 
 publish_dump() {
-  local output=$1
-  mv -nT -- "$temporary" "$output"
-  [[ ! -e "$temporary" ]] || fail "Dump destination already exists: $output" 2
-  temporary=''
-}
-
-cleanup() {
-  [[ -n "$temporary" && -e "$temporary" ]] || return 0
-  rm -f -- "$temporary"
+  local output_path=$1
+  mv -nT -- "$temporary_dump" "$output_path"
+  [[ ! -e "$temporary_dump" ]] || fail "Dump destination already exists: $output_path" 2
 }
 
 main() {
   [[ $# -le 2 ]] || usage
   require_commands
 
-  local requested_output=${1:-} database=${2:-data_science}
-  local directory=${XDG_DATA_HOME:-$HOME/.local/share}/data_science_cluster/dumps
-  local output primary
-  # .local/ is gitignored
-  if [[ $requested_output == --repo ]]; then
-    directory="$REPO_ROOT/.local/dumps"
-    requested_output=''
-  fi
-  output=$(resolve_output "$requested_output" "$database" "$directory")
-  primary=$(primary_pod)
+  local database=${2:-data_science} output_path primary_pod
+  output_path=$(resolve_output_path "${1:-}" "$database")
+  primary_pod=$(get_primary_pod)
 
-  trap cleanup EXIT
-  create_dump "$primary" "$database" "$output"
-  verify_dump "$primary"
-  publish_dump "$output"
-  trap - EXIT
-  printf 'Created and verified %s\n' "$output"
+  create_dump "$primary_pod" "$database" "$output_path"
+  verify_dump "$primary_pod"
+  publish_dump "$output_path"
+  printf 'Created and verified %s\n' "$output_path"
 }
 
 main "$@"
