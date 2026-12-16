@@ -235,7 +235,7 @@ list_missing_ufw_rules() {
     ufw_rules=$(sudo ufw status verbose)
     grep -q '^DEFAULT_FORWARD_POLICY="ACCEPT"' /etc/default/ufw || echo 'DEFAULT_FORWARD_POLICY="ACCEPT" in /etc/default/ufw'
     for cilium_interface in cilium_host cilium_net cilium_vxlan "lxc+"; do
-        grep -q "ALLOW IN.*on $cilium_interface" <<< "$ufw_rules" || echo "ALLOW IN on $cilium_interface"
+        grep -q "on $cilium_interface .*ALLOW IN" <<< "$ufw_rules" || echo "ALLOW IN on $cilium_interface"
     done
 }
 

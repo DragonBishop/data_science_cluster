@@ -78,6 +78,28 @@ EOF
     assert_no_call '--reload'
 }
 
+@test "firewall check finds the Cilium rules ufw lists" {
+    fake ufw <<'EOS'
+cat <<'STATUS'
+Status: active
+
+To                         Action      From
+--                         ------      ----
+Anywhere on cilium_host    ALLOW IN    Anywhere                   # cilium cilium_host
+Anywhere on cilium_net     ALLOW IN    Anywhere                   # cilium cilium_net
+Anywhere on lxc+           ALLOW IN    Anywhere                   # cilium lxc+
+STATUS
+EOS
+    source "$REPO_ROOT/src/bash/setup-firewall.sh"
+
+    run list_missing_ufw_rules
+
+    [[ $output != *"ALLOW IN on cilium_host"* ]]
+    [[ $output != *"ALLOW IN on cilium_net"* ]]
+    [[ $output != *"ALLOW IN on lxc+"* ]]
+    [[ $output == *"ALLOW IN on cilium_vxlan"* ]]
+}
+
 @test "firewall check refuses a LAN zone with open high ports" {
     export LAN_PORTS='443/tcp 1025-65535/tcp 1025-65535/udp'
 
