@@ -124,7 +124,7 @@ The role defaults:
 * `PROMETHEUS_HOST_PATH` and `ALERTMANAGER_HOST_PATH` default to `/var/lib/data-cluster/prometheus` and `/var/lib/data-cluster/alertmanager`. The playbook prepares both paths and the database subdirectories with ownership `1000:2000`.
 * `/etc/rancher/k3s/zot-ca.crt`: the `pki_desktop` CA, written by the `zot_mirror` role for containerd to verify the Zot Gateway hostname.
 * `/etc/hosts` entry for `zot.${INTERNAL_DOMAIN}` → `GATEWAY_IP`, written by the `zot_mirror` role.
-* `/etc/sysctl.d/90-data-science-cluster-inotify.conf`: the inotify limits k3s and its pods share.
+* `/etc/sysctl.d/99-zz-data-science-cluster-inotify.conf`: the inotify limits k3s and its pods share.
 * From `workstation_trust`: the `data-science-cluster-*.crt` system anchors, both CAs in the user's NSS database, the Flatpak Firefox `policies.json`, the `/etc/hosts` block of Gateway hostnames, and `.local/postgres/ca.crt`.
 * `/etc/rancher/k3s/certs.d/<registry>/hosts.toml` for docker.io, ghcr.io, quay.io and registry.k8s.io: containerd mirror config pointing each at `zot.${INTERNAL_DOMAIN}`, written by the `zot_mirror` role.
 * `terraform/openbao/terraform.tfstate`: the encrypted OpenTofu state

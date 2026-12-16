@@ -33,7 +33,6 @@ install_deb() {
     rm -rf /var/lib/apt/lists/*
 }
 
-# Helm charts name the app version they deploy
 get_chart_app_version() {
     local chart="$1" repository="$2" chart_version="$3"
     helm show chart "$chart" --repo "$repository" --version "$chart_version" | awk '/^appVersion:/ {gsub(/"/, "", $2); print $2}'

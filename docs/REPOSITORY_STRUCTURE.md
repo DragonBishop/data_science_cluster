@@ -48,9 +48,7 @@
 ├── .devcontainer/                       # VS Code Dev Container configurations
 │   ├── cluster/                         # In-cluster ETL/pipeline runtime container
 │   │   ├── devcontainer.json
-│   │   ├── Dockerfile
-│   │   └── inputs
-│   ├── install-tools.sh                 # CLI installer for both devcontainers
+│   │   └── Dockerfile
 │   └── host/                            # Host-level cluster management container
 │       ├── devcontainer.json
 │       └── Dockerfile
@@ -75,17 +73,21 @@
 │   │   ├── documentation-update.yml
 │   │   ├── feature-proposal.yml
 │   │   └── technical-debt-resolution.yml
-│   └── workflows/
-│       ├── devcontainer.yml             # build the cluster devcontainer and push it to GHCR
-│       ├── e2e-arch.yml                 # bootstrap and test the cluster in an Arch VM after the unit tests pass
-│       ├── e2e-fedora.yml               # bootstrap and test the cluster in a Fedora VM after the unit tests pass
-│       ├── e2e-gate.yml                 # wait for tests on the same commit and fail on the first failed job
-│       ├── e2e-ubuntu.yml               # bootstrap and test the cluster on Ubuntu after the unit tests pass, with optional ZAP
-│       ├── lint.yml                     # ansible-lint, tofu fmt, ShellCheck, Renovate config, zizmor, Trivy
-│       ├── pr-scope.yml                 # tells the test workflows which files a PR changes
-│       ├── release.yml                  # commit-message lint + release-please + git-cliff changelog
-│       ├── semgrep.yml                  # Semgrep SAST and supply-chain scan
-│       └── tests.yml                    # pytest, bats, Molecule unit scenarios and tofu test
+│   ├── workflows/
+│   │   ├── devcontainer.yml             # build the cluster devcontainer and push it to GHCR
+│   │   ├── e2e-arch.yml                 # bootstrap and test the cluster in an Arch VM after the unit tests pass
+│   │   ├── e2e-fedora.yml               # bootstrap and test the cluster in a Fedora VM after the unit tests pass
+│   │   ├── e2e-gate.yml                 # wait for tests on the same commit and fail on the first failed job
+│   │   ├── e2e-ubuntu.yml               # bootstrap and test the cluster on Ubuntu after the unit tests pass, with optional ZAP
+│   │   ├── lint.yml                     # ansible-lint, tofu fmt, ShellCheck, Renovate config, zizmor, Trivy
+│   │   ├── pr-scope.yml                 # tells the test workflows which files a PR changes
+│   │   ├── release.yml                  # commit-message lint + release-please + git-cliff changelog
+│   │   ├── semgrep.yml                  # Semgrep SAST and supply-chain scan
+│   │   └── tests.yml                    # pytest, bats, Molecule unit scenarios and tofu test
+│   ├── .release-please-manifest.json    # The cluster's current release version
+│   ├── cliff.toml                       # git-cliff groups and filters
+│   ├── release-please-config.json       # Release type, and the extra files each release bumps
+│   └── renovate.json                    # Renovate schedule, tooling and cluster component groups, and own PRs for hand-rotated dependencies
 ├── ansible/
 │   └── ansible_collections/
 │       └── dragonbishop/cluster/        # The bootstrap playbook, its roles and their Molecule scenarios (tree in its README.md)
@@ -179,8 +181,7 @@
 │   └── VERIFICATION.md                  # Checks after the bootstrap, once Flux has reconciled
 ├── images/                              # Images image-build pushes to Zot
 │   └── openbao-kmip-rotation/
-│       ├── Containerfile
-│       └── inputs
+│       └── Containerfile
 ├── infrastructure/                      # Cluster-wide platform components
 │   ├── alloy/                           # Pod logs to Loki
 │   │   ├── alloy-release.yaml
@@ -336,6 +337,7 @@
 │   │   │       ├── image-build-rbac.yaml
 │   │   │       └── kustomization.yaml
 │   │   ├── tasks/                       # reusable Task definitions, applied with pipelines/
+│   │   │   ├── .trivyignore.yaml        # Trivy findings accepted by design, with their reasons
 │   │   │   ├── ca-bundles.yaml
 │   │   │   ├── client-login.yaml
 │   │   │   ├── delete-probes.yaml
@@ -393,18 +395,26 @@
 │       └── zot-tls.yaml
 ├── src/
 │   ├── bash/
+│   │   ├── cluster-config.sh            # Reads a cluster-config value before the cluster exists
+│   │   ├── delete-openbao-s3-users.sh   # Deletes the old OpenBao's S3 users from kept SeaweedFS storage
 │   │   ├── devcontainer.sh              # Starts or stops the in-cluster devcontainer Pod
 │   │   ├── devcontainer-workspace.sh    # Deletes the devcontainer's workspace PV, PVC and files
+│   │   ├── dump.sh                     # Writes a verified PostgreSQL dump
+│   │   ├── install-commands.sh          # Prints the commands that install or update a host tool
+│   │   ├── install-tools.sh             # CLI installer for both devcontainers
+│   │   ├── kubectl-versions.sh          # Checks kubectl and the cnpg plugin against the cluster's versions
 │   │   ├── preflight.sh                 # Read-only host readiness checks
-│   │   ├── setup-firewall.sh            # Host firewall rules for Kubernetes and Cilium (firewalld or ufw); --check verifies them
+│   │   ├── refresh-workstation-kubeconfig.sh # Refreshes the k3s credentials in a kubeconfig
+│   │   ├── setup-firewall.sh            # Host firewall rules for Kubernetes and Cilium (firewalld or ufw)
 │   │   ├── start-cluster.sh             # Boot sequence: API, in-cluster OpenBao check, readiness checks, host CLI check
-│   │   ├── status.sh                    # Flux, Prometheus and PostgreSQL snapshot
 │   │   ├── stop-cluster.sh              # Graceful shutdown via CNPG declarative hibernation
+│   │   ├── tekton-run.sh                # Starts a PipelineRun and returns its result
 │   │   └── uninstall-cluster.sh         # Tears down k3s and clears stale local cluster state
 │   └── data_science_cluster/
 │       ├── __init__.py                  # Package version, bumped by release-please
 │       ├── image_tag.py                 # Prints an image's content-hash tag
-│       └── openbao_kmip_rotation.py     # Replaces OpenBao's KMIP certificate
+│       ├── openbao_kmip_rotation.py     # Replaces OpenBao's KMIP certificate
+│       └── status.py                    # Flux, Prometheus and PostgreSQL snapshot
 ├── terraform/                           # OpenTofu module configuring OpenBao's internals
 │   └── openbao/                         # In-cluster OpenBao: KV mount, Kubernetes and cert auth, 2-tier PKI engine, DB and SeaweedFS secrets
 │       ├── .terraform.lock.hcl          # provider versions and checksums tofu init installs
@@ -419,41 +429,42 @@
 │       ├── variables.tf
 │       └── versions.tf
 ├── tests/
-│   ├── bats/                            # bats tests of src/bash/ and the bootstrap Job's archive read
+│   ├── bats/                            # bats tests of src/bash/, status.py and the bootstrap Job's archive read
+│   │   ├── cluster-config.bats          # Checks reading a value and refusing an unknown key
 │   │   ├── databases-bootstrap.bats     # Checks the archive read's initdb, recovery and failure decisions
+│   │   ├── devcontainer.bats            # Checks starting, replacing and stopping the devcontainer Pod
+│   │   ├── devcontainer-workspace.bats  # Checks when the devcontainer's workspace is deleted or kept
 │   │   ├── dump.bats                    # Checks where dumps land and that a failed or clashing dump leaves no file
 │   │   ├── preflight.bats               # Exercises preflight behavior with fake host commands
 │   │   ├── setup-firewall.bats          # Checks firewall setup and read-only checks
 │   │   ├── start-cluster.bats           # Checks start, resume, kubeconfig refresh and sealed-OpenBao behavior
 │   │   ├── status.bats                  # Checks status rows, alerts, an unreachable Prometheus and the CNPG report order
 │   │   ├── stop-cluster.bats            # Checks hibernation, drain, force and stop behavior
+│   │   ├── tekton-run.bats              # Checks a PipelineRun's revision and result, and a refused revision
 │   │   ├── uninstall-cluster.bats       # Checks the state an uninstall keeps or removes
+│   │   ├── uninstall-storage.bats       # Checks which storage an uninstall deletes
 │   │   └── test_helper.bash             # Isolates PATH and creates fake host commands
 │   ├── opentofu/
 │   │   └── openbao.tftest.hcl           # mocked plan tests of terraform/openbao
 │   ├── prometheus/
 │   │   └── tetragon.yaml
-│   └── pytest/
+│   └── python/
 │       ├── __init__.py
 │       ├── conftest.py
 │       ├── test_image_tag.py
 │       ├── test_network_policy.py
-│       └── test_openbao_credential_output.py
+│       ├── test_openbao_credential_output.py
+│       └── test_openbao_kmip_rotation.py
 ├── .copier-answers.yml                  # Records copier template + answers, for future `copier update`
 ├── .gitattributes
 ├── .gitignore
 ├── .pre-commit-config.yaml              # pre-commit/prek hooks, ansible-lint and bats included
 ├── .python-version
-├── .release-please-manifest.json        # The cluster's current release version
-├── .trivyignore.yaml                    # Trivy findings accepted by design, with their reasons
 ├── ansible.cfg                          # Lets Ansible run from the repo root: collections path, quiet implicit localhost
-├── cliff.toml                           # git-cliff groups and filters
 ├── justfile                             # Every `just` recipe (see docs/CLUSTER_API.md)
 ├── LICENSE
 ├── pyproject.toml                       # uv-managed project dependency + dev tooling
 ├── README.md                            # Architecture and component reference
-├── release-please-config.json           # Release type, and the extra files each release bumps
-├── renovate.json                        # Renovate schedule, tooling and cluster component groups, and own PRs for hand-rotated dependencies
 └── uv.lock
 ```
 
@@ -465,8 +476,6 @@
   * **`cluster/`**: The in-cluster ETL and pipeline runtime environment.
     * **`devcontainer.json`**: Pulls `ghcr.io/dragonbishop/data-science-cluster-devcontainer:latest`, which `devcontainer.yml` publishes. Its empty workspace volume is seeded with the image's clone.
     * **`Dockerfile`**: Builds the runtime image with Python 3.15, the `cluster` CLIs from `install-tools.sh`, `just`, the project `.venv` with the dev and notebook groups and the VS Code CLI tunnel daemon (`code tunnel`). git authenticates to GitHub through `gh` once `gh auth login` has run.
-    * **`inputs`**: The files outside the folder that the image is built from, for `image_tag.py`.
-  * **`install-tools.sh`**: Installs a devcontainer's CLIs at the versions cluster-config pins. `cluster` installs gh, uv, helm, kubectl, the CNPG plugin, flux, and DuckDB. `host` adds the Cilium CLI, OpenTofu, `weed`, and `okms`.
   * **`host/`**: The cluster management container, which runs with host networking (`--network=host`).
     * **`devcontainer.json`**: Mounts the host's `~/.kube/config` read-only. `postCreateCommand` clones the repo, rebuilds the `.venv` and installs Galaxy dependencies into `ansible/`. Maps Ansible file types to the Ansible extension.
     * **`Dockerfile`**: Builds the management environment with host CLIs from the shared pinned installer. Reads kubectl and plugin versions from cluster-config and the Flux CLI version from `gotk-components.yaml` at `REPO_REF`.
@@ -483,7 +492,7 @@
   * **`actions/cluster-vm-load/action.yml`**: Adds the cluster's LAN interface to the VM as a dummy link, then copies the runner's tools into `/usr/local/bin` and the repository into `REPO_DIR` over rsync.
   * **`ISSUE_TEMPLATE/`**: Issue templates for bug reports, documentation updates, feature proposals, and technical-debt resolution.
   * **`workflows/devcontainer.yml`**: On pushes to `main` and manual runs, tags the cluster devcontainer with `image_tag.py`. When GHCR lacks that tag, it builds `.devcontainer/cluster/Dockerfile` and pushes the tag and `latest` to `ghcr.io/dragonbishop/data-science-cluster-devcontainer` with `GITHUB_TOKEN`.
-  * **`workflows/e2e-ubuntu.yml`**, **`e2e-fedora.yml`** and **`e2e-arch.yml`**: On pull requests that touch the cluster, the cluster actions, devcontainer files, `.trivyignore.yaml` or these workflows, and on manual runs, each calls `e2e-gate.yml` to wait for `tests.yml` on the same commit. The gate checks every ten seconds and fails as soon as a job fails, times out or is cancelled. Its bootstrap job then runs the cluster actions with the Flux GitHub App's `FLUX_GITHUB_APP_*` secrets:
+  * **`workflows/e2e-ubuntu.yml`**, **`e2e-fedora.yml`** and **`e2e-arch.yml`**: On pull requests that touch the cluster, the cluster actions, devcontainer files or these workflows, and on manual runs, each calls `e2e-gate.yml` to wait for `tests.yml` on the same commit. The gate checks every ten seconds and fails as soon as a job fails, times out or is cancelled. Its bootstrap job then runs the cluster actions with the Flux GitHub App's `FLUX_GITHUB_APP_*` secrets:
     * **`bootstrap-ubuntu`**: Runs directly on an Ubuntu 26.04 runner. A manual run with the `zap` input checked then scans the web UIs with ZAP.
     * **`bootstrap-fedora`**: Starts a Fedora 44 Lima VM with firewalld on, loads it and runs there. Prints SELinux denials when the job fails.
     * **`bootstrap-arch`**: Starts an Arch Lima VM, upgrades it and reboots into the new kernel, turns on ufw, loads it and runs there. Prints ufw's rules and blocked packets when the job fails.
@@ -587,7 +596,6 @@
 * **`images/`**: One folder per image. `image-build` builds each `images/<name>/Containerfile` from the repository root and pushes it to Zot as `images/<name>`, tagged by `image_tag.py`, and as `latest`.
   * **`openbao-kmip-rotation/`**: The image CronJob `openbao-kmip-rotation` runs.
     * **`Containerfile`**: Copies `openbao_kmip_rotation.py` onto the Python base image and runs it as UID 65532.
-    * **`inputs`**: Lists `openbao_kmip_rotation.py`.
 
 ### Infrastructure
 
@@ -733,7 +741,7 @@
     * **`image-build.yaml`**: Builds one planned image, one action per step, in a pod with its own user namespace (`hostUsers: false`). Before fetching any credential it checks the source: Trivy for secrets, Bandit for Python security issues, Trivy for the Containerfile and the Kubernetes manifests, and kubeconform for the manifests' schemas, with Kubernetes and CRDs-catalog schemas. Images from `flux-system` skip the manifest checks, which `code-quality` runs on this repository. It builds from the repository root with rootless Buildah, passing the source's ref and commit as `REPO_REF` and `REPO_SHA`, then Trivy fails the image on a fixed HIGH or CRITICAL vulnerability in its OS or Python packages and on any secret in its files, environment or build history. It pushes the tag to Zot over verified TLS and points `latest` at the same manifest.
     * **`gateway-tls.yaml`**: Requests an HTTPRoute hostname through Gateway `internal-gateway`, verifying the edge certificate against `openbao-root-ca`, which the desktop intermediate chains to.
     * **`loki-logs.yaml`**: Checks that Loki returns log lines from a given `tekton-ci` pod within 2 minutes, querying over HTTPS verified against `openbao-root-ca`.
-    * **`manifests.yaml`**: Builds every Flux Kustomization with kustomize and substitutes `cluster-config` with `flux envsubst --strict`. It validates the result with kubeconform using Kubernetes schemas and the live cluster's CRD schemas. Trivy scans the rendered manifests using `.trivyignore.yaml`.
+    * **`manifests.yaml`**: Builds every Flux Kustomization with kustomize and substitutes `cluster-config` with `flux envsubst --strict`. It validates the result with kubeconform using Kubernetes schemas and the live cluster's CRD schemas. Trivy scans the rendered manifests using `infrastructure/tekton/tasks/.trivyignore.yaml`.
     * **`mtls-required.yaml`**: Checks that the server at a given URL refuses a client without a certificate.
     * **`postgres-database-applied.yaml`**: Waits until CNPG reports that a given Database is applied, with its database, schemas and extensions created.
     * **`prometheus-job-check.yaml`**: Checks that Prometheus has a recent series for a given `job` label, scraped by a monitor or pushed over OTLP, within 3 minutes, querying over HTTPS verified against `openbao-root-ca`. `core-test` runs it once per expected job, so a missing monitor or a silent push fails.
@@ -764,17 +772,25 @@
 
 * **`src/`**
   * **`src/bash/`**:
+    * **`cluster-config.sh`**: Reads one value from `infrastructure/cluster-config` with `kubectl`, without a cluster. `preflight.sh`, `kubectl-versions.sh`, `setup-firewall.sh` and `uninstall-cluster.sh` source it.
+    * **`delete-openbao-s3-users.sh`**: Runs `weed` on the SeaweedFS storage an uninstall keeps and deletes the `vault-*` S3 users the old OpenBao created. `uninstall-cluster.sh` runs it.
     * **`devcontainer.sh`**: Run by `just devcontainer`. Starts Pod `devcontainer` with workspace PV and PVC `devcontainer-workspace` on `DEVCONTAINER_HOST_PATH`, seeded from the image's clone. `stop` deletes the Pod, then runs `devcontainer-workspace.sh`, and `workspace` runs it alone.
     * **`devcontainer-workspace.sh`**: Refuses while the devcontainer Pod exists, asks, then deletes PV and PVC `devcontainer-workspace` and the files in `DEVCONTAINER_HOST_PATH`.
-    * **`preflight.sh`**: Runs read-only host readiness checks of tooling, `gh` auth, firewall state and LAN IP collisions. It prints the shortest dnf or apt commands that install or update each missing or mismatched tool, and runs `setup-firewall.sh --check` for the firewall.
+    * **`dump.sh`**: Run by `just dump`. Dumps a database from the primary pod, checks the archive with `pg_restore --list` and then moves it to its destination. The default is the user's data folder, and `--repo` uses `.local/dumps/`.
+    * **`install-commands.sh`**: Prints the shortest dnf or apt commands that install or update a host tool. `preflight.sh` and `kubectl-versions.sh` source it.
+    * **`install-tools.sh`**: Installs a devcontainer's CLIs at the versions cluster-config pins. `cluster` installs gh, uv, helm, kubectl, the CNPG plugin, flux, and DuckDB. `host` adds the Cilium CLI, OpenTofu, `weed`, and `okms`.
+    * **`kubectl-versions.sh`**: Checks that kubectl is within one minor version of k3s and that the cnpg plugin shares the CNPG operator's minor version. `preflight.sh` and `start-cluster.sh` run it.
+    * **`preflight.sh`**: Runs read-only host readiness checks of tooling, `gh` auth, firewall state and LAN IP collisions. It prints the install commands of each missing or mismatched tool, and runs `kubectl-versions.sh` and `setup-firewall.sh --check`.
+    * **`refresh-workstation-kubeconfig.sh`**: Copies k3s's server address and credentials into a workstation kubeconfig and keeps its contexts. It creates the file when it is missing. `start-cluster.sh` and the `k3s` role run it.
     * **`setup-firewall.sh`**: Applies the host firewall rules for Kubernetes and Cilium, with `firewalld` on Fedora/RHEL or `ufw` on Ubuntu/Debian and Arch. `--check` reads the same rules without changing them and names any that are missing.
-    * **`start-cluster.sh`**: Starts the k3s systemd unit, waits for the API, refreshes the credentials in `~/.kube/config` from `~/.kube/k3s.yaml` and waits for the node, then uncordons the node so the pods `stop-cluster.sh` drained are replaced with fresh CSI credential mounts. It checks that the in-cluster OpenBao unsealed itself, reactivates hibernated workloads, and runs `preflight.sh`'s version checks for kubectl and the cnpg plugin.
-    * **`status.sh`**: Reports Flux reconciliation, Prometheus alerts, node usage, pod requests, usage and phases, and CloudNativePG status and metrics. Takes section names as optional arguments.
+    * **`start-cluster.sh`**: Starts the k3s systemd unit, waits for the API, refreshes the credentials in `~/.kube/config` from `~/.kube/k3s.yaml` and waits for the node, then uncordons the node so the pods `stop-cluster.sh` drained are replaced with fresh CSI credential mounts. It checks that the in-cluster OpenBao unsealed itself, reactivates hibernated workloads, and runs `kubectl-versions.sh`.
     * **`stop-cluster.sh`**: Shuts the cluster down gracefully. It hibernates the CNPG cluster declaratively, waits for its pods to terminate, drains the node, and stops the k3s systemd unit. A pod that outlives a reboot would restart on an empty CSI credential directory.
-    * **`uninstall-cluster.sh`**: Tears down k3s and clears Cilium's persistent host files, the cluster's CA certificates in the system trust store, `.local/openbao` and the `terraform/openbao` state. When SeaweedFS's storage is kept, it runs `weed` on that storage after k3s is gone and deletes the `vault-*` S3 users the old OpenBao created. It asks for a reboot before reinstalling.
+    * **`tekton-run.sh`**: Creates a `core-test`, `code-quality` or `image-build` PipelineRun, waits for it, prints its pod logs and fails when it fails. `just core-test`, `just image-build` and the e2e workflows run it.
+    * **`uninstall-cluster.sh`**: Tears down k3s and clears Cilium's persistent host files, the cluster's CA certificates in the system trust store, `.local/openbao` and the `terraform/openbao` state. When SeaweedFS's storage is kept, it runs `delete-openbao-s3-users.sh` on that storage after k3s is gone. It asks for a reboot before reinstalling.
   * **`src/data_science_cluster/__init__.py`**: The project package and its `__version__`, which release-please bumps.
-  * **`src/data_science_cluster/image_tag.py`**: Prints the tag of the image in a given folder, a hash of the folder and of the files its `inputs` lists. `image-build` and `devcontainer.yml` both tag the cluster devcontainer with it, so the Zot and GHCR copies of one source share a tag.
+  * **`src/data_science_cluster/image_tag.py`**: Prints the tag of the image in a given folder, a hash of the folder and the files its Containerfile or Dockerfile copies. `image-build` and `devcontainer.yml` both tag the cluster devcontainer with it, so the Zot and GHCR copies of one source share a tag.
   * **`src/data_science_cluster/openbao_kmip_rotation.py`**: Issues a new KMIP certificate from OVHcloud KMS, restarts OpenBao on it, and deletes the old ones once OpenBao unseals. It restores the previous certificate when OpenBao stays sealed. CronJob `openbao-kmip-rotation` runs it.
+  * **`src/data_science_cluster/status.py`**: Reports Flux reconciliation, Prometheus alerts, node usage, pod requests, usage and phases, and CloudNativePG status and metrics. Takes section names as optional arguments.
 
 ### OpenTofu
 
@@ -785,17 +801,23 @@
 
 * **`tests/`**
   * **`bats/test_helper.bash`**: Restricts each script's `PATH` to test fakes and harmless system tools, then records each fake command call.
+  * **`bats/cluster-config.bats`**: Checks with the real `kubectl` that a patched value is read and that an unknown key fails.
+  * **`bats/devcontainer.bats`**: Checks that `start` keeps a running Pod and replaces a failed one, and that `stop` deletes it.
+  * **`bats/devcontainer-workspace.bats`**: Checks that a confirmed deletion empties the workspace, and that a declined one or a running devcontainer keeps it.
+  * **`bats/tekton-run.bats`**: Checks that the PipelineRun gets the requested revision, that its result becomes the exit status and that a revision containing YAML creates no PipelineRun.
   * **`bats/dump.bats`**: Runs a copy of `dump.sh` against a fake `kubectl`. It checks that a dump lands in the user's data folder, or in `.local/dumps/` with `--repo`, that an existing destination keeps its contents and that a dump that fails verification leaves no file.
   * **`bats/stop-cluster.bats`**: Checks hibernation, backup suspension, node draining, forced stop, and the already-inactive path.
   * **`bats/start-cluster.bats`**: Checks starting and resuming a hibernated cluster, reporting a sealed OpenBao or an unwritable kubeconfig, and, with the real kubectl, that the kubeconfig refresh keeps a Headlamp name and takes k3s's credentials.
   * **`bats/databases-bootstrap.bats`**: Runs the `read-archive` script from `databases-bootstrap.yaml` against a fake `aws`. It checks initdb for an empty archive, recovery for a completed base backup, and failure for WAL without a base backup, an unfinished base backup or an unreachable archive.
-  * **`bats/status.bats`**: Checks that a quiet cluster passes with one aligned row per sample, that a pending alert is listed and the run still passes, that a firing alert is listed and fails the run, that an unreachable Prometheus is reported and fails the run, and that the CloudNativePG report shows its Continuous Backup block last.
+  * **`bats/status.bats`**: Checks that a quiet cluster passes with one aligned row per sample, that a pending alert is listed and the run still passes, that a firing alert, an unready Kustomization, an unreachable Prometheus or an unavailable CloudNativePG report fails the run, and that the CloudNativePG report shows its Continuous Backup block last.
   * **`bats/preflight.bats`**: Checks missing-tool reporting and a successful preflight with matching pinned versions.
-  * **`bats/setup-firewall.bats`**: Checks Fedora firewalld setup, Ubuntu ufw setup and read-only failure reporting.
+  * **`bats/setup-firewall.bats`**: Checks Fedora firewalld setup, Ubuntu ufw setup, read-only reporting of missing firewalld and ufw rules, and the refusal of open high ports.
   * **`bats/uninstall-cluster.bats`**: Runs a copy of `uninstall-cluster.sh` in a temporary repo. It checks that an uninstall that cannot remove k3s keeps the OpenTofu state, and that a missing `weed` stops it before k3s is removed. With the real `weed` on a temporary SeaweedFS storage, it checks that the old OpenBao's `vault-*` S3 users are deleted and every other user stays.
+  * **`bats/uninstall-storage.bats`**: Answers `uninstall-cluster.sh`'s storage prompts in a simulated terminal. It checks that only the storage answered with `y` is deleted, and that an early end, a failed k3s uninstall, an overlapping path or a symlink keeps all of it.
   * **`prometheus/tetragon.yaml`** tests first-event alerting, expiry, expected reads, canary isolation, shell exceptions and reduced policy coverage.
   * **`opentofu/openbao.tftest.hcl`**: Mocked-provider tests of `terraform/openbao`'s roles, policies, TTLs and PKI generations, run by `tofu test` in the `opentofu-unit` job.
-  * **`pytest/conftest.py`**: Adds `.venv/bin` to `PATH` and stops if `kubectl` or `ansible-playbook` is missing.
-  * **`pytest/test_image_tag.py`**: Checks that `image_tag.py` gives a new tag when an image's file or listed input changes, keeps it otherwise, and fails on a missing input.
-  * **`pytest/test_network_policy.py`**: Checks that the rendered network policies admit the connections the manifests need and refuse others.
-  * **`pytest/test_openbao_credential_output.py`**: Checks that the `openbao` role prints new credentials, even when provisioning fails.
+  * **`python/conftest.py`**: Adds `.venv/bin` to `PATH` and stops if `kubectl` or `ansible-playbook` is missing.
+  * **`python/test_image_tag.py`**: Checks that `image_tag.py` gives a new tag when an image's file or copied file changes, keeps it otherwise, and fails when a copied file is missing.
+  * **`python/test_network_policy.py`**: Checks that the rendered network policies admit the connections the manifests need and refuse others.
+  * **`python/test_openbao_credential_output.py`**: Checks that the `openbao` role prints new credentials, even when provisioning fails.
+  * **`python/test_openbao_kmip_rotation.py`**: Runs `openbao_kmip_rotation.py` against simulated OVHcloud and Kubernetes APIs. It checks that a rotation replaces the certificate, and that a sealed OpenBao or an unsigned certificate leaves the old one in use.

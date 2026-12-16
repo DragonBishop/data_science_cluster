@@ -74,8 +74,8 @@ Dependency columns identify the host tools and cluster state needed by each invo
 
 | Signature | Effect and execution context | Required dependencies | Optional dependencies / alternatives |
 | --- | --- | --- | --- |
-| `just start` | Start k3s, uncordon the node, check OpenBao, wake PostgreSQL, resume backups and check versions | `kubectl`, `kubectl-cnpg`, `systemctl`, `sudo` | — |
-| `just status [flux] [alerts] [resources] [database]` | Run all health checks by default or specific checks by name | `kubectl`, `kubectl-cnpg`, `flux`, Prometheus pod with `promtool` | — |
+| `just start` | Start k3s, uncordon the node, check OpenBao, wake PostgreSQL, resume backups and check versions | `kubectl`, `kubectl-cnpg`, `helm`, `systemctl`, `sudo` | — |
+| `just status [flux] [alerts] [resources] [database]` | Run all health checks by default or specific checks by name | `python3`, `kubectl`, `kubectl-cnpg`, `flux`, Prometheus pod with `promtool` | — |
 | `just gateway-status` | Show the Cilium GatewayClass, shared Gateway and all HTTP/TCP routes | `kubectl`, authorized Kubernetes credentials | — |
 | `just render <name> <path> [<flux args...>]` | Render a local Flux Kustomization using its cluster definition | `flux`, `kubectl` | — |
 | `just reconcile [<name>]` | Reconcile a Kustomization. Defaults to `flux-system`. | `flux`, authorized Kubernetes credentials | — |
@@ -134,7 +134,7 @@ kubectl get pods -A --no-headers | fzf | awk '{print "-n", $1, $2}' | xargs kube
 | `just setup` | Run `install`, then `git-setup` | `uv`, Git | — |
 | `just install` | Install locked dependency groups and extras | `uv` | — |
 | `just update` | Update dependencies and lockfile | `uv` | — |
-| `just test-bash` | Run the shell-script Bats suite | `bats`, `weed` | — |
+| `just test-bash` | Run the Bats suite for the scripts and `status.py` | `bats`, `kubectl`, `python3`, `weed` | — |
 | `just git-setup` | Initialize Git if needed and install pre-commit hooks | Git, `uv` | — |
 
 The direct test command is `bats tests/bats`.
@@ -216,7 +216,7 @@ For example, `just bootstrap --tags opentofu -e opentofu_binary=/usr/local/bin/t
 With no arguments, `just status` runs all checks. Pass `flux`, `alerts`, `resources`, or `database` to run specific checks. For example, run the script directly to check alerts and the database:
 
 ```sh
-./src/bash/status.sh alerts database
+python3 src/data_science_cluster/status.py alerts database
 ```
 
 The command returns non-zero for a failed health check, an unready Flux Kustomization, or an unexpected firing Prometheus alert. The alerts check excludes `Watchdog`, `InfoInhibitor` and the informational `TetragonCanary`. Unexpected infrastructure shells appear as `UnexpectedInfrastructureShell`.

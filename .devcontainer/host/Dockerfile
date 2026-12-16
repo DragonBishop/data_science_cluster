@@ -32,7 +32,7 @@ ADD https://raw.githubusercontent.com/${REPOSITORY}/${REPO_REF}/clusters/local/f
 RUN awk '/^  [A-Z0-9_]+: / { key = $1; sub(/:$/, "", key); value = $2; gsub(/"/, "", value); print key "=" value }' \
       /tmp/cluster-config/versions.yaml /tmp/cluster-config/devcontainer-versions.yaml > /tmp/cluster-config.env
 
-ADD --chmod=0755 https://raw.githubusercontent.com/${REPOSITORY}/${REPO_REF}/.devcontainer/install-tools.sh \
+ADD --chmod=0755 https://raw.githubusercontent.com/${REPOSITORY}/${REPO_REF}/src/bash/install-tools.sh \
     /tmp/install-tools.sh
 RUN /tmp/install-tools.sh host \
  && uv python install "$(cat /tmp/.python-version)"

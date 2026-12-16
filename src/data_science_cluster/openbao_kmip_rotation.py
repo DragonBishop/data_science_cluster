@@ -10,129 +10,154 @@ from datetime import date
 from pathlib import Path
 from urllib.parse import urlencode, urlsplit
 
-LOGIN = Path("/etc/okms-rotation")
-SERVICE_ACCOUNT = Path("/var/run/secrets/kubernetes.io/serviceaccount")
-OPENBAO_NAMESPACE = "https://kubernetes.default.svc/api/v1/namespaces/openbao"
+LOGIN_DIRECTORY = Path("/etc/okms-rotation")
+SERVICE_ACCOUNT_DIRECTORY = Path("/var/run/secrets/kubernetes.io/serviceaccount")
+OPENBAO_NAMESPACE_URL = "https://kubernetes.default.svc/api/v1/namespaces/openbao"
 
 
 class RequestError(Exception):
+    """An HTTP response with an error status."""
+
     def __init__(self, status, message):
         super().__init__(message)
         self.status = status
 
 
-def read_login(name):
-    return (LOGIN / name).read_text().strip()
+def read_login_file(name):
+    """Return one value from the mounted Secret openbao-kmip-rotation."""
+    return (LOGIN_DIRECTORY / name).read_text().strip()
 
 
-def send(method, url, headers, body=None, context=None):
-    parts = urlsplit(url)
-    connection = http.client.HTTPSConnection(parts.netloc, timeout=30, context=context)
-    connection.request(method, parts.path, body=body, headers=headers)
+def send_request(method, url, headers, body=None, context=None):
+    """Return the response's decoded JSON and headers, or raise RequestError."""
+    url_parts = urlsplit(url)
+    connection = http.client.HTTPSConnection(
+        url_parts.netloc, timeout=30, context=context
+    )
+    connection.request(method, url_parts.path, body=body, headers=headers)
     response = connection.getresponse()
-    payload = response.read()
+    response_body = response.read()
     connection.close()
     if response.status >= 400:
         raise RequestError(
             response.status,
-            f"{method} {url} returned {response.status}: {payload.decode()}",
+            f"{method} {url} returned {response.status}: {response_body.decode()}",
         )
-    return (json.loads(payload) if payload else None), response.headers
+    return (json.loads(response_body) if response_body else None), response.headers
 
 
-def ovh_token():
+def get_ovh_token():
+    """Return an access token for OVHcloud's API."""
     form = {
         "grant_type": "client_credentials",
         "scope": "all",
-        "client_id": read_login("client-id"),
-        "client_secret": read_login("client-secret"),
+        "client_id": read_login_file("client-id"),
+        "client_secret": read_login_file("client-secret"),
     }
     headers = {"Content-Type": "application/x-www-form-urlencoded"}
-    response, _ = send("POST", read_login("token-url"), headers, urlencode(form))
+    response, _ = send_request(
+        "POST", read_login_file("token-url"), headers, urlencode(form)
+    )
     return response["access_token"]
 
 
-def ovh(method, url, token, body=None):
+def request_ovh_credentials(method, token, path="", body=None):
+    """Send a request to the OVHcloud KMS credentials API and return its JSON."""
+    url = read_login_file("credentials-url") + path
     headers = {"Authorization": f"Bearer {token}", "Content-Type": "application/json"}
-    response, _ = send(method, url, headers, json.dumps(body) if body else None)
+    response, _ = send_request(method, url, headers, json.dumps(body) if body else None)
     return response
 
 
-# OVHcloud sends X-Pagination-Cursor-Next while more pages remain
-def ovh_list(url, token):
+def list_seal_credentials(token):
+    """Return OpenBao's KMIP credentials from every page OVHcloud sends."""
+    url = read_login_file("credentials-url")
     headers = {"Authorization": f"Bearer {token}"}
-    items, response_headers = send("GET", url, headers)
+    credentials, response_headers = send_request("GET", url, headers)
     while cursor := response_headers.get("X-Pagination-Cursor-Next"):
-        page, response_headers = send(
+        page, response_headers = send_request(
             "GET", url, headers | {"X-Pagination-Cursor": cursor}
         )
-        items += page
-    return items
-
-
-def kubernetes(method, path, body=None):
-    headers = {
-        "Authorization": f"Bearer {(SERVICE_ACCOUNT / 'token').read_text()}",
-        "Content-Type": "application/merge-patch+json",
-    }
-    context = ssl.create_default_context(cafile=SERVICE_ACCOUNT / "ca.crt")
-    data = json.dumps(body) if body else None
-    response, _ = send(method, f"{OPENBAO_NAMESPACE}/{path}", headers, data, context)
-    return response
-
-
-def seal_credentials(credentials_url, token):
+        credentials += page
     return [
         credential
-        for credential in ovh_list(credentials_url, token)
+        for credential in credentials
         if credential["name"].startswith("openbao-unseal-")
     ]
 
 
-def create_credential(credentials_url, token):
+def create_credential(token):
+    """Request a 30-day KMIP certificate and return its ID and private key."""
     body = {
         "name": f"openbao-unseal-{date.today()}",
         "description": "OpenBao KMIP seal",
-        "identityURNs": [read_login("identity-urn")],
+        "identityURNs": [read_login_file("identity-urn")],
         "validity": 30,
         "certificateType": "ECDSA",
     }
-    return ovh("POST", credentials_url, token, body)
+    return request_ovh_credentials("POST", token, body=body)
 
 
-def wait_for_certificate(credential_url, token):
+def wait_for_certificate(credential, token):
+    """Return the signed certificate as Secret data, or exit when OVHcloud does not sign it."""
     for _ in range(30):
-        credential = ovh("GET", credential_url, token)
-        if credential["status"] in ("READY", "ERROR"):
+        issued_credential = request_ovh_credentials(
+            "GET", token, f"/{credential['id']}"
+        )
+        if issued_credential["status"] == "READY":
+            return {
+                "tls.crt": encode_base64(issued_credential["certificatePEM"]),
+                "tls.key": encode_base64(credential["privateKeyPEM"]),
+            }
+        if issued_credential["status"] == "ERROR":
             break
         time.sleep(5)
-    return credential.get("certificatePEM")
+    sys.exit(f"❌ OVHcloud did not sign certificate {credential['id']}.")
 
 
-def read_seal_certificate():
-    data = kubernetes("GET", "secrets/openbao-seal")["data"]
-    return data["tls.crt"], data["tls.key"]
+def delete_credentials(credentials, token):
+    """Delete the given credentials from OVHcloud KMS."""
+    for credential in credentials:
+        request_ovh_credentials("DELETE", token, f"/{credential['id']}")
 
 
-def write_seal_certificate(certificate, key):
-    body = {"data": {"tls.crt": certificate, "tls.key": key}}
-    kubernetes("PATCH", "secrets/openbao-seal", body)
-
-
-def encode(pem):
+def encode_base64(pem):
+    """Return the PEM text encoded for a Secret's data."""
     return base64.b64encode(pem.encode()).decode()
 
 
-def openbao_pod():
+def request_kubernetes(method, path, body=None):
+    """Send a request to the openbao namespace's API and return its JSON."""
+    headers = {
+        "Authorization": f"Bearer {(SERVICE_ACCOUNT_DIRECTORY / 'token').read_text()}",
+        "Content-Type": "application/merge-patch+json",
+    }
+    context = ssl.create_default_context(cafile=SERVICE_ACCOUNT_DIRECTORY / "ca.crt")
+    data = json.dumps(body) if body else None
+    response, _ = send_request(
+        method, f"{OPENBAO_NAMESPACE_URL}/{path}", headers, data, context
+    )
+    return response
+
+
+def read_seal_certificate():
+    """Return the certificate and key OpenBao currently uses."""
+    data = request_kubernetes("GET", "secrets/openbao-seal")["data"]
+    return {"tls.crt": data["tls.crt"], "tls.key": data["tls.key"]}
+
+
+def get_openbao_pod():
+    """Return Pod openbao-0, or None while it does not exist."""
     try:
-        return kubernetes("GET", "pods/openbao-0")
+        return request_kubernetes("GET", "pods/openbao-0")
     except RequestError as error:
         if error.status == 404:
             return None
         raise
 
 
-def is_ready(pod):
+def is_pod_ready(pod):
+    """Return whether the Pod's Ready condition is True."""
     conditions = pod.get("status", {}).get("conditions", [])
     return any(
         condition["type"] == "Ready" and condition["status"] == "True"
@@ -140,51 +165,47 @@ def is_ready(pod):
     )
 
 
-# The readiness probe runs bao status, which fails while sealed
 def restart_openbao():
-    old_uid = openbao_pod()["metadata"]["uid"]
-    kubernetes("DELETE", "pods/openbao-0")
+    """Replace Pod openbao-0 and return whether it became ready.
+
+    The readiness probe runs bao status, which fails while OpenBao is sealed.
+    """
+    old_pod_uid = get_openbao_pod()["metadata"]["uid"]
+    request_kubernetes("DELETE", "pods/openbao-0")
     for _ in range(60):
         time.sleep(5)
-        pod = openbao_pod()
-        if pod and pod["metadata"]["uid"] != old_uid and is_ready(pod):
+        pod = get_openbao_pod()
+        if pod and pod["metadata"]["uid"] != old_pod_uid and is_pod_ready(pod):
             return True
     return False
 
 
+def unseal_openbao_with(certificate):
+    """Restart OpenBao on the certificate and return whether it unsealed."""
+    request_kubernetes("PATCH", "secrets/openbao-seal", {"data": certificate})
+    return restart_openbao()
+
+
 def main():
-    if not (LOGIN / "client-id").exists():
-        print(
-            "Secret openbao-kmip-rotation is absent, so this cluster uses the static seal."
-        )
+    """Rotate the certificate, or restore the old one when OpenBao stays sealed."""
+    if not (LOGIN_DIRECTORY / "client-id").exists():
+        print("Secret openbao-kmip-rotation is absent. This cluster has a static seal.")
         return
-    credentials_url = read_login("credentials-url")
-    token = ovh_token()
 
-    previous_credentials = seal_credentials(credentials_url, token)
-    credential = create_credential(credentials_url, token)
-    credential_url = f"{credentials_url}/{credential['id']}"
-    certificate = wait_for_certificate(credential_url, token)
-    if not certificate:
-        sys.exit(f"❌ OVHcloud did not sign certificate {credential['id']}.")
+    token = get_ovh_token()
+    old_credentials = list_seal_credentials(token)
+    new_credential = create_credential(token)
+    new_certificate = wait_for_certificate(new_credential, token)
+    old_certificate = read_seal_certificate()
 
-    previous_certificate, previous_key = read_seal_certificate()
-    write_seal_certificate(encode(certificate), encode(credential["privateKeyPEM"]))
-    if not restart_openbao():
-        print(
-            f"❌ OpenBao did not unseal with certificate {credential['id']}. Restoring the previous one.",
-            file=sys.stderr,
-        )
-        write_seal_certificate(previous_certificate, previous_key)
-        restart_openbao()
-        ovh("DELETE", credential_url, token)
+    if not unseal_openbao_with(new_certificate):
+        print("❌ OpenBao did not unseal. Restoring the previous certificate.")
+        unseal_openbao_with(old_certificate)
+        delete_credentials([new_credential], token)
         sys.exit(1)
 
-    for previous in previous_credentials:
-        ovh("DELETE", f"{credentials_url}/{previous['id']}", token)
-    print(
-        f"✅ OpenBao unsealed with certificate {credential['id']}. Deleted the previous certificates."
-    )
+    delete_credentials(old_credentials, token)
+    print(f"✅ OpenBao unsealed with certificate {new_credential['id']}.")
 
 
 if __name__ == "__main__":

@@ -9,7 +9,7 @@ isolate_path() {
     REPO_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
     export REPO_ROOT
     mkdir -p "$bin"
-    for tool in bash awk sed grep sort head tail tr cat cut mktemp dirname basename rm chmod base64 install env stat kill sleep test mkdir mv realpath date; do
+    for tool in bash awk sed grep sort head tail tr cat cut mktemp dirname basename rm chmod base64 install env stat kill sleep test mkdir mv ln realpath date python3; do
         ln -s "$(type -P "$tool")" "$bin/$tool"
     done
     export PATH="$bin"

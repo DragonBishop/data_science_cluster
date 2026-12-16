@@ -2,7 +2,7 @@
 ansible:
   cfg:
     defaults:
-      collections_path: ${MOLECULE_PROJECT_DIRECTORY}/../../..:~/.config/ansible/collections
+      collections_path: ${MOLECULE_PROJECT_DIRECTORY}/../../..:~/.config/ansible/collections:~/.ansible/collections
   executor:
     args:
       ansible_playbook:

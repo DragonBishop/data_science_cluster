@@ -4,12 +4,10 @@
 #
 set -euo pipefail
 
+# shellcheck source=src/bash/cluster-config.sh
+source "$(dirname "${BASH_SOURCE[0]}")/cluster-config.sh"
+
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-storage_to_remove=()
-keep_seaweedfs=true
-seaweedfs_path=""
-weed_binary=""
-local_seaweedfs_pid=""
 
 acquire_sudo() {
     if ! sudo -v; then
@@ -18,18 +16,17 @@ acquire_sudo() {
     fi
 }
 
+# Prompts on stderr, since main captures the chosen paths
 select_persistent_storage() {
     [[ -t 0 && -t 2 ]] || return 0
 
     local -a paths=() selected=()
-    local config="$REPO_ROOT/infrastructure/cluster-config/storage.yaml"
     local store key path answer
 
-    echo "Deleting SeaweedFS removes all buckets, including database backups, Loki logs and Zot images."
+    echo "Deleting SeaweedFS removes all buckets, including database backups, Loki logs and Zot images." >&2
     for store in SEAWEEDFS PROMETHEUS ALERTMANAGER LOKI ALLOY DEVCONTAINER; do
         key="${store}_HOST_PATH"
-        # An empty local patch lets kubectl read the file without a cluster.
-        if ! path=$(kubectl patch --local -f "$config" --type=merge -p '{}' -o "jsonpath={.data.$key}") ||
+        if ! path=$(get_cluster_config_value "$key") ||
             ! is_storage_path "$path" "${paths[@]}"; then
             echo "⚠️  Invalid or overlapping storage path for $key. Preserving persistent data." >&2
             return 0
@@ -39,16 +36,15 @@ select_persistent_storage() {
         read -r -p "Permanently delete local $store storage [$path]? [y/N] " answer || return 0
         [[ $answer == [yY] ]] || continue
         selected+=("$path")
-        [[ $store == SEAWEEDFS ]] && keep_seaweedfs=false
     done
-    storage_to_remove=("${selected[@]}")
+    printf '%s\n' "${selected[@]}"
 }
 
 is_storage_path() {
     local path="$1" other
     shift
 
-    # Require a specific absolute directory and reject symlinks and parent references.
+    # Rejects top-level paths, symlinks and parent references
     [[ $path == /*/*/* && $path != *[[:cntrl:]]* ]] || return 1
     [[ $path == "$(sudo realpath -m -- "$path")" ]] || return 1
 
@@ -58,80 +54,21 @@ is_storage_path() {
     return 0
 }
 
-prepare_s3_user_cleanup() {
-    [[ $keep_seaweedfs == true ]] || return 0
-
-    seaweedfs_path=$(kubectl patch --local -f "$REPO_ROOT/infrastructure/cluster-config/storage.yaml" --type=merge -p '{}' -o 'jsonpath={.data.SEAWEEDFS_HOST_PATH}')
-    if ! weed_binary=$(command -v weed); then
+require_weed() {
+    if ! command -v weed >/dev/null; then
         echo "❌ ERROR: weed is missing. It removes this OpenBao's S3 users from the SeaweedFS storage you keep."
         echo "   Install it as docs/INSTALLATION.md describes, then run 'just uninstall' again."
         exit 1
     fi
 }
 
-# Only weed runs as the storage's owner, and the log stays this user's temp file.
-# shellcheck disable=SC2024
-start_local_seaweedfs() {
-    [[ $keep_seaweedfs == true ]] || return 0
-    local data="$seaweedfs_path/seaweedfs-all-in-one-data"
-    sudo test -d "$data" || return 0
-
-    local owner log user_list attempt
-    owner=$(sudo stat -c %u "$data")
-    log=$(mktemp)
-    echo "🗄️  Starting SeaweedFS on its kept storage (log: $log)..."
-    # The filer keeps its store in the working directory, as in the pod
-    sudo -u "#$owner" env -C "$data" "$weed_binary" server -dir="$data" -filer -ip=127.0.0.1 \
-        -master.port=19333 -master.peers=none -master.resumeState=false -volume.port=18080 -filer.port=18888 >> "$log" 2>&1 &
-    local_seaweedfs_pid=$!
-
-    for ((attempt = 1; attempt <= 60; attempt++)); do
-        user_list=$("$weed_binary" shell -master=127.0.0.1:19333 -filer=127.0.0.1:18888 <<< "s3.user.list" 2>> "$log") || user_list=""
-        [[ $user_list =~ (^|$'\n')\[ ]] && return 0
-        sleep 1
-    done
-
-    echo "❌ ERROR: SeaweedFS did not start on $data within 60 seconds. See $log."
-    return 1
-}
-
-delete_old_openbao_s3_users() {
-    [[ -n $local_seaweedfs_pid ]] || return 0
-
-    local user_list remaining_list delete_commands=""
-    user_list=$("$weed_binary" shell -master=127.0.0.1:19333 -filer=127.0.0.1:18888 <<< "s3.user.list")
-    remaining_list="$user_list"
-    while [[ $remaining_list =~ \"name\":\ *\"(vault-[^\"]+)\" ]]; do
-        delete_commands+="s3.user.delete -name ${BASH_REMATCH[1]}"$'\n'
-        remaining_list="${remaining_list#*"${BASH_REMATCH[0]}"}"
-    done
-    [[ -n $delete_commands ]] || return 0
-
-    echo "🧹 Deleting the S3 users this OpenBao created from SeaweedFS..."
-    "$weed_binary" shell -master=127.0.0.1:19333 -filer=127.0.0.1:18888 <<< "$delete_commands"
-    user_list=$("$weed_binary" shell -master=127.0.0.1:19333 -filer=127.0.0.1:18888 <<< "s3.user.list")
-    if [[ $user_list == *'"name":"vault-'* ]]; then
-        echo "❌ ERROR: SeaweedFS still has S3 users from this OpenBao: $user_list"
-        return 1
-    fi
-}
-
-stop_local_seaweedfs() {
-    [[ -n $local_seaweedfs_pid ]] || return 0
-
-    echo "🛑 Stopping SeaweedFS..."
-    sudo kill "$local_seaweedfs_pid"
-    wait "$local_seaweedfs_pid" || true
-    local_seaweedfs_pid=""
-}
-
 clear_selected_storage() {
-    local path
-    for path in "${storage_to_remove[@]}"; do
+    local storage_to_remove="$1" path
+    while IFS= read -r path; do
         sudo test -d "$path" || continue
         echo "🧹 Clearing persistent data in $path..."
         sudo find "$path" -xdev -mindepth 1 -delete
-    done
+    done <<< "$storage_to_remove"
 }
 
 uninstall_k3s() {
@@ -153,7 +90,7 @@ uninstall_k3s() {
 clear_cilium_host_files() {
     echo "🧹 Clearing Cilium files that persist across reboots..."
     sudo rm -f /etc/cni/net.d/05-cilium.conflist
-    # Restore the CNI configs Cilium set aside
+    # Cilium sets other CNI configs aside
     if [ -d /etc/cni/net.d ]; then
         sudo find /etc/cni/net.d -name '*.cilium_bak' -exec sh -c 'mv "$1" "${1%.cilium_bak}"' _ {} \;
     fi
@@ -204,7 +141,7 @@ remove_gateway_hosts() {
 }
 
 remove_inotify_limits() {
-    sudo rm -f /etc/sysctl.d/90-data-science-cluster-inotify.conf
+    sudo rm -f /etc/sysctl.d/99-zz-data-science-cluster-inotify.conf
 }
 
 clear_openbao_cache() {
@@ -229,9 +166,15 @@ report_summary() {
 }
 
 main() {
+    local storage_to_remove seaweedfs_path keep_seaweedfs=true
     acquire_sudo
-    select_persistent_storage
-    prepare_s3_user_cleanup
+    storage_to_remove=$(select_persistent_storage)
+    seaweedfs_path=$(get_cluster_config_value SEAWEEDFS_HOST_PATH)
+    if grep -qxF -- "$seaweedfs_path" <<< "$storage_to_remove"; then
+        keep_seaweedfs=false
+    fi
+    [[ $keep_seaweedfs == false ]] || require_weed
+
     uninstall_k3s
     remove_gateway_hosts
     clear_cilium_host_files
@@ -242,12 +185,8 @@ main() {
     clear_openbao_cache
     clear_postgres_ca
     clear_terraform_state
-    # A failed user cleanup still stops SeaweedFS
-    trap stop_local_seaweedfs EXIT
-    start_local_seaweedfs
-    delete_old_openbao_s3_users
-    stop_local_seaweedfs
-    clear_selected_storage
+    [[ $keep_seaweedfs == false ]] || "$REPO_ROOT/src/bash/delete-openbao-s3-users.sh" "$seaweedfs_path"
+    clear_selected_storage "$storage_to_remove"
 
     report_summary
 }
