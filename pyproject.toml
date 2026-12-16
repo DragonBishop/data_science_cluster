@@ -69,5 +69,5 @@ exclude-newer-package = { pgiscluster = false }
 default-groups = ["dev"]
 
 [tool.pytest.ini_options]
-testpaths = ["tests/pytest"]
+testpaths = ["tests/python"]
 addopts = ["--import-mode=importlib"]
