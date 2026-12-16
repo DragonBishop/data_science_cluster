@@ -4,7 +4,8 @@
   ansible.posix.sysctl:
     name: "{{ item.key }}"
     value: "{{ item.value }}"
-    sysctl_file: /etc/sysctl.d/90-data-science-cluster-inotify.conf
+    # Sorts after other 99- files
+    sysctl_file: /etc/sysctl.d/99-zz-data-science-cluster-inotify.conf
     sysctl_set: true
   loop: "{{ k3s_inotify_limits | dict2items }}"
   loop_control:
