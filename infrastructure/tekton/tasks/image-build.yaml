@@ -44,6 +44,10 @@ spec:
   # Rootless allows Buildah 1.44+ to mount its build-context overlay
   stepTemplate:
     workingDir: $(workspaces.source.path)
+    # Kubernetes reserves the sum of every step's request
+    computeResources:
+      requests:
+        memory: ${IMAGE_BUILD_STEP_MEM_REQUEST}
     securityContext:
       runAsUser: 1000
     env:
