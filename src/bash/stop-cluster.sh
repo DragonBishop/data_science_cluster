@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 #
-# stop-cluster.sh: Hibernates CloudNativePG cluster and stops k3s.
+# stop-cluster.sh: Hibernates PostgreSQL, drains the node and stops k3s.
+# Usage: stop-cluster.sh [--force]
 #
 set -uo pipefail
 
@@ -180,7 +181,6 @@ stop_k3s() {
         echo "   (or: sudo k3s-killall.sh)"
         exit 1
     fi
-    # disable --now blocks until systemd confirms the unit has stopped.
     echo "💤 k3s deactivated."
 }
 

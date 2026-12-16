@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
-# Refresh the workstation's k3s credentials without replacing client metadata.
+#
+# refresh-workstation-kubeconfig.sh: Refreshes the k3s credentials in a kubeconfig and keeps its other settings.
+# Usage: refresh-workstation-kubeconfig.sh WORKSTATION_KUBECONFIG
+#
 set -euo pipefail
 
 if [ "$#" -ne 1 ]; then
