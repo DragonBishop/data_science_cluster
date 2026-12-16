@@ -17,12 +17,34 @@
 *.tfvars
 .terraform/
 
+# Environment files, which can hold secrets
+.env
+.envrc
+
 # Python tooling
 .venv/
 __pycache__/
+.pytest_cache/
+.ruff_cache/
+.rumdl_cache/
+dist/
 
-# Editor settings
+# Coverage reports
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+lcov.info
+
+# Notebooks and scratch files
+.ipynb_checkpoints/
+[Uu]ntitled*
+scratch*
+
+# Editor and desktop files
 .vscode/*
+*~
+.directory
 
 # Ansible collections other than this one
 ansible/ansible_collections/*

@@ -22,8 +22,8 @@ jobs:
       release-files-only: ${{ steps.release-files.outputs.only }}
       no-cluster-files: ${{ steps.cluster-files.outputs.none }}
     env:
-      RELEASE_FILES: '\.release-please-manifest\.json|docs/CHANGELOG\.md|src/data_science_cluster/__init__\.py|ansible/ansible_collections/dragonbishop/cluster/(galaxy\.yml|CHANGELOG\.md)'
-      CLUSTER_PATHS: '^(ansible|clusters|infrastructure|apps|terraform|src|images|\.devcontainer|\.github/actions/cluster-[a-z-]+)/|^(ansible\.cfg|pyproject\.toml|uv\.lock|\.trivyignore\.yaml|\.github/workflows/(tests|pr-scope|e2e-[a-z]+)\.yml)$'
+      RELEASE_FILES: '\.github/\.release-please-manifest\.json|docs/CHANGELOG\.md|src/data_science_cluster/__init__\.py|ansible/ansible_collections/dragonbishop/cluster/(galaxy\.yml|CHANGELOG\.md)'
+      CLUSTER_PATHS: '^(ansible|clusters|infrastructure|apps|terraform|src|images|\.devcontainer|\.github/actions/cluster-[a-z-]+)/|^(ansible\.cfg|pyproject\.toml|uv\.lock|\.github/workflows/(tests|pr-scope|e2e-[a-z]+)\.yml)$'
     steps:
       - name: List the files the pull request changes
         if: github.event_name == 'pull_request'

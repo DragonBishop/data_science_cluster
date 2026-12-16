@@ -53,7 +53,7 @@ jobs:
       - run: |
           # renovate: datasource=docker depName=renovate/renovate
           docker run --rm -v "$PWD:/mnt:ro" -w /mnt renovate/renovate:45.16.1 \
-            renovate-config-validator --strict renovate.json
+            renovate-config-validator --strict .github/renovate.json
   zizmor:
     runs-on: ubuntu-latest
     steps:
@@ -78,5 +78,5 @@ jobs:
           trivy_version="$(yq '.data.TRIVY_VERSION' infrastructure/cluster-config/versions.yaml)"
           for path in terraform/openbao .devcontainer images; do
             docker run --rm -v "$PWD:/mnt:ro" -w /mnt "aquasec/trivy:$trivy_version" \
-              config --quiet --skip-check-update --exit-code 1 --ignorefile .trivyignore.yaml "$path"
+              config --quiet --skip-check-update --exit-code 1 --ignorefile infrastructure/tekton/tasks/.trivyignore.yaml "$path"
           done

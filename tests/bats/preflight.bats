@@ -3,6 +3,8 @@
 load test_helper
 
 setup() {
+    REAL_KUBECTL=$(type -P kubectl)
+    export REAL_KUBECTL
     isolate_path
     fake_host_commands
     os_release fedora fedora
@@ -18,10 +20,7 @@ case "$*" in
         printf 'Client Version: %s\n' "$kubectl_version"
         ;;
     'cnpg version') printf 'Version:1.0.0\n' ;;
-    kustomize\ *)
-        cat "$REPO_ROOT/infrastructure/cluster-config/versions.yaml" \
-            "$REPO_ROOT/infrastructure/cluster-config/networking.yaml"
-        ;;
+    kustomize\ *|patch\ --local\ *) exec "$REAL_KUBECTL" "$@" ;;
 esac
 EOF
     fake helm <<'EOF'

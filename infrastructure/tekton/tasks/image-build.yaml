@@ -44,6 +44,10 @@ spec:
   # Rootless allows Buildah 1.44+ to mount its build-context overlay
   stepTemplate:
     workingDir: $(workspaces.source.path)
+    # Kubernetes reserves the sum of every step's request
+    computeResources:
+      requests:
+        memory: ${IMAGE_BUILD_STEP_MEM_REQUEST}
     securityContext:
       runAsUser: 1000
     env:
@@ -258,8 +262,8 @@ spec:
         set -eu
         set -- --input /var/tmp/image
         # Other repositories may not have one
-        if [ -f .trivyignore.yaml ]; then
-          set -- --ignorefile .trivyignore.yaml "$@"
+        if [ -f infrastructure/tekton/tasks/.trivyignore.yaml ]; then
+          set -- --ignorefile infrastructure/tekton/tasks/.trivyignore.yaml "$@"
         fi
         trivy image --quiet --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed --scanners vuln "$@"
 

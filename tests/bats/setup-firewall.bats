@@ -3,6 +3,8 @@
 load test_helper
 
 setup() {
+    REAL_KUBECTL=$(type -P kubectl)
+    export REAL_KUBECTL
     isolate_path
     fake_host_commands
     os_release fedora fedora
@@ -10,13 +12,14 @@ setup() {
 exit 0
 EOF
     fake kubectl <<'EOF'
-cat "$REPO_ROOT/infrastructure/cluster-config/networking.yaml"
+exec "$REAL_KUBECTL" "$@"
 EOF
     # A failing query is a missing rule
     fake firewall-cmd <<'EOF'
 case "$*" in
     --get-zone-of-interface=*) printf 'public\n' ;;
     '--zone=public --list-all') printf 'public (active)\n  target: DROP\n' ;;
+    '--zone=public --list-ports') printf '%s\n' "${LAN_PORTS:-443/tcp 5432/tcp}" ;;
     '--permanent --get-policies') printf '%s\n' "${POLICIES:-}" ;;
     *--query-*) exit "${QUERY_EXIT:-0}" ;;
 esac
@@ -73,6 +76,37 @@ EOF
     assert_no_call '--set-'
     assert_no_call '--new-policy'
     assert_no_call '--reload'
+}
+
+@test "firewall check finds the Cilium rules ufw lists" {
+    fake ufw <<'EOS'
+cat <<'STATUS'
+Status: active
+
+To                         Action      From
+--                         ------      ----
+Anywhere on cilium_host    ALLOW IN    Anywhere                   # cilium cilium_host
+Anywhere on cilium_net     ALLOW IN    Anywhere                   # cilium cilium_net
+Anywhere on lxc+           ALLOW IN    Anywhere                   # cilium lxc+
+STATUS
+EOS
+    source "$REPO_ROOT/src/bash/setup-firewall.sh"
+
+    run list_missing_ufw_rules
+
+    [[ $output != *"ALLOW IN on cilium_host"* ]]
+    [[ $output != *"ALLOW IN on cilium_net"* ]]
+    [[ $output != *"ALLOW IN on lxc+"* ]]
+    [[ $output == *"ALLOW IN on cilium_vxlan"* ]]
+}
+
+@test "firewall check refuses a LAN zone with open high ports" {
+    export LAN_PORTS='443/tcp 1025-65535/tcp 1025-65535/udp'
+
+    run "$REPO_ROOT/src/bash/setup-firewall.sh" --check
+
+    [ "$status" -eq 1 ]
+    [[ $output == *"unrestricted high ports"* ]]
 }
 
 @test "firewalld policy lookup finds a policy by its full name" {

@@ -11,17 +11,17 @@ esac
 EOF
     fake kubectl <<'EOF'
 case "$*" in
-    'cnpg status postgres-cluster -n databases')
+    'cnpg status postgres-cluster -n databases --color never')
         [ "${CNPG_UP:-yes}" = yes ] || exit 1
         printf '%s\n' "${CNPG_REPORT:-Status: Cluster in healthy state}"
         ;;
-    *'promtool query instant'*)
+    *'promtool query -o json instant'*)
         [ "${PROMETHEUS_UP:-yes}" = yes ] || exit 1
         case "$*" in
-            *'ALERTS{'*) printf '%s\n' "${ACTIVE_ALERTS:-}" ;;
-            *kube_pod_status_phase*) printf '{phase="Running"} => 55 @[1796496426.958]\n' ;;
-            *node_cpu_seconds_total*) printf '{instance="node-1"} => 12.5 @[1796496426.958]\n' ;;
-            *) printf '{} => 16.8 @[1796496426.958]\n' ;;
+            *'ALERTS{'*) printf '%s\n' "${ACTIVE_ALERTS:-[]}" ;;
+            *kube_pod_status_phase*) printf '[{"metric":{"phase":"Running"},"value":[1796496426.958,"55"]}]' ;;
+            *node_cpu_seconds_total*) printf '[{"metric":{"instance":"node-1"},"value":[1796496426.958,"12.5"]}]' ;;
+            *) printf '[{"metric":{},"value":[1796496426.958,"16.8"]}]' ;;
         esac
         ;;
     *) exit 0 ;;
@@ -30,7 +30,7 @@ EOF
 }
 
 @test "a quiet cluster passes with one aligned row per sample" {
-    run "$REPO_ROOT/src/bash/status.sh"
+    run python3 "$REPO_ROOT/src/data_science_cluster/status.py"
 
     [ "$status" -eq 0 ]
     assert_call 'ALERTS{alertname!~"Watchdog|InfoInhibitor|TetragonCanary"}'
@@ -41,9 +41,9 @@ EOF
 }
 
 @test "a pending alert is listed and status still passes" {
-    export ACTIVE_ALERTS='ALERTS{alertname="KubePodNotReady", alertstate="pending", namespace="zot", severity="warning"} => 1 @[1796496426.958]'
+    export ACTIVE_ALERTS='[{"metric":{"__name__":"ALERTS","alertname":"KubePodNotReady","alertstate":"pending","namespace":"zot","severity":"warning"},"value":[1796496426.958,"1"]}]'
 
-    run "$REPO_ROOT/src/bash/status.sh" alerts
+    run python3 "$REPO_ROOT/src/data_science_cluster/status.py" alerts
 
     [ "$status" -eq 0 ]
     [[ $output == *'Firing 0   Pending 1'* ]]
@@ -51,9 +51,9 @@ EOF
 }
 
 @test "a firing alert is listed and makes status fail" {
-    export ACTIVE_ALERTS='ALERTS{alertname="KubePodCrashLooping", alertstate="firing", namespace="zot", severity="warning"} => 1 @[1796496426.958]'
+    export ACTIVE_ALERTS='[{"metric":{"__name__":"ALERTS","alertname":"KubePodCrashLooping","alertstate":"firing","namespace":"zot","severity":"warning"},"value":[1796496426.958,"1"]}]'
 
-    run "$REPO_ROOT/src/bash/status.sh" alerts
+    run python3 "$REPO_ROOT/src/data_science_cluster/status.py" alerts
 
     [ "$status" -eq 1 ]
     [[ $output == *'Firing 1   Pending 0'* ]]
@@ -63,7 +63,7 @@ EOF
 @test "an unreachable Prometheus is reported and makes status fail" {
     export PROMETHEUS_UP=no
 
-    run "$REPO_ROOT/src/bash/status.sh" alerts resources
+    run python3 "$REPO_ROOT/src/data_science_cluster/status.py" alerts resources
 
     [ "$status" -eq 1 ]
     [[ $output == *'❌ Prometheus alerts unavailable.'* ]]
@@ -73,7 +73,7 @@ EOF
 @test "the CloudNativePG report shows its backup block last" {
     export CNPG_REPORT=$'Cluster Summary\nStatus: Cluster in healthy state\n\nContinuous Backup status (Barman Cloud Plugin)\nWorking WAL archiving: OK\n\nInstances status\npostgres-cluster-1 Primary OK\n\nPlugins status\nbarman-cloud.cloudnative-pg.io N/A'
 
-    run "$REPO_ROOT/src/bash/status.sh" database
+    run python3 "$REPO_ROOT/src/data_science_cluster/status.py" database
 
     [ "$status" -eq 0 ]
     [[ $output == *$'Instances status\npostgres-cluster-1 Primary OK\n\nPlugins status\nbarman-cloud.cloudnative-pg.io N/A\n\nContinuous Backup status (Barman Cloud Plugin)\nWorking WAL archiving: OK'* ]]
@@ -82,7 +82,7 @@ EOF
 @test "an unready Kustomization makes status fail" {
     export UNREADY_KUSTOMIZATIONS='flux-system  observability  main@sha1:4398319  False  False  HelmRelease not ready'
 
-    run "$REPO_ROOT/src/bash/status.sh" flux
+    run python3 "$REPO_ROOT/src/data_science_cluster/status.py" flux
 
     [ "$status" -eq 1 ]
 }
@@ -90,7 +90,7 @@ EOF
 @test "an unavailable CloudNativePG report is reported and makes status fail" {
     export CNPG_UP=no
 
-    run "$REPO_ROOT/src/bash/status.sh" database
+    run python3 "$REPO_ROOT/src/data_science_cluster/status.py" database
 
     [ "$status" -eq 1 ]
     [[ $output == *'❌ CloudNativePG status unavailable.'* ]]

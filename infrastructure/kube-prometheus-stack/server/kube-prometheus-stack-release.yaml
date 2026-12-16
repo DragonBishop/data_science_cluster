@@ -16,6 +16,14 @@ spec:
       sourceRef:
         kind: HelmRepository
         name: prometheus-community
+  install:
+    strategy:
+      name: RetryOnFailure
+      retryInterval: ${KUBE_PROMETHEUS_STACK_HELM_RETRY_INTERVAL}
+  upgrade:
+    strategy:
+      name: RetryOnFailure
+      retryInterval: ${KUBE_PROMETHEUS_STACK_HELM_RETRY_INTERVAL}
   valuesFrom:
     - kind: ConfigMap
       name: kube-prometheus-stack-values

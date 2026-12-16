@@ -1,20 +1,33 @@
-"""Print an image's tag, a hash of its folder and the files its inputs list."""
+"""Print an image's tag, a hash of its folder and the files it copies."""
 
 import hashlib
 import sys
 from pathlib import Path
 
 
-def image_files(image_dir):
+def list_copied_files(containerfile):
+    """Return the files the Containerfile's COPY lines name."""
+    files = []
+    for line in containerfile.read_text().splitlines():
+        if line.startswith("COPY "):
+            _, *arguments, _destination = line.split()
+            files += [Path(word) for word in arguments if not word.startswith("--")]
+    return files
+
+
+def list_image_files(image_dir):
+    """Return the files in the image's folder and the files it copies."""
     files = sorted(path for path in image_dir.iterdir() if path.is_file())
-    inputs = image_dir / "inputs"
-    if inputs.exists():
-        files += [Path(line) for line in inputs.read_text().split()]
+    for containerfile in image_dir.glob("*file"):
+        files += list_copied_files(containerfile)
     return files
 
 
 def main():
-    contents = b"".join(path.read_bytes() for path in image_files(Path(sys.argv[1])))
+    """Print the tag of the image in the folder given as an argument."""
+    contents = b"".join(
+        path.read_bytes() for path in list_image_files(Path(sys.argv[1]))
+    )
     print(hashlib.sha256(contents).hexdigest()[:12])
 
 

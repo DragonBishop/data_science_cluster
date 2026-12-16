@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# Start k3s and restore OpenBao, CNPG, and backups.
+#
+# start-cluster.sh: Starts k3s, checks OpenBao and resumes PostgreSQL and its backups.
+#
 set -eu
 start_script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
@@ -69,7 +71,6 @@ wait_for_node_ready() {
     echo ""
 }
 
-# Refresh k3s credentials without replacing Headlamp's custom context metadata.
 refresh_workstation_kubeconfig() {
     local workstation_kubeconfig="$HOME/.kube/config"
 
@@ -84,7 +85,6 @@ refresh_workstation_kubeconfig() {
     return 1
 }
 
-# Undrain nodes so pods can schedule.
 uncordon_nodes() {
     local node_names node
     node_names=$(kubectl get nodes -o jsonpath='{.items[*].metadata.name}')
@@ -129,7 +129,7 @@ incluster_seal_state() {
     fi
 }
 
-# Its pod phase may be stale after boot.
+# The pod phase can be stale after boot
 wait_for_openbao_process() {
     echo "⏳ Waiting for OpenBao to respond in openbao-0..."
     local retries=0
@@ -148,26 +148,27 @@ wait_for_openbao_process() {
 check_openbao() {
     wait_for_openbao_process || true
 
-    local seal_state
+    local seal_state is_unsealed=false
     seal_state=$(incluster_seal_state)
 
     case "$seal_state" in
         unsealed)
             echo "✅ In-cluster OpenBao unsealed itself."
+            is_unsealed=true
             ;;
         sealed)
             echo "❌ ERROR: In-cluster OpenBao is still sealed. It should unseal itself with the seal in Secret openbao-seal."
             echo "💡 TROUBLESHOOTING: kubectl get secret openbao-seal -n openbao"
             echo "                    kubectl logs openbao-0 -n openbao"
-            return 1
             ;;
         *)
             echo "❌ ERROR: Cannot reach openbao-0."
             kubectl exec -n openbao openbao-0 -- bao status 2>&1 | sed 's/^/   /'
             echo "💡 TROUBLESHOOTING: Is the pod up?  kubectl get pods -n openbao"
-            return 1
             ;;
     esac
+    echo ""
+    [ "$is_unsealed" = true ]
 }
 
 wait_for_cnpg_webhook() {
@@ -234,18 +235,14 @@ resume_scheduled_backups() {
     [ "$failed" = false ]
 }
 
-# Isolate preflight's shell options.
 check_host_tools() {
     echo "== Host tools =="
-    (
-        # shellcheck source=src/bash/preflight.sh
-        source "$(dirname "${BASH_SOURCE[0]}")/preflight.sh"
-        check_kubectl_versions
-    )
+    "$start_script_dir/kubectl-versions.sh"
 }
 
 report_summary() {
     local had_warnings="$1"
+    echo ""
     if [ "$had_warnings" = false ]; then
         echo "✅ Cluster startup sequence complete."
         echo "   Check Headlamp, use 'flux get kustomizations' to monitor reconciliation."
@@ -269,13 +266,11 @@ main() {
     delete_shutdown_rejected_pods || had_warnings=true
 
     check_openbao || had_warnings=true
-    echo ""
 
     resume_databases || had_warnings=true
     resume_scheduled_backups || had_warnings=true
 
     check_host_tools || had_warnings=true
-    echo ""
 
     report_summary "$had_warnings"
 }

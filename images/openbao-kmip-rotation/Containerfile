@@ -1,4 +1,6 @@
 FROM python:3.15.3-slim
+# The base image's passwd fails the image scan
+RUN apt-get update && apt-get install -y --no-install-recommends passwd && rm -rf /var/lib/apt/lists/*
 # pip's vendored setuptools fails the image scan
 RUN pip uninstall --yes pip
 COPY --chmod=0644 src/data_science_cluster/openbao_kmip_rotation.py /app/openbao_kmip_rotation.py
