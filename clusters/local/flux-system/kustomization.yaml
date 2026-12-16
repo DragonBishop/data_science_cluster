@@ -35,7 +35,7 @@ patches:
               readOnly: true
           - name: metrics-tls
             # renovate: datasource=docker depName=ghostunnel/ghostunnel
-            image: ghostunnel/ghostunnel:v1.11.5
+            image: ghostunnel/ghostunnel:v1.12.0
             args:
             - server
             - --listen=0.0.0.0:9445
