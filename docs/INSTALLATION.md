@@ -382,7 +382,7 @@ Your copy's GitHub Actions workflows use GitHub Apps too. Each workflow reads it
 
 [release-please](https://github.com/googleapis/release-please) runs through [`release-please-action`](https://github.com/googleapis/release-please-action) and opens its release pull requests with its App's installation token. GitHub runs the repository's pull request workflows, such as `lint.yml` and `tests.yml`, on pull requests opened with that token.
 
-Renovate runs as Mend's hosted Renovate App. Install it from <https://github.com/apps/renovate> on your copy. It reads `renovate.json`, and Mend holds the App's private key.
+Renovate runs as Mend's hosted Renovate App. Install it from <https://github.com/apps/renovate> on your copy. It reads `.github/renovate.json`, and Mend holds the App's private key.
 
 [Semgrep](https://semgrep.dev/docs/) runs as Semgrep's hosted App. Sign in at <https://semgrep.dev> with GitHub and add your copy, which installs the App on it. The `semgrep ci` job in `semgrep.yml` sends its findings to Semgrep with `SEMGREP_APP_TOKEN`.
 
@@ -432,7 +432,7 @@ just uninstall
 sudo reboot
 ```
 
-`just uninstall` keeps persistent host data by default. In a terminal it asks about each store separately. Enter `y` to delete that store, or press Enter to keep it. The prompts read paths from `infrastructure/cluster-config/storage.yaml` and work while the cluster is offline.
+`just uninstall` keeps persistent host data by default. In a terminal it asks about each store separately. Enter `y` to delete that store, or press Enter to keep it. The prompts read paths from `infrastructure/cluster-config` and work while the cluster is offline.
 
 The stores are SeaweedFS, Prometheus, Alertmanager, Loki's local WAL and compactor state, Alloy's log collection positions and the devcontainer's workspace. SeaweedFS stores its buckets together. Clearing it deletes every bucket, including the PostgreSQL backups, Loki's stored logs and the OCI registry images. To clear all Loki data, also select its local state.
 
@@ -491,6 +491,8 @@ Installs the collections that the `dragonbishop.cluster` `galaxy.yml` depends on
 > uv run ansible-galaxy collection install --upgrade -p ansible ansible/ansible_collections/dragonbishop/cluster
 > uv run ansible-playbook dragonbishop.cluster.data_cluster --ask-become-pass
 > ```
+>
+> `just bootstrap` installs the Ansible collections into `~/.config/ansible/collections` when that folder exists, and otherwise into this repository's gitignored `ansible/` folder. Ansible also finds collections in its default folder, `~/.ansible/collections`, which it searches last. `just collections=ansible bootstrap` always uses the repository.
 
 ### Step 3: Secure OpenBao Credentials and Recovery Keys
 
@@ -536,7 +538,7 @@ Flux follows `main` by default. To test another branch, set `FLUX_GIT_BRANCH=<br
 
 Workloads pull images through Zot. Each GitRepository's new artifact starts `image-build`. This repository's build starts after Flux applies the commit's `tekton-ci` Kustomization. `just image-build <repository>` starts a build by hand. It builds every `images/<name>/Containerfile` in the repository, with the repository root as the build context, and pushes each new tag with `latest` naming the same image.
 
-* **This repository.** Add a folder `images/<name>/` with a `Containerfile`. List any file outside the folder that the image copies in `images/<name>/inputs`. The image is pushed to `zot.<INTERNAL_DOMAIN>/images/<name>`, tagged with the hash `python3 src/data_science_cluster/image_tag.py images/<name>` prints, so a changed input builds a new tag. A workload that should follow each build pulls `latest` with `imagePullPolicy: Always`.
+* **This repository.** Add a folder `images/<name>/` with a `Containerfile`. Write each `COPY` on one line, with file paths from the repository root. The image is pushed to `zot.<INTERNAL_DOMAIN>/images/<name>`, tagged with the hash `python3 src/data_science_cluster/image_tag.py images/<name>` prints. A change to the folder or a copied file builds a new tag. A workload that should follow each build pulls `latest` with `imagePullPolicy: Always`.
 * **Another repository.** Use the same `images/<name>/Containerfile` layout. Its images are pushed to `zot.<INTERNAL_DOMAIN>/images/<repository>/<name>` at the GitRepository's `ref.tag`. Assign a new tag when the source changes. Private repositories use `provider: github`.
 
 Every build receives the source's ref and commit as build arguments `REPO_REF` and `REPO_SHA`. Images run as non-root. Their build policies allow only the required HTTPS registries and package sources.
