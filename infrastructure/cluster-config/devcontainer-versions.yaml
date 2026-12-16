@@ -10,7 +10,7 @@ data:
   # renovate: datasource=github-releases depName=astral-sh/uv
   UV_VERSION: "0.13.13"
   # renovate: datasource=github-releases depName=helm/helm
-  HELM_VERSION: "v4.3.2"
+  HELM_VERSION: "v4.3.3"
   # renovate: datasource=github-releases depName=cilium/cilium-cli
   CILIUM_CLI_VERSION: "v0.20.3"
   # renovate: datasource=github-releases depName=opentofu/opentofu
