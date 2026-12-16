@@ -35,7 +35,7 @@ start:
 # Show the cluster snapshot: flux, alerts, resources, database, or all of them
 [positional-arguments]
 status *SECTIONS:
-  ./src/bash/status.sh "$@"
+  python3 src/data_science_cluster/status.py "$@"
 
 # Show the GatewayClass, shared Gateway and attached HTTP/TCP routes
 gateway-status:
@@ -207,7 +207,7 @@ install:
 update:
   uv sync -U --all-groups --all-extras --inexact
 
-# Run the bash scripts' bats tests
+# Run the bats tests of the bash scripts and status.py
 test-bash:
   bats tests/bats
 
