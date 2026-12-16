@@ -32,7 +32,7 @@ COPY clusters/local/flux-system/gotk-components.yaml /tmp/gotk-components.yaml
 RUN awk '/^  [A-Z0-9_]+: / { key = $1; sub(/:$/, "", key); value = $2; gsub(/"/, "", value); print key "=" value }' \
       /tmp/cluster-config/versions.yaml /tmp/cluster-config/devcontainer-versions.yaml > /tmp/cluster-config.env
 
-COPY .devcontainer/install-tools.sh /tmp/install-tools.sh
+COPY src/bash/install-tools.sh /tmp/install-tools.sh
 RUN chmod 0755 /tmp/install-tools.sh && /tmp/install-tools.sh cluster
 
 # VS Code CLI, for `code tunnel`.
@@ -56,8 +56,10 @@ WORKDIR /home/vscode/data_science_cluster
 # .venv outside the workspace
 ENV UV_PROJECT_ENVIRONMENT=/home/vscode/.venv
 RUN git clone --branch "${REPO_REF}" "https://github.com/${REPOSITORY}.git" . \
- && if [ -n "${REPO_SHA}" ]; then git checkout --detach "${REPO_SHA}"; fi \
- && uv sync --frozen --group notebook
+ && if [ -n "${REPO_SHA}" ]; then git checkout --detach "${REPO_SHA}"; fi
+# image_tag.py hashes the files COPY names
+COPY --chown=vscode:vscode --chmod=0644 .python-version pyproject.toml uv.lock ./
+RUN uv sync --frozen --group notebook
 ENV UV_NO_SYNC=1
 
 RUN printf '#!/bin/sh\nset -eu\nif [ -n "${VSCODE_CLI_ACCESS_TOKEN:-}" ]; then\n  code tunnel user login --provider github\nfi\nexec code tunnel --accept-server-license-terms --name "${TUNNEL_NAME:-datasci-k8s-cluster}"\n' > /home/vscode/tunnel-entrypoint.sh \

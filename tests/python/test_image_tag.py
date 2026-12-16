@@ -14,8 +14,7 @@ def repository(tmp_path: Path) -> Path:
     """A repository whose image copies app.py from outside its folder."""
     image_dir = tmp_path / "images/app"
     image_dir.mkdir(parents=True)
-    (image_dir / "Containerfile").write_text("COPY app.py /app.py\n")
-    (image_dir / "inputs").write_text("app.py\n")
+    (image_dir / "Containerfile").write_text("COPY --chmod=0644 app.py /app.py\n")
     (tmp_path / "app.py").write_text("print('v1')\n")
     return tmp_path
 
@@ -38,7 +37,7 @@ def test_a_changed_source_gets_a_new_tag(repository: Path, source: str):
     assert image_tag(repository).stdout != before
 
 
-def test_a_missing_input_fails(repository: Path):
+def test_a_missing_copied_file_fails(repository: Path):
     (repository / "app.py").unlink()
     result = image_tag(repository)
     assert result.returncode != 0

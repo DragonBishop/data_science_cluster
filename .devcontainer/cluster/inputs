@@ -1,7 +1,0 @@
-.devcontainer/install-tools.sh
-infrastructure/cluster-config/versions.yaml
-infrastructure/cluster-config/devcontainer-versions.yaml
-clusters/local/flux-system/gotk-components.yaml
-.python-version
-pyproject.toml
-uv.lock
