@@ -13,7 +13,6 @@ classifiers = [
 dependencies = [
   "pgiscluster>=0.5.1",
   "geopandas>=1.1.4",
-  "hvac>=2.4.0",
   "kubernetes>=36.0.3",
   "pandas>=3.0.5",
   "psycopg[binary]>=3.3.5",
