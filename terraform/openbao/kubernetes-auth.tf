@@ -168,3 +168,79 @@ resource "vault_kubernetes_auth_backend_role" "desktop_issuer" {
   token_policies                   = [vault_policy.desktop_issuer.name]
   token_ttl                        = 3600
 }
+
+resource "vault_policy" "devcontainer" {
+  name   = "devcontainer-policy"
+  policy = <<EOT
+path "database/creds/etl-app-role" { capabilities = ["read"] }
+EOT
+}
+
+resource "vault_kubernetes_auth_backend_role" "devcontainer" {
+  backend                          = vault_auth_backend.kubernetes.path
+  role_name                        = "devcontainer-role"
+  bound_service_account_names      = ["devcontainer"]
+  bound_service_account_namespaces = ["devcontainer"]
+  audience                         = "openbao"
+  token_policies                   = [vault_policy.devcontainer.name]
+  token_ttl                        = vault_database_secret_backend_role.etl_app_role.default_ttl
+  token_max_ttl                    = vault_database_secret_backend_role.etl_app_role.max_ttl
+}
+
+resource "vault_policy" "etl" {
+  name   = "etl-policy"
+  policy = <<EOT
+path "database/creds/etl-app-role" { capabilities = ["read"] }
+path "secret/data/prefect/auth" { capabilities = ["read"] }
+EOT
+}
+
+resource "vault_kubernetes_auth_backend_role" "etl" {
+  backend                          = vault_auth_backend.kubernetes.path
+  role_name                        = "etl-role"
+  bound_service_account_names      = ["etl"]
+  bound_service_account_namespaces = ["etl"]
+  audience                         = "openbao"
+  token_policies                   = [vault_policy.etl.name]
+  token_ttl                        = vault_database_secret_backend_role.etl_app_role.default_ttl
+  token_max_ttl                    = vault_database_secret_backend_role.etl_app_role.max_ttl
+}
+
+resource "vault_policy" "prefect" {
+  name   = "prefect-policy"
+  policy = <<EOT
+path "database/creds/prefect-app-role" { capabilities = ["read"] }
+path "secret/data/prefect/auth" { capabilities = ["read"] }
+EOT
+}
+
+resource "vault_kubernetes_auth_backend_role" "prefect" {
+  backend                          = vault_auth_backend.kubernetes.path
+  role_name                        = "prefect-role"
+  bound_service_account_names      = ["prefect-server"]
+  bound_service_account_namespaces = ["etl"]
+  audience                         = "openbao"
+  token_policies                   = [vault_policy.prefect.name]
+  token_ttl                        = vault_database_secret_backend_role.prefect_app_role.default_ttl
+  token_max_ttl                    = vault_database_secret_backend_role.prefect_app_role.max_ttl
+}
+
+resource "vault_policy" "mlflow" {
+  name   = "mlflow-policy"
+  policy = <<EOT
+path "database/creds/mlflow-app-role" { capabilities = ["read"] }
+path "seaweedfs/creds/mlflow" { capabilities = ["read"] }
+path "secret/data/mlflow/admin" { capabilities = ["read"] }
+EOT
+}
+
+resource "vault_kubernetes_auth_backend_role" "mlflow" {
+  backend                          = vault_auth_backend.kubernetes.path
+  role_name                        = "mlflow-role"
+  bound_service_account_names      = ["mlflow"]
+  bound_service_account_namespaces = ["ml"]
+  audience                         = "openbao"
+  token_policies                   = [vault_policy.mlflow.name]
+  token_ttl                        = vault_database_secret_backend_role.mlflow_app_role.default_ttl
+  token_max_ttl                    = vault_database_secret_backend_role.mlflow_app_role.max_ttl
+}

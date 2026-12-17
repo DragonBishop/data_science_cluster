@@ -65,6 +65,7 @@ variables {
   seaweedfs_s3_port           = 9000
   backup_bucket               = "foo-backups"
   loki_bucket                 = "foo-loki"
+  mlflow_bucket               = "foo-mlflow"
   zot_bucket                  = "foo-zot"
   pki_generations             = ["1", "2"]
 }
@@ -90,6 +91,9 @@ run "database_roles_allowed" {
       for role in [
         vault_database_secret_backend_role.ds_app_role,
         vault_database_secret_backend_role.grafana_app_role,
+        vault_database_secret_backend_role.etl_app_role,
+        vault_database_secret_backend_role.prefect_app_role,
+        vault_database_secret_backend_role.mlflow_app_role,
       ] : contains(vault_database_secret_backend_connection.postgres_cluster.allowed_roles, role.name)
     ])
     error_message = "A database role is missing from postgres_cluster's allowed_roles."
@@ -109,6 +113,10 @@ run "auth_roles_bound_narrowly" {
         vault_kubernetes_auth_backend_role.grafana,
         vault_kubernetes_auth_backend_role.loki_s3,
         vault_kubernetes_auth_backend_role.zot,
+        vault_kubernetes_auth_backend_role.devcontainer,
+        vault_kubernetes_auth_backend_role.etl,
+        vault_kubernetes_auth_backend_role.prefect,
+        vault_kubernetes_auth_backend_role.mlflow,
         vault_kubernetes_auth_backend_role.seaweedfs_admin,
         vault_kubernetes_auth_backend_role.desktop_issuer["gateway"],
         vault_kubernetes_auth_backend_role.desktop_issuer["kube-system"],
@@ -153,6 +161,10 @@ run "policies_read_only" {
         vault_policy.grafana,
         vault_policy.loki_s3,
         vault_policy.zot,
+        vault_policy.devcontainer,
+        vault_policy.etl,
+        vault_policy.prefect,
+        vault_policy.mlflow,
         vault_policy.seaweedfs_admin,
         vault_policy.image_build,
       ] : length(regexall("capabilities\\s*=\\s*\\[\"read\"\\]", policy.policy)) == length(regexall("capabilities", policy.policy))
@@ -186,6 +198,27 @@ run "zot_credentials_are_scoped" {
   }
 }
 
+run "mlflow_credentials_are_scoped" {
+  command = plan
+
+  assert {
+    condition = (
+      toset(jsondecode(vault_aws_secret_backend_role.mlflow.policy_document).Statement[0].Resource) ==
+      toset(["arn:aws:s3:::${var.mlflow_bucket}", "arn:aws:s3:::${var.mlflow_bucket}/*"])
+    )
+    error_message = "MLflow must get credentials for its own bucket."
+  }
+}
+
+run "etl_logins_write_data_science" {
+  command = plan
+
+  assert {
+    condition     = strcontains(one(vault_database_secret_backend_role.etl_app_role.creation_statements), "IN ROLE app_readwrite;")
+    error_message = "ETL logins must join app_readwrite, the owner of data_science."
+  }
+}
+
 run "csi_tokens_cover_secret_leases" {
   command = plan
 
@@ -211,6 +244,11 @@ run "csi_tokens_cover_secret_leases" {
       vault_kubernetes_auth_backend_role.grafana.token_max_ttl >= vault_database_secret_backend_role.grafana_app_role.max_ttl
     )
     error_message = "Grafana's CSI login token expires before its database lease, revoking the login before the next daily rotation."
+  }
+
+  assert {
+    condition     = vault_kubernetes_auth_backend_role.mlflow.token_ttl >= vault_aws_secret_backend.seaweedfs.default_lease_ttl_seconds
+    error_message = "MLflow's CSI login token expires before its S3 lease, revoking the key before the next daily rotation."
   }
 }
 
