@@ -63,6 +63,13 @@ networkPolicy:
                 matchLabels:
                   app.kubernetes.io/name: loki
                   app.kubernetes.io/component: single-binary
+            # MLflow's artifacts
+            - namespaceSelector:
+                matchLabels:
+                  kubernetes.io/metadata.name: ml
+              podSelector:
+                matchLabels:
+                  app.kubernetes.io/name: mlflow
             # Zot's registry bucket
             - namespaceSelector:
                 matchLabels:
@@ -127,6 +134,7 @@ allInOne:
     createBuckets:
       - name: ${CNPG_BACKUP_BUCKET}
       - name: ${LOKI_BUCKET}
+      - name: ${MLFLOW_BUCKET}
       - name: ${ZOT_BUCKET}
   extraArgs:
     # Advertises the Service name in place of the pod IP

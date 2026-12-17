@@ -111,3 +111,19 @@ metadata:
   labels:
     data-cluster/ca-bundles: "true"
     pod-security.kubernetes.io/enforce: baseline
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: etl
+  labels:
+    data-cluster/ca-bundles: "true"
+    pod-security.kubernetes.io/enforce: baseline
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ml
+  labels:
+    data-cluster/ca-bundles: "true"
+    pod-security.kubernetes.io/enforce: baseline

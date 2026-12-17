@@ -7,3 +7,5 @@ metadata:
 data:
   DATA_SCIENCE_DB_NAME: "data_science"
   GRAFANA_DB_NAME: "grafana"
+  MLFLOW_DB_NAME: "mlflow"
+  PREFECT_DB_NAME: "prefect"
