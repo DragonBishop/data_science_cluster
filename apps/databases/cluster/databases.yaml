@@ -37,3 +37,28 @@ spec:
   owner: grafana_readwrite
   cluster:
     name: postgres-cluster
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: prefect
+  namespace: databases
+spec:
+  name: ${PREFECT_DB_NAME}
+  owner: prefect_readwrite
+  cluster:
+    name: postgres-cluster
+  extensions:
+    - name: pg_trgm
+      schema: public
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: mlflow
+  namespace: databases
+spec:
+  name: ${MLFLOW_DB_NAME}
+  owner: mlflow_readwrite
+  cluster:
+    name: postgres-cluster
