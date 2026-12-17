@@ -26,9 +26,10 @@ spec:
       script: |
         #!/usr/bin/env bash
         set -euo pipefail
+        shopt -s nullglob
         mkdir -p /manifests/built
         kubectl kustomize infrastructure/cluster-config | yq '.data' -o shell > /manifests/cluster-config.env
-        for kustomization_file in clusters/local/*.yaml; do
+        for kustomization_file in clusters/local/*.yaml clusters/modules/*.yaml; do
           kustomization_name=$(basename "$kustomization_file" .yaml)
           kubectl kustomize --load-restrictor LoadRestrictionsNone "$(yq '.spec.path' "$kustomization_file")" \
             > "/manifests/built/$kustomization_name.yaml"

@@ -65,6 +65,16 @@ core-test:
 image-build repository:
   ./src/bash/tekton-run.sh image-build "$1"
 
+# --- Modules --------------------------------------------------------------
+
+# Turn the ETL module on or off, or run its test
+etl ACTION:
+  python3 src/data_science_cluster/modules.py etl {{ACTION}}
+
+# Turn the ML module on or off, or run its test
+ml ACTION:
+  python3 src/data_science_cluster/modules.py ml {{ACTION}}
+
 # --- In-cluster tools and access -----------------------------------------
 
 # Start or stop the in-cluster devcontainer, or delete its workspace
