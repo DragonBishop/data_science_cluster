@@ -163,7 +163,7 @@ The unit scenarios share one podman container, which `default` creates and destr
 molecule test --all --exclude full-playbook
 ```
 
-`full-playbook` provisions the machine it runs on, and the repository's `e2e-ubuntu.yml`, `e2e-fedora.yml` and `e2e-arch.yml` workflows run it on throwaway GitHub runners after `tests.yml` passes. Lint the collection from the repository root:
+`full-playbook` provisions the machine it runs on, and the repository's `tests.yml` runs it in its `e2e` jobs on throwaway GitHub runners on Ubuntu, Fedora and Arch after the unit and integration tests pass. Lint the collection from the repository root:
 
 ```bash
 uv run ansible-lint --offline ansible/ansible_collections/dragonbishop/cluster
@@ -247,7 +247,7 @@ uv run ansible-lint --offline ansible/ansible_collections/dragonbishop/cluster
     * **`tasks/vscode_trust.yml`**: Installs or removes both CAs in the NSS database VS Code reads.
     * **`tasks/firefox.yml`**: Writes or removes the Flatpak Firefox policy.
     * **`tasks/gateway_hosts.yml`**: Waits for every Flux Kustomization, then points each HTTPRoute hostname at `GATEWAY_IP` in one `/etc/hosts` block.
-* **`extensions/molecule/`**: The Molecule scenarios. `config.yml` holds shared settings. `default/` creates and destroys the shared podman container. `molecule test --all --exclude full-playbook` runs the unit scenarios. `full-playbook/` runs the whole playbook for the bootstrap jobs in `tests.yml`. Its `verify.yml` checks the Cilium values Flux applies, the PKI chain, cert-manager token grants, WAL archiving and Gateway routing. Its `side_effect.yml` verifies static seal-key recovery, then adds a PKI generation, runs `trust_rotation.yml`, removes the old generation and runs it again.
+* **`extensions/molecule/`**: The Molecule scenarios. `config.yml` holds shared settings. `default/` creates and destroys the shared podman container. `molecule test --all --exclude full-playbook` runs the unit scenarios. `full-playbook/` runs the whole playbook for `tests.yml`'s `e2e` jobs. Its `verify.yml` checks the Cilium values Flux applies, the PKI chain, cert-manager token grants, WAL archiving and Gateway routing. Its `side_effect.yml` verifies static seal-key recovery, then adds a PKI generation, runs `trust_rotation.yml`, removes the old generation and runs it again.
 
 ## License
 

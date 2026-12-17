@@ -13,9 +13,6 @@ Cilium enforces network policy at the eBPF layer, with monitoring provided by Te
 `.devcontainer/` holds two VS Code dev containers. `host/` manages the cluster from the workstation with the pinned CLIs and a read-only kubeconfig. `cluster/` runs ETL/ELT work inside the cluster, reached through a VS Code tunnel.
 
 [![tests](https://github.com/DragonBishop/data_science_cluster/actions/workflows/tests.yml/badge.svg)](https://github.com/DragonBishop/data_science_cluster/actions/workflows/tests.yml)
-[![e2e Ubuntu](https://github.com/DragonBishop/data_science_cluster/actions/workflows/e2e-ubuntu.yml/badge.svg)](https://github.com/DragonBishop/data_science_cluster/actions/workflows/e2e-ubuntu.yml)
-[![e2e Fedora](https://github.com/DragonBishop/data_science_cluster/actions/workflows/e2e-fedora.yml/badge.svg)](https://github.com/DragonBishop/data_science_cluster/actions/workflows/e2e-fedora.yml)
-[![e2e Arch](https://github.com/DragonBishop/data_science_cluster/actions/workflows/e2e-arch.yml/badge.svg)](https://github.com/DragonBishop/data_science_cluster/actions/workflows/e2e-arch.yml)
 
 ## Documentation
 
@@ -163,7 +160,7 @@ The **Tekton Operator** installs **Tekton Pipelines** and **Tekton Triggers**, w
 | Tekton Operator | `v0.82.1` <!-- renovate: datasource=github-releases depName=tektoncd/operator --> | Installs Pipelines, Triggers, the Dashboard and the pruner from one `TektonConfig`. |
 | Tekton Pipelines | `v1.15.5` (via Tekton Operator `v0.82.1` <!-- renovate: datasource=github-releases depName=tektoncd/operator -->) | Cluster-native CI engine with Pipelines/Tasks/PipelineRuns from CRDs. |
 | Tekton Triggers | `v0.37.2` (via Tekton Operator `v0.82.1` <!-- renovate: datasource=github-releases depName=tektoncd/operator -->) | The `flux-events` EventListener turns events from Flux's notification-controller into PipelineRuns. While Flux follows a pull request's branch, each commit it applies starts `core-test`. Each new GitRepository artifact starts `image-build`, and this repository's starts after Flux applies Kustomization `tekton-ci`. |
-| ZAP | Pinned in `.github/actions/cluster-zap/action.yml` | On a manual `e2e-ubuntu` run with the `zap` input checked (`gh workflow run e2e-ubuntu.yml -f zap=true`, after a `tests.yml` run passes on the same commit), the `bootstrap-ubuntu` job runs `.github/actions/cluster-zap/zap-plan.yaml` last, against the cluster it built: a spider, an AJAX spider and an active scan of Grafana (logged in as admin), Zot, OpenBao, the Tekton Dashboard and Hubble UI. The step stops after 290 minutes, a High alert marks the step as failed without failing the job, and the report goes to the job summary. |
+| ZAP | Pinned in `.github/actions/cluster-zap/action.yml` | On a manual `tests.yml` run with the `zap` input checked (`gh workflow run tests.yml -f zap=true`), the Ubuntu `e2e` job runs `.github/actions/cluster-zap/zap-plan.yaml` last, against the cluster it built: a spider, an AJAX spider and an active scan of Grafana (logged in as admin), Zot, OpenBao, the Tekton Dashboard and Hubble UI. The step stops after 290 minutes, a High alert marks the step as failed without failing the job, and the report goes to the job summary. |
 
 ### Observability
 

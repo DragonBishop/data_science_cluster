@@ -76,15 +76,10 @@
 │   │   └── technical-debt-resolution.yml
 │   ├── workflows/
 │   │   ├── devcontainer.yml             # build the cluster devcontainer and push it to GHCR
-│   │   ├── e2e-arch.yml                 # bootstrap and test the cluster in an Arch VM after the unit tests pass
-│   │   ├── e2e-fedora.yml               # bootstrap and test the cluster in a Fedora VM after the unit tests pass
-│   │   ├── e2e-gate.yml                 # wait for tests on the same commit and fail on the first failed job
-│   │   ├── e2e-ubuntu.yml               # bootstrap and test the cluster on Ubuntu after the unit tests pass, with optional ZAP
 │   │   ├── lint.yml                     # ansible-lint, tofu fmt, ShellCheck, Renovate config, zizmor, Trivy
-│   │   ├── pr-scope.yml                 # tells the test workflows which files a PR changes
 │   │   ├── release.yml                  # commit-message lint + release-please + git-cliff changelog
 │   │   ├── semgrep.yml                  # Semgrep SAST and supply-chain scan
-│   │   └── tests.yml                    # pytest, bats, Molecule unit scenarios and tofu test
+│   │   └── tests.yml                    # unit and integration tests, then e2e on Ubuntu, Fedora and Arch
 │   ├── .release-please-manifest.json    # The cluster's current release version
 │   ├── cliff.toml                       # git-cliff groups and filters
 │   ├── release-please-config.json       # Release type, and the extra files each release bumps
@@ -497,15 +492,13 @@
   * **`actions/cluster-vm-load/action.yml`**: Adds the cluster's LAN interface to the VM as a dummy link, then copies the runner's tools into `/usr/local/bin` and the repository into `REPO_DIR` over rsync.
   * **`ISSUE_TEMPLATE/`**: Issue templates for bug reports, documentation updates, feature proposals, and technical-debt resolution.
   * **`workflows/devcontainer.yml`**: On pushes to `main` and manual runs, tags the cluster devcontainer with `image_tag.py`. When GHCR lacks that tag, it builds `.devcontainer/cluster/Dockerfile` and pushes the tag and `latest` to `ghcr.io/dragonbishop/data-science-cluster-devcontainer` with `GITHUB_TOKEN`.
-  * **`workflows/e2e-ubuntu.yml`**, **`e2e-fedora.yml`** and **`e2e-arch.yml`**: On pull requests that touch the cluster, the cluster actions, devcontainer files or these workflows, and on manual runs, each calls `e2e-gate.yml` to wait for `tests.yml` on the same commit. The gate checks every ten seconds and fails as soon as a job fails, times out or is cancelled. Its bootstrap job then runs the cluster actions with the Flux GitHub App's `FLUX_GITHUB_APP_*` secrets:
-    * **`bootstrap-ubuntu`**: Runs directly on an Ubuntu 26.04 runner. A manual run with the `zap` input checked then scans the web UIs with ZAP.
-    * **`bootstrap-fedora`**: Starts a Fedora 44 Lima VM with firewalld on, loads it and runs there. Prints SELinux denials when the job fails.
-    * **`bootstrap-arch`**: Starts an Arch Lima VM, upgrades it and reboots into the new kernel, turns on ufw, loads it and runs there. Prints ufw's rules and blocked packets when the job fails.
   * **`workflows/lint.yml`**: On pull requests, runs ansible-lint, `tofu fmt -check` on `terraform/` and `tests/opentofu/`, ShellCheck on `src/bash/*.sh`, and `renovate-config-validator --strict`. Zizmor audits `.github/workflows/` and `.github/actions/` offline, and Trivy scans `terraform/openbao`, `.devcontainer` and `images`. Ruff and the Markdown, YAML and whitespace checks run only in the local pre-commit hooks, which also run the bats tests when `src/bash/` or `tests/bats/` changes.
-  * **`workflows/pr-scope.yml`**: A reusable workflow that `tests.yml` and the e2e workflows call first. On a pull request it outputs `release-files-only` when the PR changes only release-please's files, and `no-cluster-files` when it changes no file the cluster is built from.
   * **`workflows/release.yml`**: On pull requests, checks that each commit subject is a Conventional Commit. On push to `main`, `release-please` opens or updates a release PR, and `git-cliff` commits `docs/CHANGELOG.md`, plus the collection's own `CHANGELOG.md` (the commits that touched `ansible/`, back to the roles' playbook days), onto that PR's branch.
   * **`workflows/semgrep.yml`**: On pull requests and pushes to `main`, runs `semgrep ci` in the pinned `semgrep/semgrep` image as the `semgrep/ci` job, reporting to semgrep.dev through `SEMGREP_APP_TOKEN`.
-  * **`workflows/tests.yml`**: On pull requests and manual runs, via `astral-sh/setup-uv`, runs `pytest`, tests the Tetragon rules with `promtool`, installs Bats, uv and the `weed` release the cluster runs on Ubuntu and runs the script behavior tests in `tests/bats/`, every Molecule unit scenario against root's podman (`molecule test --all --exclude full-playbook`), and `tofu validate` in `terraform/openbao` with `tofu test` on `tests/opentofu/`. A pull request that changes only release-please's files skips them.
+  * **`workflows/tests.yml`**: On pull requests that change a file the cluster is built from or its tests, and on manual runs. Release-please's version files do not start it.
+    * **`unit`**: Runs `pytest`, the Bats tests in `tests/bats/` with the `weed` release the cluster runs, the Tetragon rules with `promtool`, and `tofu validate` and `tofu test` on `terraform/openbao`.
+    * **`integration`**: Runs every Molecule unit scenario against root's podman (`molecule test --all --exclude full-playbook`).
+    * **`e2e`**: After `unit` and `integration` pass, bootstraps the cluster with the Flux GitHub App's `FLUX_GITHUB_APP_*` secrets on Ubuntu 26.04 on the runner, in a Fedora 44 Lima VM with firewalld on, and in an Arch Lima VM upgraded and rebooted with ufw on. Each runs `full-playbook`, `core-test` and `code-quality`, turns the flows module on and tests it, and checks that its data survives turning it off and on. A manual run with the `zap` input checked scans Ubuntu's web UIs with ZAP. A failed job prints the cluster's state, plus SELinux denials on Fedora and ufw's rules and blocked packets on Arch.
 
 ### Ansible
 
