@@ -220,6 +220,7 @@ The [Cluster API Reference](docs/CLUSTER_API.md) defines recipe arguments, execu
 | Tool | Version / package | Purpose |
 | --- | --- | --- |
 | [DuckDB CLI](https://duckdb.org/docs/stable/clients/cli/overview) | `src/bash/install-tools.sh` pin | Optional local analytical SQL over project data, including Parquet files. |
+| [dbt](https://docs.getdbt.com/docs/core/installation-overview) | `dbt` group in `pyproject.toml` | Builds SQL models in Postgres. Install it with `uv sync --group dbt` and run it with `uv run --group dbt dbt`. |
 | [fzf](https://junegunn.github.io/fzf/) | `fzf` | Interactive pod picker for `just fuzzypods`. |
 | [bats-core](https://bats-core.readthedocs.io/) | `bats` | Runs the script and `status.py` tests with `just test-bash`. |
 | [SeaweedFS CLI (`weed`)](https://github.com/seaweedfs/seaweedfs/wiki) | Release binary matching the chart `appVersion` | Needed by `just uninstall` when retaining SeaweedFS data so it can clean up S3 users after the service pod is gone. |

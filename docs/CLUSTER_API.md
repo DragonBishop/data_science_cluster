@@ -82,6 +82,15 @@ Dependency columns identify the host tools and cluster state needed by each invo
 | `just core-test` | Create `core-test` with its default parameters, collect task logs, and return the PipelineRun result | `kubectl`, authorized Kubernetes credentials | Tekton Dashboard can start and follow runs outside this recipe |
 | `just image-build <repository>` | Create `image-build` for the named repository with a 1 GiB source workspace, collect task logs, and return the PipelineRun result | `kubectl`, authorized Kubernetes credentials | Tekton Dashboard can start runs outside this recipe |
 
+### Module commands
+
+Both modules are off until you turn them on.
+
+| Signature | Effect and execution context | Required dependencies | Optional dependencies / alternatives |
+| --- | --- | --- | --- |
+| `just etl <on\|off\|test>` | Turn the ETL module on or off, or run its test. Turning it off keeps its database. | `python3`, `kubectl`, authorized Kubernetes credentials | — |
+| `just ml <on\|off\|test>` | Turn the ML module on or off, or run its test. Turning it off keeps its database and bucket. | `python3`, `kubectl`, authorized Kubernetes credentials | — |
+
 ### In-cluster commands and UI links
 
 | Signature | Effect and execution context | Required dependencies | Optional dependencies / alternatives |
