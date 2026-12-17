@@ -51,7 +51,7 @@ data:
   POSTGRES_IMAGE_TAG: "19.0-minimal-trixie"
   POSTGRES_MAJOR: "19"
   # renovate: datasource=docker depName=python
-  PYTHON_IMAGE_TAG: "3.15.3-slim"
+  PYTHON_IMAGE_TAG: "3.14.11-slim"
   # renovate: datasource=helm depName=seaweedfs registryUrl=https://seaweedfs.github.io/seaweedfs/helm
   SEAWEEDFS_VERSION: "4.57.0"
   # renovate: datasource=helm depName=secrets-store-csi-driver registryUrl=https://kubernetes-sigs.github.io/secrets-store-csi-driver/charts

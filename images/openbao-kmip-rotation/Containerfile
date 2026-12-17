@@ -1,4 +1,4 @@
-FROM python:3.15.3-slim
+FROM python:3.14.11-slim
 # The base image's passwd fails the image scan
 RUN sed -i 's|http://|https://|' /etc/apt/sources.list.d/debian.sources \
  && apt-get update && apt-get install -y --no-install-recommends passwd && rm -rf /var/lib/apt/lists/*
