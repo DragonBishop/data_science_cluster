@@ -60,10 +60,10 @@ EOF
 }
 
 create_pod() {
-    local settings internal_domain cpu_request memory_request memory_limit image
+    local settings internal_domain database cpu_request memory_request memory_limit image
     settings=$(kubectl get configmap cluster-config -n flux-system \
-        -o 'jsonpath={.data.INTERNAL_DOMAIN} {.data.DEVCONTAINER_CPU_REQUEST} {.data.DEVCONTAINER_MEM_REQUEST} {.data.DEVCONTAINER_MEM_LIMIT}')
-    read -r internal_domain cpu_request memory_request memory_limit <<< "$settings"
+        -o 'jsonpath={.data.INTERNAL_DOMAIN} {.data.DATA_SCIENCE_DB_NAME} {.data.DEVCONTAINER_CPU_REQUEST} {.data.DEVCONTAINER_MEM_REQUEST} {.data.DEVCONTAINER_MEM_LIMIT}')
+    read -r internal_domain database cpu_request memory_request memory_limit <<< "$settings"
     image="zot.${internal_domain}/images/cluster-devcontainer:latest"
     kubectl create -f - <<EOF
 apiVersion: v1
@@ -73,6 +73,7 @@ metadata:
   namespace: devcontainer
   labels:
     app.kubernetes.io/name: devcontainer
+    data-cluster/postgres-client: "true"
 spec:
   serviceAccountName: devcontainer
   securityContext:
@@ -97,6 +98,20 @@ spec:
     - name: devcontainer
       image: ${image}
       imagePullPolicy: Always
+      # libpq and dlt read these
+      env:
+        - name: PGHOST
+          value: postgres-cluster-rw.databases.svc.cluster.local
+        - name: PGDATABASE
+          value: ${database}
+        - name: PGSSLMODE
+          value: verify-full
+        - name: PGSSLROOTCERT
+          value: /etc/postgres-ca/ca.crt
+        - name: DESTINATION__POSTGRES__CREDENTIALS__HOST
+          value: postgres-cluster-rw.databases.svc.cluster.local
+        - name: DESTINATION__POSTGRES__CREDENTIALS__DATABASE
+          value: ${database}
       resources:
         requests:
           cpu: ${cpu_request}
@@ -110,10 +125,25 @@ spec:
       volumeMounts:
         - name: workspace
           mountPath: /home/vscode/data_science_cluster
+        - name: postgres-login
+          mountPath: /var/run/secrets/postgres-login
+          readOnly: true
+        - name: postgres-ca
+          mountPath: /etc/postgres-ca
+          readOnly: true
   volumes:
     - name: workspace
       persistentVolumeClaim:
         claimName: devcontainer-workspace
+    - name: postgres-login
+      csi:
+        driver: secrets-store.csi.k8s.io
+        readOnly: true
+        volumeAttributes:
+          secretProviderClass: devcontainer
+    - name: postgres-ca
+      configMap:
+        name: postgres-ca
 EOF
 }
 

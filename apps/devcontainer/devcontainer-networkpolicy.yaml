@@ -23,6 +23,8 @@ spec:
         - matchName: vscode.dev
         - matchPattern: "*.vscode-cdn.net"
         - matchPattern: "*.vscode-unpkg.net"
+        - matchName: pypi.org
+        - matchName: files.pythonhosted.org
       toPorts:
         - ports:
             - port: "443"
