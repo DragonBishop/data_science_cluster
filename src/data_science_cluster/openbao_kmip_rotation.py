@@ -99,16 +99,13 @@ def create_credential(token):
 
 
 def wait_for_certificate(credential, token):
-    """Return the signed certificate as Secret data, or exit when OVHcloud does not sign it."""
+    """Return the signed certificate, or exit when OVHcloud does not sign it."""
     for _ in range(30):
         issued_credential = request_ovh_credentials(
             "GET", token, f"/{credential['id']}"
         )
         if issued_credential["status"] == "READY":
-            return {
-                "tls.crt": encode_base64(issued_credential["certificatePEM"]),
-                "tls.key": encode_base64(credential["privateKeyPEM"]),
-            }
+            return issued_credential["certificatePEM"]
         if issued_credential["status"] == "ERROR":
             break
         time.sleep(5)
@@ -126,6 +123,14 @@ def encode_base64(pem):
     return base64.b64encode(pem.encode()).decode()
 
 
+def build_seal_data(certificate, private_key):
+    """Return the certificate and key as Secret openbao-seal's data."""
+    return {
+        "tls.crt": encode_base64(certificate),
+        "tls.key": encode_base64(private_key),
+    }
+
+
 def request_kubernetes(method, path, body=None):
     """Send a request to the openbao namespace's API and return its JSON."""
     headers = {
@@ -140,7 +145,7 @@ def request_kubernetes(method, path, body=None):
     return response
 
 
-def read_seal_certificate():
+def read_seal_data():
     """Return the certificate and key OpenBao currently uses."""
     data = request_kubernetes("GET", "secrets/openbao-seal")["data"]
     return {"tls.crt": data["tls.crt"], "tls.key": data["tls.key"]}
@@ -165,13 +170,11 @@ def is_pod_ready(pod):
     )
 
 
-def restart_openbao():
-    """Replace Pod openbao-0 and return whether it became ready.
+def wait_for_new_pod(old_pod_uid):
+    """Return whether the Pod that replaces the old one became ready.
 
     The readiness probe runs bao status, which fails while OpenBao is sealed.
     """
-    old_pod_uid = get_openbao_pod()["metadata"]["uid"]
-    request_kubernetes("DELETE", "pods/openbao-0")
     for _ in range(60):
         time.sleep(5)
         pod = get_openbao_pod()
@@ -180,14 +183,32 @@ def restart_openbao():
     return False
 
 
-def unseal_openbao_with(certificate):
+def restart_openbao():
+    """Replace Pod openbao-0 and return whether it became ready."""
+    old_pod_uid = get_openbao_pod()["metadata"]["uid"]
+    request_kubernetes("DELETE", "pods/openbao-0")
+    return wait_for_new_pod(old_pod_uid)
+
+
+def unseal_openbao_with(seal_data):
     """Restart OpenBao on the certificate and return whether it unsealed."""
-    request_kubernetes("PATCH", "secrets/openbao-seal", {"data": certificate})
+    request_kubernetes("PATCH", "secrets/openbao-seal", {"data": seal_data})
     return restart_openbao()
 
 
+def replace_seal_certificate(new_seal_data):
+    """Return whether OpenBao unsealed with the new certificate, or restore the old one."""
+    old_seal_data = read_seal_data()
+    if unseal_openbao_with(new_seal_data):
+        return True
+
+    print("❌ OpenBao did not unseal. Restoring the previous certificate.")
+    unseal_openbao_with(old_seal_data)
+    return False
+
+
 def main():
-    """Rotate the certificate, or restore the old one when OpenBao stays sealed."""
+    """Rotate the certificate, or keep the old one when OpenBao stays sealed."""
     if not (LOGIN_DIRECTORY / "client-id").exists():
         print("Secret openbao-kmip-rotation is absent. This cluster has a static seal.")
         return
@@ -195,16 +216,14 @@ def main():
     token = get_ovh_token()
     old_credentials = list_seal_credentials(token)
     new_credential = create_credential(token)
-    new_certificate = wait_for_certificate(new_credential, token)
-    old_certificate = read_seal_certificate()
+    certificate = wait_for_certificate(new_credential, token)
+    seal_data = build_seal_data(certificate, new_credential["privateKeyPEM"])
 
-    if not unseal_openbao_with(new_certificate):
-        print("❌ OpenBao did not unseal. Restoring the previous certificate.")
-        unseal_openbao_with(old_certificate)
-        delete_credentials([new_credential], token)
+    unsealed = replace_seal_certificate(seal_data)
+    unused_credentials = old_credentials if unsealed else [new_credential]
+    delete_credentials(unused_credentials, token)
+    if not unsealed:
         sys.exit(1)
-
-    delete_credentials(old_credentials, token)
     print(f"✅ OpenBao unsealed with certificate {new_credential['id']}.")
 
 
