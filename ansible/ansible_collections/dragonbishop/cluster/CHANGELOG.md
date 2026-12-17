@@ -1,8 +1,18 @@
-## [3.6.0](https://github.com/DragonBishop/data_science_cluster/compare/v3.5.0...v3.6.0) - 2026-12-13
+## [3.7.0](https://github.com/DragonBishop/data_science_cluster/compare/v3.5.0...v3.7.0) - 2026-12-17
+
+### 🚀 Features
+
+- *(openbao)* Unseal through OVHcloud KMS over KMIP ([dd5a23a](https://github.com/DragonBishop/data_science_cluster/commit/dd5a23a2346cd9378ddb9487c1afa268d0728999))
+
+### 🐛 Bug Fixes
+
+- *(uninstall)* Clean up S3 users when SeaweedFS is kept ([79333b4](https://github.com/DragonBishop/data_science_cluster/commit/79333b4e62dfcae634654e9359c61d553220e054))
+- *(ansible)* Install collections into the shared folder ([5f4df46](https://github.com/DragonBishop/data_science_cluster/commit/5f4df46d66ab0508b209592d025cbde3134eab55))
 
 ### 📚 Documentation
 
 - Describe the test layout, e2e workflows, dump option and image-build checks ([b0a71e9](https://github.com/DragonBishop/data_science_cluster/commit/b0a71e9d2dcd1ccc0e7e6622ce080ff2b52e62d4))
+- Describe the new scripts, tests and config locations ([9655a01](https://github.com/DragonBishop/data_science_cluster/commit/9655a01822172e14bd373d00838563cc3b0e8ca0))
 
 ### ♻️ Refactor
 
@@ -21,6 +31,7 @@
 ### ⚙️ Miscellaneous Tasks
 
 - *(changelog)* List package updates under Dependencies ([29e3062](https://github.com/DragonBishop/data_science_cluster/commit/29e3062fc4103b82fc047afa3c3fdda87a6e2922))
+- Keep the release and Renovate configs in .github ([baa4765](https://github.com/DragonBishop/data_science_cluster/commit/baa47652b17e7685c79239f08030eda842c91f13))
 
 ## [3.5.0](https://github.com/DragonBishop/data_science_cluster/compare/v3.4.0...v3.5.0) - 2026-12-07
 

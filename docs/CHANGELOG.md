@@ -1,3 +1,65 @@
+## [3.7.0](https://github.com/DragonBishop/data_science_cluster/compare/v3.6.0...v3.7.0) - 2026-12-17
+
+### 🚀 Features
+
+- *(devcontainer)* Install the OVHcloud KMS CLI on the host ([142ca06](https://github.com/DragonBishop/data_science_cluster/commit/142ca069830955f6391a3dc2fba63f70e21288eb))
+- *(tekton)* Build every image from an images/<name>/ folder ([7ca44ce](https://github.com/DragonBishop/data_science_cluster/commit/7ca44ce608adcfacf4e2606f6660d7cf7726cd1b))
+- *(openbao)* Unseal through OVHcloud KMS over KMIP ([dd5a23a](https://github.com/DragonBishop/data_science_cluster/commit/dd5a23a2346cd9378ddb9487c1afa268d0728999))
+
+### 🐛 Bug Fixes
+
+- *(tekton)* Update image-build dependencies to ensure successful container build. ([c6965c3](https://github.com/DragonBishop/data_science_cluster/commit/c6965c3833061c9398f24d650f6217a1055c71c3))
+- *(tekton)* Start image-build after Flux applies tekton-ci ([e0be56f](https://github.com/DragonBishop/data_science_cluster/commit/e0be56f9492fa5f5e66095b9e660d3eef8632f08))
+- *(firewall)* Find the Cilium rules ufw lists ([bcc824f](https://github.com/DragonBishop/data_science_cluster/commit/bcc824f17ec0227d144dfaae967230a4bd758cfb))
+- *(uninstall)* Clean up S3 users when SeaweedFS is kept ([79333b4](https://github.com/DragonBishop/data_science_cluster/commit/79333b4e62dfcae634654e9359c61d553220e054))
+- *(ansible)* Install collections into the shared folder ([5f4df46](https://github.com/DragonBishop/data_science_cluster/commit/5f4df46d66ab0508b209592d025cbde3134eab55))
+- *(images)* Pass the image vulnerability scan ([798e612](https://github.com/DragonBishop/data_science_cluster/commit/798e6123193ef86f421896545f48cd69c699d1c8))
+- *(tekton)* Reserve less memory for image-build ([66c23f0](https://github.com/DragonBishop/data_science_cluster/commit/66c23f03b021f93aeaca1b594d677794260f7d5c))
+- *(observability)* Retry a failed kube-prometheus-stack install ([84a7296](https://github.com/DragonBishop/data_science_cluster/commit/84a729628e88d116f6eb1fa65bb36feb2d44a90f))
+
+### 📚 Documentation
+
+- Describe the new scripts, tests and config locations ([9655a01](https://github.com/DragonBishop/data_science_cluster/commit/9655a01822172e14bd373d00838563cc3b0e8ca0))
+
+### ♻️ Refactor
+
+- *(images)* Tag images by the files they copy ([f31f2a0](https://github.com/DragonBishop/data_science_cluster/commit/f31f2a022eb790cc1515cd1dff7246e5bfc880f7))
+- *(openbao)* Simplify the KMIP rotation and test it ([c22c5aa](https://github.com/DragonBishop/data_science_cluster/commit/c22c5aa2c43d1a51aa1ca7c689a37bcbe863f296))
+- *(status)* Rewrite status in Python ([f6aa39f](https://github.com/DragonBishop/data_science_cluster/commit/f6aa39f9a0a93049d8ef167d18f47754ef45b752))
+- *(preflight)* Split preflight.sh into smaller scripts ([28409fa](https://github.com/DragonBishop/data_science_cluster/commit/28409faf70bc89e8ead958c61c3319a3511b172a))
+- *(firewall)* Simplify setup-firewall.sh ([9e0012b](https://github.com/DragonBishop/data_science_cluster/commit/9e0012bc4029c87d8f2633353e7c856554472211))
+- *(dump)* Simplify dump.sh ([4ffcef2](https://github.com/DragonBishop/data_science_cluster/commit/4ffcef2e13793193bc5d43d1e2bb7c3fcec7505e))
+- *(changelog)* Simplify cliff.toml ([d17bbe6](https://github.com/DragonBishop/data_science_cluster/commit/d17bbe67e98bc93a75f89d04c068063ef312ee65))
+- *(tekton)* Keep .trivyignore.yaml beside the tasks that read it ([adebcee](https://github.com/DragonBishop/data_science_cluster/commit/adebceec5655847b7579fb2a4b450d1eec3564ed))
+
+### 🧪 Testing
+
+- *(bats)* Read the bootstrap Job's script with Python ([5e25e77](https://github.com/DragonBishop/data_science_cluster/commit/5e25e779f71ace9b1dacd8a7eb1c214bc94b7a9d))
+- *(pytest)* Move the suite to tests/python ([92a81ad](https://github.com/DragonBishop/data_science_cluster/commit/92a81adbb7fa6b5865bdc506c286897e204ca947))
+- *(devcontainer)* Cover the Pod and its workspace ([ed02472](https://github.com/DragonBishop/data_science_cluster/commit/ed02472aceb53338dfaf5c5537a87ea499e1cf83))
+- *(tekton)* Cover tekton-run.sh ([576ae8a](https://github.com/DragonBishop/data_science_cluster/commit/576ae8abaa6aed40f87e838d0233590f71ee5eff))
+
+### 📦 Dependencies
+
+- *(deps)* Update cluster components ([8a1353a](https://github.com/DragonBishop/data_science_cluster/commit/8a1353a15ef1bf9ad7161a72461c90f82534adae))
+  - `ghostunnel/ghostunnel` v1.11.5 → v1.12.0
+  - `kube-prometheus-stack` 94.5.0 → 94.6.0
+  - `seaweedfs` 4.56.0 → 4.57.0
+  - `zot` 0.1.137 → 0.2.0
+- *(deps)* Update tooling ([488ec72](https://github.com/DragonBishop/data_science_cluster/commit/488ec723f7c8c58201928479698097a92c82b632))
+  - `googleapis/release-please-action` v5.0.0 → v5.0.1
+  - `helm/helm` v4.3.2 → v4.3.3
+  - `lima-vm/lima` v2.3.0 → v2.3.1
+  - `renovate/renovate` 45.16.1 → 45.25.3
+  - `rvben/rumdl-pre-commit` v0.3.11 → v0.4.1
+  - `semgrep/semgrep` 1.188.0 → 1.189.0
+  - `hashicorp/vault` 5.12.0 → 5.14.0
+
+### ⚙️ Miscellaneous Tasks
+
+- *(template)* Update to python-copier-template-ds v2.6.0 ([9903615](https://github.com/DragonBishop/data_science_cluster/commit/99036159982b833284eebfce5f24065fde2d297a))
+- Keep the release and Renovate configs in .github ([baa4765](https://github.com/DragonBishop/data_science_cluster/commit/baa47652b17e7685c79239f08030eda842c91f13))
+
 ## [3.6.0](https://github.com/DragonBishop/data_science_cluster/compare/v3.5.0...v3.6.0) - 2026-12-13
 
 ### 🚀 Features
@@ -39,6 +101,7 @@
 - *(devcontainer)* Update editor extensions ([770822a](https://github.com/DragonBishop/data_science_cluster/commit/770822a17beeb5bb23bbcba4c90e9472034fbb47))
 - Keep ignore rules in the root .gitignore ([ba243d4](https://github.com/DragonBishop/data_science_cluster/commit/ba243d4f0b0190e3047d8e681288fbf287b1256a))
 - Run each OS's e2e in its own workflow after the unit tests pass ([5d31bab](https://github.com/DragonBishop/data_science_cluster/commit/5d31bab62b1165985c78bbe98917e7f10fa48a8a))
+- Verify unit and bootstrap results against pull request scope ([225b8f5](https://github.com/DragonBishop/data_science_cluster/commit/225b8f5a692dcfe0f38cb8e51df68311602e2230))
 
 ## [3.5.0](https://github.com/DragonBishop/data_science_cluster/compare/v3.4.0...v3.5.0) - 2026-12-07
 
