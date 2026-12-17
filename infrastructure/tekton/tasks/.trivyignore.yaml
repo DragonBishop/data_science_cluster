@@ -58,12 +58,14 @@ misconfigurations:
     statement: Tetragon's Helm release, repository and alert rule live in kube-system with its privileged node agent.
   - id: KSV-0013
     paths:
+      - flows.yaml
       - prefect.yaml
-    statement: Prefect pulls the latest flows image that image-build pushes to Zot.
+    statement: Prefect and the test pull the latest flows image that image-build pushes to Zot.
   - id: KSV-0125
     paths:
+      - flows.yaml
       - prefect.yaml
-    statement: Prefect uses the cluster's Zot registry and credential-watch uses alpine/k8s from Docker Hub.
+    statement: Prefect and the test use the cluster's Zot registry and credential-watch uses alpine/k8s from Docker Hub.
   - id: DS-0026
     paths:
       - flows/Containerfile
