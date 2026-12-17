@@ -126,6 +126,7 @@ metadata:
   name: prefect
   labels:
     data-cluster/ca-bundles: "true"
+    data-cluster/gateway-access: "true"
     pod-security.kubernetes.io/enforce: restricted
 ---
 apiVersion: v1

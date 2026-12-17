@@ -1,0 +1,24 @@
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: prefect-server
+  namespace: prefect
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: prefect-server
+  ingress:
+    - fromEntities:
+        - ingress
+      toPorts:
+        - ports:
+            - port: "4200"
+              protocol: TCP
+    # Pipelines
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: flows
+      toPorts:
+        - ports:
+            - port: "4200"
+              protocol: TCP
