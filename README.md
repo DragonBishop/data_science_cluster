@@ -2,7 +2,7 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-This repository provisions a self-contained local Kubernetes cluster for data science development, designed to run ETL/ELT pipelines and machine learning workloads on a local workstation. Its core database is PostgreSQL with the PostGIS, pgRouting and pgvector extensions on CloudNativePG, backed by SeaweedFS object storage for database backups. It achieves observability through Loki logs, Prometheus metrics, Grafana visualizations, Tetragon monitoring, and AlertManager alerts. It deploys an in-cluster Zot registry for OCI images.
+This repository provisions a Kubernetes cluster for data science and machine learning on a local workstation. The optional [flows module](docs/FLOWS.md#etlelt-data-flows) runs ETL/ELT data flows. The cluster uses PostgreSQL with the PostGIS, pgRouting and pgvector extensions on CloudNativePG, backed by SeaweedFS object storage for database backups. It achieves observability through Loki logs, Prometheus metrics, Grafana visualizations, Tetragon monitoring, and AlertManager alerts. It deploys an in-cluster Zot registry for OCI images.
 
 The cluster runs production-quality infrastructure on a single node. Ansible bootstraps the host and installs each component in order, then Flux takes over and reconciles every component from this Git repository. Tekton tests the core after every change Flux applies.
 
@@ -20,6 +20,7 @@ Cilium enforces network policy at the eBPF layer, with monitoring provided by Te
 * [Backups and Restore](docs/BACKUPS_RESTORE.md)
 * [Changelog](docs/CHANGELOG.md)
 * [Cluster API Reference](docs/CLUSTER_API.md)
+* [ETL/ELT data flows](docs/FLOWS.md)
 * [Installation](docs/INSTALLATION.md)
 * [License](LICENSE)
 * [Network Policy](docs/NETWORKPOLICY.md)
@@ -217,6 +218,7 @@ The [Cluster API Reference](docs/CLUSTER_API.md) defines recipe arguments, execu
 | Tool | Version / package | Purpose |
 | --- | --- | --- |
 | [DuckDB CLI](https://duckdb.org/docs/stable/clients/cli/overview) | `src/bash/install-tools.sh` pin | Optional local analytical SQL over project data, including Parquet files. |
+| [Prefect and dlt](docs/FLOWS.md#etlelt-data-flows) | `flows` group in `pyproject.toml` | Prefect schedules ETL/ELT data flows. dlt loads data into PostgreSQL. |
 | [dbt](https://docs.getdbt.com/docs/core/installation-overview) | `dbt` group in `pyproject.toml` | Builds SQL models in Postgres. Install it with `uv sync --group dbt` and run it with `uv run --group dbt dbt`. |
 | [fzf](https://junegunn.github.io/fzf/) | `fzf` | Interactive pod picker for `just fuzzypods`. |
 | [bats-core](https://bats-core.readthedocs.io/) | `bats` | Runs the script and `status.py` tests with `just test-bash`. |

@@ -562,6 +562,8 @@ The GitHub Actions `devcontainer` workflow separately publishes the cluster devc
 
 ### Use the cluster devcontainer
 
+Use the cluster devcontainer to write and test [ETL/ELT data flows](FLOWS.md#etlelt-data-flows). The flows module schedules them on Prefect.
+
 `just devcontainer start` creates a persistent workspace at `DEVCONTAINER_HOST_PATH` and starts Pod `devcontainer`. Use `kubectl logs -n devcontainer devcontainer -f` to get the VS Code tunnel login code. Its shells are logged in to `data_science`, and the `.venv` holds dlt, Prefect and dbt. `just devcontainer stop` removes the Pod and asks whether to delete the workspace. Deleting it removes the PV, PVC, and files. The kubelet removes old images according to `KUBELET_IMAGE_MAXIMUM_GC_AGE`. The [Cluster API Reference](CLUSTER_API.md#tekton-commands-and-permissions) documents the devcontainer's Tekton CLI and permissions.
 
 ## Flux Dependency Graph
