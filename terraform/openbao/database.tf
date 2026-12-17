@@ -6,7 +6,7 @@ resource "vault_mount" "db" {
 resource "vault_database_secret_backend_connection" "postgres_cluster" {
   backend       = vault_mount.db.path
   name          = "postgres-cluster"
-  allowed_roles = ["ds-app-role", "grafana-app-role"]
+  allowed_roles = ["ds-app-role", "flows-app-role", "grafana-app-role", "mlflow-app-role", "prefect-app-role"]
   # Flux creates postgres-cluster-rw after this apply
   verify_connection = false
 
@@ -35,6 +35,39 @@ resource "vault_database_secret_backend_role" "grafana_app_role" {
   db_name = vault_database_secret_backend_connection.postgres_cluster.name
   creation_statements = [
     "CREATE ROLE \"{{name}}\" WITH LOGIN PASSWORD '{{password}}' VALID UNTIL '{{expiration}}' IN ROLE grafana_readwrite; ALTER ROLE \"{{name}}\" SET role = grafana_readwrite;"
+  ]
+  default_ttl = 345600 # 4d
+  max_ttl     = 345600 # 4d
+}
+
+resource "vault_database_secret_backend_role" "flows_app_role" {
+  backend = vault_mount.db.path
+  name    = "flows-app-role"
+  db_name = vault_database_secret_backend_connection.postgres_cluster.name
+  creation_statements = [
+    "CREATE ROLE \"{{name}}\" WITH LOGIN PASSWORD '{{password}}' VALID UNTIL '{{expiration}}' IN ROLE app_readwrite; ALTER ROLE \"{{name}}\" SET role = app_readwrite;"
+  ]
+  default_ttl = 345600 # 4d
+  max_ttl     = 345600 # 4d
+}
+
+resource "vault_database_secret_backend_role" "prefect_app_role" {
+  backend = vault_mount.db.path
+  name    = "prefect-app-role"
+  db_name = vault_database_secret_backend_connection.postgres_cluster.name
+  creation_statements = [
+    "CREATE ROLE \"{{name}}\" WITH LOGIN PASSWORD '{{password}}' VALID UNTIL '{{expiration}}' IN ROLE prefect_readwrite; ALTER ROLE \"{{name}}\" SET role = prefect_readwrite;"
+  ]
+  default_ttl = 345600 # 4d
+  max_ttl     = 345600 # 4d
+}
+
+resource "vault_database_secret_backend_role" "mlflow_app_role" {
+  backend = vault_mount.db.path
+  name    = "mlflow-app-role"
+  db_name = vault_database_secret_backend_connection.postgres_cluster.name
+  creation_statements = [
+    "CREATE ROLE \"{{name}}\" WITH LOGIN PASSWORD '{{password}}' VALID UNTIL '{{expiration}}' IN ROLE mlflow_readwrite; ALTER ROLE \"{{name}}\" SET role = mlflow_readwrite;"
   ]
   default_ttl = 345600 # 4d
   max_ttl     = 345600 # 4d

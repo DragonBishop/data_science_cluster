@@ -19,3 +19,25 @@ spec:
     name: postgres-cluster
   name: grafana_readwrite
   login: false
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: DatabaseRole
+metadata:
+  name: prefect-readwrite
+  namespace: databases
+spec:
+  cluster:
+    name: postgres-cluster
+  name: prefect_readwrite
+  login: false
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: DatabaseRole
+metadata:
+  name: mlflow-readwrite
+  namespace: databases
+spec:
+  cluster:
+    name: postgres-cluster
+  name: mlflow_readwrite
+  login: false

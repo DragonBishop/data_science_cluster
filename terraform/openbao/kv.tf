@@ -40,3 +40,38 @@ resource "vault_kv_secret_v2" "zot_push" {
   })
   data_json_wo_version = 1
 }
+
+ephemeral "random_password" "prefect" {
+  length  = 32
+  special = false
+}
+
+resource "vault_kv_secret_v2" "prefect_auth" {
+  mount = vault_mount.kv.path
+  name  = "prefect/auth"
+  data_json_wo = jsonencode({
+    auth-string = "admin:${ephemeral.random_password.prefect.result}"
+  })
+  data_json_wo_version = 1
+}
+
+ephemeral "random_password" "mlflow_admin" {
+  length  = 32
+  special = false
+}
+
+ephemeral "random_password" "mlflow_session_key" {
+  length  = 32
+  special = false
+}
+
+resource "vault_kv_secret_v2" "mlflow_admin" {
+  mount = vault_mount.kv.path
+  name  = "mlflow/admin"
+  data_json_wo = jsonencode({
+    admin-user     = "admin"
+    admin-password = ephemeral.random_password.mlflow_admin.result
+    session-key    = ephemeral.random_password.mlflow_session_key.result
+  })
+  data_json_wo_version = 1
+}

@@ -80,7 +80,10 @@ def configured_connections(document: dict) -> set[tuple[str, str, str]]:
 @pytest.fixture(scope="module")
 def manifests() -> list[dict]:
     """Return every object Flux applies, built the way Flux builds each Kustomization."""
-    kustomizations = (REPO_ROOT / "clusters/local").glob("*.yaml")
+    kustomizations = [
+        *(REPO_ROOT / "clusters/local").glob("*.yaml"),
+        *(REPO_ROOT / "clusters/modules").glob("*/*.yaml"),
+    ]
     directories = ["clusters/local/flux-system"] + [
         yaml.safe_load(file.read_text())["spec"]["path"] for file in kustomizations
     ]

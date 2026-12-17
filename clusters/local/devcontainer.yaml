@@ -8,6 +8,7 @@ spec:
   retryInterval: 1m
   dependsOn:
     - name: namespaces
+    - name: secrets-store-csi-driver
   sourceRef:
     kind: GitRepository
     name: flux-system

@@ -46,9 +46,10 @@
 
 ```text
 ├── .devcontainer/                       # VS Code Dev Container configurations
-│   ├── cluster/                         # In-cluster ETL/pipeline runtime container
+│   ├── cluster/                         # In-cluster ETL/ELT runtime container
 │   │   ├── devcontainer.json
-│   │   └── Dockerfile
+│   │   ├── Dockerfile
+│   │   └── postgres-login.sh
 │   └── host/                            # Host-level cluster management container
 │       ├── devcontainer.json
 │       └── Dockerfile
@@ -120,6 +121,7 @@
 │   │       ├── databases-tls.yaml
 │   │       └── kustomization.yaml
 │   ├── devcontainer/                    # The devcontainer namespace's resources
+│   │   ├── devcontainer-credentials.yaml
 │   │   ├── devcontainer-networkpolicy.yaml
 │   │   ├── devcontainer-rbac.yaml
 │   │   └── kustomization.yaml
@@ -413,6 +415,7 @@
 │   └── data_science_cluster/
 │       ├── __init__.py                  # Package version, bumped by release-please
 │       ├── image_tag.py                 # Prints an image's content-hash tag
+│       ├── modules.py                   # Turns the flows or ML module on or off, or runs its test
 │       ├── openbao_kmip_rotation.py     # Replaces OpenBao's KMIP certificate
 │       └── status.py                    # Flux, Prometheus and PostgreSQL snapshot
 ├── terraform/                           # OpenTofu module configuring OpenBao's internals
@@ -452,6 +455,7 @@
 │       ├── __init__.py
 │       ├── conftest.py
 │       ├── test_image_tag.py
+│       ├── test_modules.py
 │       ├── test_network_policy.py
 │       ├── test_openbao_credential_output.py
 │       └── test_openbao_kmip_rotation.py
@@ -473,9 +477,10 @@
 ### Dev Containers
 
 * **`.devcontainer/`**: VS Code Dev Containers. Each keeps one named workspace volume that holds a clone of the repo. Tools, the `.venv` and other environments live in the image or are rebuilt with each new container.
-  * **`cluster/`**: The in-cluster ETL and pipeline runtime environment.
+  * **`cluster/`**: The in-cluster ETL/ELT runtime environment.
     * **`devcontainer.json`**: Pulls `ghcr.io/dragonbishop/data-science-cluster-devcontainer:latest`, which `devcontainer.yml` publishes. Its empty workspace volume is seeded with the image's clone.
-    * **`Dockerfile`**: Builds the runtime image with Python 3.15, the `cluster` CLIs from `install-tools.sh`, `just`, the project `.venv` with the dev and notebook groups and the VS Code CLI tunnel daemon (`code tunnel`). git authenticates to GitHub through `gh` once `gh auth login` has run.
+    * **`Dockerfile`**: Builds the runtime image with Python 3.14, the `cluster` CLIs from `install-tools.sh`, `just`, the project `.venv` with the dev, notebook, flows and dbt groups and the VS Code CLI tunnel daemon (`code tunnel`). git authenticates to GitHub through `gh` once `gh auth login` has run.
+    * **`postgres-login.sh`**: Sets the Postgres username and password for libpq and dlt in each interactive shell, from the Pod's OpenBao login.
   * **`host/`**: The cluster management container, which runs with host networking (`--network=host`).
     * **`devcontainer.json`**: Mounts the host's `~/.kube/config` read-only. `postCreateCommand` clones the repo, rebuilds the `.venv` and installs Galaxy dependencies into `ansible/`. Maps Ansible file types to the Ansible extension.
     * **`Dockerfile`**: Builds the management environment with host CLIs from the shared pinned installer. Reads kubectl and plugin versions from cluster-config and the Flux CLI version from `gotk-components.yaml` at `REPO_REF`.
@@ -526,14 +531,15 @@
   * **`cluster/`**: The Flux `Kustomization` `databases-cluster` (`clusters/local/databases-cluster.yaml`), applied after `databases-objectstore`. It holds the Cluster and the objects that need it running.
     * **`databases-catalog.yaml`**: The CNPG `ImageCatalog` `postgres`, with the PostgreSQL `minimal` image and the PostGIS, pgRouting and pgvector extension images.
     * **`databases-cluster.yaml`**: The PostgreSQL CNPG `Cluster`, its image and extensions from `ImageCatalog` `postgres`, its recovery source `postgres-backup-store`, and its `pg_hba` rule that rejects every connection without TLS.
-    * **`databases.yaml`**: The CNPG `Database` resource for `data_science`, with its schemas and extensions.
-    * **`databases-roles.yaml`**: The CNPG `DatabaseRole` resources for the `NOLOGIN` owner roles `app_readwrite` and `grafana_readwrite`.
+    * **`databases.yaml`**: The CNPG `Database` resources `data_science`, `grafana`, `prefect` and `mlflow`, with their schemas and extensions.
+    * **`databases-roles.yaml`**: The CNPG `DatabaseRole` resources for the `NOLOGIN` owner roles `app_readwrite`, `grafana_readwrite`, `prefect_readwrite` and `mlflow_readwrite`.
     * **`databases-localhost.yaml`**: A `CiliumLocalRedirectPolicy` that redirects `127.0.0.1:5432` on the node to the CNPG primary pod through eBPF, selected by CNPG's `instanceRole` label.
     * **`databases-monitors.yaml`**: PodMonitor `postgres-cluster`, as CNPG recommends now that `enablePodMonitor` is deprecated. It scrapes the instances' metrics over TLS, verified against `postgres-server-cert` with server name `postgres-cluster-rw`. PrometheusRule `postgres-cluster` alerts when the newest base backup is older than `POSTGRES_BACKUP_MAX_AGE_SECONDS` or a backup failed after the last good one, from the Barman Cloud plugin's metrics.
     * **`databases-pooler.yaml`**: The CNPG `Pooler` resources `postgres-pooler-rw` for transaction pooling and `postgres-pooler-session-rw` for Grafana's session pooling. Both connect to the primary.
     * **`databases-route.yaml`**: A `TCPRoute` that attaches the CNPG primary to the shared Gateway's raw-TCP listener (`infrastructure/gateway/server/`).
 * **`apps/devcontainer/`**: The `devcontainer` namespace's resources, in its own Flux `Kustomization` (`clusters/local/devcontainer.yaml`).
-  * **`devcontainer-networkpolicy.yaml`**: `CiliumNetworkPolicy` `devcontainer`, which lets pods labelled `app.kubernetes.io/name: devcontainer` reach GitHub and the VS Code tunnel and extension hosts over HTTPS.
+  * **`devcontainer-credentials.yaml`**: SecretProviderClass `devcontainer`, which logs in as `devcontainer-role` and mounts a temporary login for `data_science` from OpenBao role `flows-app-role`.
+  * **`devcontainer-networkpolicy.yaml`**: `CiliumNetworkPolicy` `devcontainer`, which lets pods labelled `app.kubernetes.io/name: devcontainer` reach GitHub, PyPI and the VS Code tunnel and extension hosts over HTTPS.
   * **`devcontainer-rbac.yaml`**: ServiceAccount `devcontainer`, ClusterRoleBinding `devcontainer-view` to `view`, and Role and RoleBinding `devcontainer-role` in `databases` for the `kubectl cnpg` diagnostic commands.
 * **`apps/seaweedfs/`**: The SeaweedFS S3 backup store, in its own Flux `Kustomization` (`clusters/local/seaweedfs.yaml`). `databases-objectstore` starts after it creates the `cnpg-backups` bucket.
   * **`seaweedfs-admin.yaml`**: ServiceAccount `seaweedfs-admin` and SecretProviderClass `seaweedfs-admin`, which logs in as `seaweedfs-admin-role` and mirrors the admin UI's login from `secret/data/seaweedfs/admin` into Secret `seaweedfs-admin`.
@@ -789,6 +795,7 @@
     * **`uninstall-cluster.sh`**: Tears down k3s and clears Cilium's persistent host files, the cluster's CA certificates in the system trust store, `.local/openbao` and the `terraform/openbao` state. When SeaweedFS's storage is kept, it runs `delete-openbao-s3-users.sh` on that storage after k3s is gone. It asks for a reboot before reinstalling.
   * **`src/data_science_cluster/__init__.py`**: The project package and its `__version__`, which release-please bumps.
   * **`src/data_science_cluster/image_tag.py`**: Prints the tag of the image in a given folder, a hash of the folder and the files its Containerfile or Dockerfile copies. `image-build` and `devcontainer.yml` both tag the cluster devcontainer with it, so the Zot and GHCR copies of one source share a tag.
+  * **`src/data_science_cluster/modules.py`**: Run by `just flows` and `just ml`. `on` applies the Flux Kustomizations in the module's folder under `clusters/modules/` and waits until they are Ready. `off` deletes them, and Flux removes what it installed. `test` runs a Job from the module's test CronJob and prints its log.
   * **`src/data_science_cluster/openbao_kmip_rotation.py`**: Issues a new KMIP certificate from OVHcloud KMS, restarts OpenBao on it, and deletes the old ones once OpenBao unseals. It restores the previous certificate when OpenBao stays sealed. CronJob `openbao-kmip-rotation` runs it.
   * **`src/data_science_cluster/status.py`**: Reports Flux reconciliation, Prometheus alerts, node usage, pod requests, usage and phases, and CloudNativePG status and metrics. Takes section names as optional arguments.
 

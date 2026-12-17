@@ -2,7 +2,7 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-This repository provisions a self-contained local Kubernetes cluster for data science development, designed to run ETL pipelines and machine learning workloads on a local workstation. Its core database is PostgreSQL with the PostGIS, pgRouting and pgvector extensions on CloudNativePG, backed by SeaweedFS object storage for database backups. It achieves observability through Loki logs, Prometheus metrics, Grafana visualizations, Tetragon monitoring, and AlertManager alerts. It deploys an in-cluster Zot registry for OCI images.
+This repository provisions a self-contained local Kubernetes cluster for data science development, designed to run ETL/ELT pipelines and machine learning workloads on a local workstation. Its core database is PostgreSQL with the PostGIS, pgRouting and pgvector extensions on CloudNativePG, backed by SeaweedFS object storage for database backups. It achieves observability through Loki logs, Prometheus metrics, Grafana visualizations, Tetragon monitoring, and AlertManager alerts. It deploys an in-cluster Zot registry for OCI images.
 
 The cluster runs production-quality infrastructure on a single node. Ansible bootstraps the host and installs each component in order, then Flux takes over and reconciles every component from this Git repository. Tekton tests the core after every change Flux applies.
 
@@ -10,7 +10,7 @@ OpenBao is the cluster's secrets authority and PKI root, with its secrets engine
 
 Cilium enforces network policy at the eBPF layer, with monitoring provided by Tetragon.
 
-`.devcontainer/` holds two VS Code dev containers. `host/` manages the cluster from the workstation with the pinned CLIs and a read-only kubeconfig. `cluster/` runs ETL and pipeline work inside the cluster, reached through a VS Code tunnel.
+`.devcontainer/` holds two VS Code dev containers. `host/` manages the cluster from the workstation with the pinned CLIs and a read-only kubeconfig. `cluster/` runs ETL/ELT work inside the cluster, reached through a VS Code tunnel.
 
 [![tests](https://github.com/DragonBishop/data_science_cluster/actions/workflows/tests.yml/badge.svg)](https://github.com/DragonBishop/data_science_cluster/actions/workflows/tests.yml)
 [![e2e Ubuntu](https://github.com/DragonBishop/data_science_cluster/actions/workflows/e2e-ubuntu.yml/badge.svg)](https://github.com/DragonBishop/data_science_cluster/actions/workflows/e2e-ubuntu.yml)
@@ -75,7 +75,7 @@ Cluster management spans several interfaces. Ansible bootstraps the host and clu
 
 | Tool | Version / Package | Purpose |
 | --- | --- | --- |
-| pgiscluster | From `uv.lock` | Python package providing host and in-cluster connectors for ETL and ML jobs. See [database connection settings](docs/ACCESSPOLICY.md#connecting-through-pgbouncer). |
+| pgiscluster | From `uv.lock` | Python package providing host and in-cluster connectors for ETL/ELT and ML jobs. See [database connection settings](docs/ACCESSPOLICY.md#connecting-through-pgbouncer). |
 
 ### Platform
 
@@ -220,6 +220,7 @@ The [Cluster API Reference](docs/CLUSTER_API.md) defines recipe arguments, execu
 | Tool | Version / package | Purpose |
 | --- | --- | --- |
 | [DuckDB CLI](https://duckdb.org/docs/stable/clients/cli/overview) | `src/bash/install-tools.sh` pin | Optional local analytical SQL over project data, including Parquet files. |
+| [dbt](https://docs.getdbt.com/docs/core/installation-overview) | `dbt` group in `pyproject.toml` | Builds SQL models in Postgres. Install it with `uv sync --group dbt` and run it with `uv run --group dbt dbt`. |
 | [fzf](https://junegunn.github.io/fzf/) | `fzf` | Interactive pod picker for `just fuzzypods`. |
 | [bats-core](https://bats-core.readthedocs.io/) | `bats` | Runs the script and `status.py` tests with `just test-bash`. |
 | [SeaweedFS CLI (`weed`)](https://github.com/seaweedfs/seaweedfs/wiki) | Release binary matching the chart `appVersion` | Needed by `just uninstall` when retaining SeaweedFS data so it can clean up S3 users after the service pod is gone. |

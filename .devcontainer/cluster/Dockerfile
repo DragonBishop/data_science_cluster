@@ -1,6 +1,6 @@
 # In-cluster runtime image.
 
-FROM python:3.15.3-slim
+FROM python:3.14.11-slim
 
 # pip's vendored setuptools fails the image scan
 RUN pip uninstall --yes pip
@@ -45,6 +45,9 @@ RUN curl -LsSfo /tmp/vscode_cli.tar.gz \
 # git authenticates to GitHub through gh
 RUN git config --system credential.https://github.com.helper '!/usr/local/bin/gh auth git-credential'
 
+COPY --chmod=0644 .devcontainer/cluster/postgres-login.sh /etc/postgres-login.sh
+RUN echo '. /etc/postgres-login.sh' >> /etc/bash.bashrc
+
 RUN useradd -ms /bin/bash vscode \
  && mkdir -p /home/vscode/.vscode-server/data/Machine /home/vscode/.vscode-server/bin \
       /home/vscode/data_science_cluster \
@@ -59,7 +62,7 @@ RUN git clone --branch "${REPO_REF}" "https://github.com/${REPOSITORY}.git" . \
  && if [ -n "${REPO_SHA}" ]; then git checkout --detach "${REPO_SHA}"; fi
 # image_tag.py hashes the files COPY names
 COPY --chown=vscode:vscode --chmod=0644 .python-version pyproject.toml uv.lock ./
-RUN uv sync --frozen --group notebook
+RUN uv sync --frozen --group notebook --group flows --group dbt
 ENV UV_NO_SYNC=1
 
 RUN printf '#!/bin/sh\nset -eu\nif [ -n "${VSCODE_CLI_ACCESS_TOKEN:-}" ]; then\n  code tunnel user login --provider github\nfi\nexec code tunnel --accept-server-license-terms --name "${TUNNEL_NAME:-datasci-k8s-cluster}"\n' > /home/vscode/tunnel-entrypoint.sh \

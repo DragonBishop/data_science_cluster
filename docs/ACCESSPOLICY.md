@@ -44,6 +44,8 @@ The in-cluster devcontainer runs as ServiceAccount `devcontainer` in `devcontain
 | `devcontainer` | `databases` | Role `devcontainer-role` | Read CNPG Clusters and ObjectStores, and exec into and proxy to pods, which `kubectl cnpg status`, `logs`, `psql` and `report cluster` use. |
 | `devcontainer` | `tekton-ci` | Role `devcontainer-tekton-view` | Read Pipelines, Tasks, PipelineRuns, TaskRuns, run pods, pod logs and events. It cannot create or modify runs. |
 
+Its Pod also mounts a temporary login for `data_science` from OpenBao role `flows-app-role`, which switches to `app_readwrite`. Interactive shells set it for `psycopg`, dlt and dbt.
+
 ### PostgreSQL Administration
 
 The `postgres` superuser password is supplied during bootstrap and managed in Secret `postgres-superuser-credentials`. OpenBao uses it to create temporary database users.
@@ -51,6 +53,8 @@ The `postgres` superuser password is supplied during bootstrap and managed in Se
 Workload logins use the stable `NOLOGIN` owner role `app_readwrite`, declared as a `DatabaseRole` in [`apps/databases/cluster/databases-roles.yaml`](../apps/databases/cluster/databases-roles.yaml). CNPG initializes the data-science database with default table and sequence privileges for it before creating its extensions. OpenBao's temporary logins switch to this owner role by default, so objects they create keep a stable owner after the login expires.
 
 Grafana's database `grafana` follows the same pattern with its own `NOLOGIN` owner role, `grafana_readwrite`, declared in the same file. Its logins come from OpenBao role `grafana-app-role` and switch to `grafana_readwrite`. Grafana connects through `postgres-pooler-session-rw.databases.svc.cluster.local:5432`. Session pooling preserves the PostgreSQL advisory lock used during migrations.
+
+Databases `prefect` and `mlflow` use owner roles `prefect_readwrite` and `mlflow_readwrite`. Their logins come from OpenBao roles `prefect-app-role` and `mlflow-app-role`.
 
 PostgreSQL requires TLS on every connection. The `hostnossl all all all reject` rule in `pg_hba` rejects any connection before a password check. Desktop clients need `sslmode=verify-full` and the `postgres-ca` certificate.
 
