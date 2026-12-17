@@ -45,6 +45,9 @@ RUN curl -LsSfo /tmp/vscode_cli.tar.gz \
 # git authenticates to GitHub through gh
 RUN git config --system credential.https://github.com.helper '!/usr/local/bin/gh auth git-credential'
 
+COPY --chmod=0644 .devcontainer/cluster/postgres-login.sh /etc/postgres-login.sh
+RUN echo '. /etc/postgres-login.sh' >> /etc/bash.bashrc
+
 RUN useradd -ms /bin/bash vscode \
  && mkdir -p /home/vscode/.vscode-server/data/Machine /home/vscode/.vscode-server/bin \
       /home/vscode/data_science_cluster \
