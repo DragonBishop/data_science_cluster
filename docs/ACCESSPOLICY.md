@@ -41,7 +41,7 @@ The in-cluster devcontainer runs as ServiceAccount `devcontainer` in `devcontain
 | ServiceAccount | Scope | RBAC grant | Permissions |
 | --- | --- | --- | --- |
 | `devcontainer` | Cluster-wide | `devcontainer-view` binds the built-in `view` ClusterRole | Read cluster state. |
-| `devcontainer` | `databases` | Role `devcontainer-role` | Read CNPG Clusters and ObjectStores, and exec into and proxy to pods, which `kubectl cnpg status`, `logs`, `psql` and `report cluster` use. |
+| `devcontainer` | `databases` | Role `devcontainer-role` | Read CNPG Clusters and ObjectStores, and read each instance's status through the pod proxy, which `kubectl cnpg status`, `logs` and `report cluster` use. It cannot exec into database pods. Superuser sessions such as `kubectl cnpg psql` run from the workstation. |
 | `devcontainer` | `tekton-ci` | Role `devcontainer-tekton-view` | Read Pipelines, Tasks, PipelineRuns, TaskRuns, run pods, pod logs and events. It cannot create or modify runs. |
 
 Its Pod also mounts a temporary login for `data_science` from OpenBao role `flows-app-role`, which switches to `app_readwrite`. Interactive shells set it for `psycopg`, dlt and dbt.
