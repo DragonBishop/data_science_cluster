@@ -1,6 +1,6 @@
 # Cluster API Reference
 
-The cluster is managed through several connected interfaces. Ansible prepares the host and bootstraps k3s. OpenTofu configures OpenBao, while Flux reconciles Git-managed resources. Kubernetes APIs expose the running cluster, and Gateway API publishes selected services. The tasks in `mise.toml` provide repeatable provisioning, lifecycle, database, diagnostic, and development commands across those interfaces.
+This project manages a Kubernetes cluster using several connected tools and interfaces to streamline interactions with its RESTful API, the `kube-apiserver`. Ansible prepares the host and provisions k3s. OpenTofu configures OpenBao, while Flux reconciles Git-managed resources. Gateway API publishes selected services the cluster uses to ensure safe networking, and access to cluster resources. The tasks in `mise.toml` provide repeatable provisioning, lifecycle, database, diagnostic, and development commands across those interfaces.
 
 This reference defines the project-specific commands, access rules, routes, and workstation endpoints. Run `mise tasks` from the repository root to list tasks. [Installation](INSTALLATION.md) covers host setup, [Access Policy](ACCESSPOLICY.md) covers credentials and authorization, [Network Policy](NETWORKPOLICY.md) explains traffic paths and filtering, and [Troubleshooting](TROUBLESHOOTING.md) maps symptoms to checks.
 
@@ -37,13 +37,13 @@ This reference defines the project-specific commands, access rules, routes, and 
 
 | Interface | Function | Contract in this guide |
 | --- | --- | --- |
+| Kubernetes and Gateway API | Resource access and service routing | Active context, workload permissions, listeners, routes, and endpoints |
 | mise tasks | Stable entry point for common operator and repository tasks | Task signatures, effects, dependencies, execution context, and I/O |
 | Ansible | Host configuration, k3s bootstrap, workstation trust, and PKI rotation | Playbook entry points, arguments, variables, and OpenTofu invocation |
 | OpenTofu | Declares OpenBao secrets, PKI, and Kubernetes authentication | Applied by Ansible's `opentofu` role in `terraform/openbao/` |
 | Flux | Reconciles Git sources and Kustomizations into cluster resources | Render and reconcile tasks, plus deployment status via `mise snapshot` |
-| Kubernetes and Gateway API | Resource access and service routing | Active context, workload permissions, listeners, routes, and endpoints |
 
-Ansible establishes the cluster and its controllers. Flux keeps declared workloads aligned with Git. The mise tasks invoke these systems and provides direct operations for workloads such as PostgreSQL and observability tools. Kubernetes-facing tasks use the active `kubectl` context. Their effective permissions come from that identity unless a task specifies a workload service account.
+Kubernetes-facing tasks use the active `kubectl` context. Their effective permissions come from that identity unless a task specifies a workload service account. Ansible establishes the cluster and its controllers. Flux keeps declared workloads aligned with Git. The mise tasks invoke these systems and provides direct operations for workloads such as PostgreSQL and observability tools.
 
 Commands execute on the control node or inside a workload pod:
 
@@ -100,7 +100,6 @@ Both modules start off. Turning one on waits up to 15 minutes for every member t
 | --- | --- | --- | --- |
 | `mise devcontainer [start\|stop\|delete-workspace]` | Start or stop the persistent devcontainer or request workspace deletion | `kubectl` | — |
 | `mise hubble [<hubble args...>]` | Run Hubble in the Cilium agent. Defaults to `status`. | `kubectl`, Cilium agent pod | — |
-| `mise cilium-agent <cilium args...>` | Run the Cilium agent CLI in its pod | `kubectl`, Cilium agent pod | — |
 | `mise cilium-dbg <cilium-dbg args...>` | Run the Cilium debug CLI in its pod | `kubectl`, Cilium agent pod | — |
 | `mise tetra [<tetra args...>]` | Run Tetragon CLI in its agent. Defaults to `status`. | `kubectl`, Tetragon pod | — |
 | `mise promtool <promtool args...>` | Run Prometheus's `promtool` and forward stdin and stdout. | `kubectl`, Prometheus pod | — |
@@ -310,7 +309,6 @@ Each wrapper invokes the listed binary with the supplied arguments. The binary c
 | Task | Direct command |
 | --- | --- |
 | `mise hubble [args...]` | `kubectl exec -n kube-system ds/cilium -c cilium-agent -- hubble [args...]` |
-| `mise cilium-agent [args...]` | `kubectl exec -n kube-system ds/cilium -c cilium-agent -- cilium [args...]` |
 | `mise cilium-dbg [args...]` | `kubectl exec -n kube-system ds/cilium -c cilium-agent -- cilium-dbg [args...]` |
 | `mise tetra [args...]` | `kubectl exec -n kube-system ds/tetragon -c tetragon -- tetra [args...]` |
 | `mise promtool [args...]` | `kubectl exec -i -n observability prometheus-kube-prometheus-stack-prometheus-0 -c prometheus -- promtool [args...]` |

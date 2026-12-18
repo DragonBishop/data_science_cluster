@@ -1,18 +1,18 @@
 # ⎈ k3s Data Science Cluster
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![tests on Ubuntu, Fedora and Arch](https://img.shields.io/github/actions/workflow/status/DragonBishop/data_science_cluster/tests.yml?label=tests%3A%20Ubuntu%20%7C%20Fedora%20%7C%20Arch)](https://github.com/DragonBishop/data_science_cluster/actions/workflows/tests.yml)
+[![Latest release](https://img.shields.io/github/v/release/DragonBishop/data_science_cluster)](https://github.com/DragonBishop/data_science_cluster/releases/latest)
 
-This repository provisions a Kubernetes cluster for data science and machine learning on a local workstation. The optional [flows module](docs/FLOWS.md#etlelt-data-flows) runs ETL/ELT data flows. The [ML module](docs/FLOWS.md#mlflow) tracks experiments and serves models with MLflow. The cluster uses PostgreSQL with the PostGIS, pgRouting and pgvector extensions on CloudNativePG, backed by SeaweedFS object storage for database backups. It achieves observability through Loki logs, Prometheus metrics, Grafana visualizations, Tetragon monitoring, and AlertManager alerts. It deploys an in-cluster Zot registry for OCI images.
+This repository provisions a Kubernetes cluster for data science and machine learning on a local workstation. The optional [flows module](docs/FLOWS.md#etlelt-data-flows) runs ETL/ELT data flows. The [ML module](docs/FLOWS.md#mlflow) tracks experiments and serves models with MLflow. The cluster uses PostgreSQL with the PostGIS, pgRouting and pgvector extensions on CloudNativePG, as well as using SeaweedFS to provide S3 object storage for the cluster. It achieves observability through Loki logs, Prometheus metrics, Grafana visualizations, Tetragon monitoring, and AlertManager alerts. It deploys an in-cluster Zot registry for OCI images.
 
 The cluster runs production-quality infrastructure on a single node. Ansible bootstraps the host and installs each component in order, then Flux takes over and reconciles every component from this Git repository. Tekton tests the core after every change Flux applies.
 
-OpenBao is the cluster's secrets authority and PKI root, with its secrets engines, access policies and PKI configuration declared by OpenTofu. It unseals itself through OVHcloud KMS over KMIP or from a static seal key, with the seal in a Kubernetes `Secret`. It drives cert-manager's certificate issuance and supplies short-lived database and S3 credentials that the Secrets Store CSI driver delivers to workloads. SPIRE builds on that PKI chain, assigning SPIFFE cryptographic identities to workloads. Keep the recovery keys, the root token and any static seal key in an external secret store.
+OpenBao is the cluster's secrets authority and PKI root, with its secrets engines, access policies and PKI configuration declared by OpenTofu. It unseals itself through OVHcloud KMS over KMIP or (as a fallback) from a static seal key, with the seal in a Kubernetes `Secret`. It drives cert-manager's certificate issuance and supplies short-lived database and S3 credentials that the Secrets Store CSI driver delivers to workloads. SPIRE builds on that PKI chain, assigning SPIFFE cryptographic identities to workloads. Keep the recovery keys, the root token and any static seal key in an external secret store.
 
 Cilium enforces network policy at the eBPF layer, with monitoring provided by Tetragon.
 
 `.devcontainer/` holds two VS Code dev containers. `host/` manages the cluster from the workstation with the pinned CLIs and a read-only kubeconfig. `cluster/` runs ETL/ELT flows and MLflow experiments inside the cluster, reached through a VS Code tunnel.
-
-[![tests on Ubuntu, Fedora and Arch](https://img.shields.io/github/actions/workflow/status/DragonBishop/data_science_cluster/tests.yml?label=tests%3A%20Ubuntu%20%7C%20Fedora%20%7C%20Arch)](https://github.com/DragonBishop/data_science_cluster/actions/workflows/tests.yml)
 
 ## Documentation
 
@@ -236,7 +236,7 @@ These mise tasks use `kubectl` to run the CLI in its service pod. The host Ciliu
 
 | CLI | mise task |
 | --- | --- |
-| `cilium`, `cilium-dbg`, `hubble` | `mise cilium-agent`, `mise cilium-dbg`, `mise hubble` |
+| `cilium-dbg`, `hubble` | `mise cilium-dbg`, `mise hubble` |
 | `tetra` | `mise tetra` |
 | `promtool`, `amtool` | `mise promtool`, `mise amtool` |
 | `bao` | `mise bao`, `mise bao-shell` |

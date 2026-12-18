@@ -34,7 +34,7 @@
 | `-monitors` | handwritten ServiceMonitors, PodMonitors and PrometheusRules |
 | `-route` | HTTPRoutes and TCPRoutes |
 | `-localhost` | a LocalRedirectPolicy |
-| `-networkpolicy` | a namespace's one policy file ([Network Policy](NETWORKPOLICY.md#conventions)) |
+| `-networkpolicy` | a namespace's policy file ([Network Policy](NETWORKPOLICY.md#conventions)) |
 
 * Some files take another name, for one of four reasons:
   * **A tool fixes the name.** `kustomization.yaml` is kustomize's, and `standard-install.yaml` keeps its upstream release name.
@@ -435,22 +435,24 @@
 │       └── zot-tls.yaml
 ├── src/
 │   ├── bash/
-│   │   ├── cluster-config.sh            # Reads a cluster-config value before the cluster exists
 │   │   ├── delete-openbao-s3-users.sh   # Deletes the old OpenBao's S3 users from kept SeaweedFS storage
 │   │   ├── devcontainer.sh              # Starts or stops the in-cluster devcontainer Pod
 │   │   ├── devcontainer-workspace.sh    # Deletes the devcontainer's workspace PV, PVC and files
-│   │   ├── dump.sh                     # Writes a verified PostgreSQL dump
-│   │   ├── install-commands.sh          # Prints the commands that install or update a host tool
+│   │   ├── dump.sh                      # Writes a verified PostgreSQL dump
 │   │   ├── kubectl-versions.sh          # Checks kubectl and the cnpg plugin against the cluster's versions
+│   │   ├── lib/
+│   │   │   ├── install-commands.sh           # Prints the commands that install or update a host tool
+│   │   │   ├── scheduled-backups.sh          # Tracks which backups shutdown paused
+│   │   │   └── storage-path.sh               # Checks a host path before its files are deleted
 │   │   ├── preflight.sh                 # Read-only host readiness checks
 │   │   ├── refresh-workstation-kubeconfig.sh # Refreshes the k3s credentials in a kubeconfig
 │   │   ├── setup-firewall.sh            # Host firewall rules for Kubernetes and Cilium (firewalld or ufw)
-│   │   ├── scheduled-backups.sh         # Tracks which backups shutdown paused
 │   │   ├── start-cluster.sh             # Boot sequence: API, in-cluster OpenBao check, readiness checks, host CLI check
 │   │   ├── stop-cluster.sh              # Graceful shutdown via CNPG declarative hibernation
 │   │   └── uninstall-cluster.sh         # Tears down k3s and clears stale local cluster state
 │   └── data_science_cluster/
 │       ├── __init__.py                  # Package version, bumped by release-please
+│       ├── cluster_config.py            # Gives mise the cluster-config values
 │       ├── flows_test.py                # Prefect flow that mise flows test runs
 │       ├── image_tag.py                 # Prints an image's content-hash tag
 │       ├── modules.py                   # Turns the flows or ML module on or off, or runs its test
@@ -472,7 +474,6 @@
 │       └── versions.tf
 ├── tests/
 │   ├── bats/                            # bats tests of src/bash/, status.py and the bootstrap Job's archive read
-│   │   ├── cluster-config.bats          # Checks reading a value and refusing an unknown key
 │   │   ├── databases-bootstrap.bats     # Checks the archive read's initdb, recovery and failure decisions
 │   │   ├── devcontainer.bats            # Checks starting, replacing and stopping the devcontainer Pod
 │   │   ├── devcontainer-workspace.bats  # Checks when the devcontainer's workspace is deleted or kept
@@ -493,6 +494,7 @@
 │   └── python/
 │       ├── __init__.py
 │       ├── conftest.py
+│       ├── test_cluster_config.py
 │       ├── test_image_tag.py
 │       ├── test_modules.py
 │       ├── test_network_policy.py
@@ -849,21 +851,23 @@
 
 * **`src/`**
   * **`src/bash/`**:
-    * **`cluster-config.sh`**: Reads one value from `infrastructure/cluster-config` with `kubectl`, without a cluster. `preflight.sh`, `kubectl-versions.sh`, `setup-firewall.sh` and `uninstall-cluster.sh` source it.
     * **`delete-openbao-s3-users.sh`**: Runs `weed` on the SeaweedFS storage an uninstall keeps and deletes the `vault-*` S3 users the old OpenBao created. `uninstall-cluster.sh` runs it.
     * **`devcontainer.sh`**: Run by `mise devcontainer`. Starts Pod `devcontainer` with workspace PV and PVC `devcontainer-workspace` on `DEVCONTAINER_HOST_PATH`, seeded from the image's clone. `stop` removes only the Pod. `delete-workspace` runs `devcontainer-workspace.sh`.
     * **`devcontainer-workspace.sh`**: Refuses while the devcontainer Pod exists, asks, then deletes PV and PVC `devcontainer-workspace` and the files in `DEVCONTAINER_HOST_PATH`.
     * **`dump.sh`**: Run by `mise dump`. Dumps a database from the primary pod, checks the archive with `pg_restore --list` and then moves it to its destination. The default is the user's data folder, and `--repo` uses `.local/dumps/`.
-    * **`install-commands.sh`**: Prints the command that installs or updates a host tool, `mise install` for the mise tools. `preflight.sh` and `kubectl-versions.sh` source it.
     * **`kubectl-versions.sh`**: Checks that kubectl is within one minor version of k3s and that the cnpg plugin shares the CNPG operator's minor version. `preflight.sh` and `start-cluster.sh` run it.
+    * **`lib/`**: Functions that other scripts source.
+      * **`install-commands.sh`**: Prints the command that installs or updates a host tool, `mise install` for the mise tools. `preflight.sh` and `kubectl-versions.sh` source it.
+      * **`scheduled-backups.sh`**: Marks the schedules shutdown pauses so startup resumes only those schedules.
+      * **`storage-path.sh`**: Refuses a top-level, symlinked or overlapping host path. `devcontainer-workspace.sh` and `uninstall-cluster.sh` source it.
     * **`preflight.sh`**: Runs read-only host readiness checks of tooling, `gh` auth, firewall state and LAN IP collisions. It prints the install commands of each missing or mismatched tool, and runs `kubectl-versions.sh` and `setup-firewall.sh --check`.
     * **`refresh-workstation-kubeconfig.sh`**: Copies k3s's server address and credentials into a workstation kubeconfig and keeps its contexts. It creates the file when it is missing. `start-cluster.sh` and the `k3s` role run it.
     * **`setup-firewall.sh`**: Applies the host firewall rules for Kubernetes and Cilium, with `firewalld` on Fedora/RHEL or `ufw` on Ubuntu/Debian and Arch. `--check` reads the same rules without changing them and names any that are missing.
-    * **`scheduled-backups.sh`**: Marks the schedules shutdown pauses so startup resumes only those schedules.
     * **`start-cluster.sh`**: Starts the k3s systemd unit, waits for the API, refreshes the credentials in `~/.kube/config` from `~/.kube/k3s.yaml` and waits for the node, then uncordons the node so the pods `stop-cluster.sh` drained are replaced with fresh CSI credential mounts. It checks that the in-cluster OpenBao unsealed itself, recreates the pods that lost their credentials in a reboot, reactivates hibernated workloads, and runs `kubectl-versions.sh`.
     * **`stop-cluster.sh`**: Shuts the cluster down gracefully. It hibernates the CNPG cluster declaratively, waits for its pods to terminate, drains the node, and stops the k3s systemd unit. A pod that outlives a reboot would restart on an empty CSI credential directory.
     * **`uninstall-cluster.sh`**: Tears down k3s and clears Cilium's persistent host files, the cluster's CA certificates in the system trust store, `.local/openbao` and the `terraform/openbao` state. When SeaweedFS's storage is kept, it runs `delete-openbao-s3-users.sh` on that storage after k3s is gone. It asks for a reboot before reinstalling.
   * **`src/data_science_cluster/__init__.py`**: The project package and its `__version__`, which release-please bumps.
+  * **`src/data_science_cluster/cluster_config.py`**: Writes the values in `infrastructure/cluster-config` and the Ansible collections folder to `.local/cluster-config.env`, which `mise.toml` and the scripts run without mise load. `tekton_run.py` reads a value through it.
   * **`src/data_science_cluster/image_tag.py`**: Prints the tag of the image in a given folder, a hash of the folder and the repository files its Containerfile or Dockerfile copies. `image-build` and `devcontainer.yml` both tag the cluster devcontainer with it, so the Zot and GHCR copies of one source share a tag.
   * **`src/data_science_cluster/flows_test.py`**: A Prefect flow that loads one row into schema `flows_test` with dlt and prints the row count.
   * **`src/data_science_cluster/modules.py`**: Run by `mise flows` and `mise ml`. `on` applies the Flux Kustomizations in the module's folder under `clusters/modules/` and waits until they are Ready. `off` deletes them, and Flux removes what it installed. `test` runs the module's test Pipeline.
@@ -879,8 +883,7 @@
 ### Tests
 
 * **`tests/`**
-  * **`bats/test_helper.bash`**: Restricts each script's `PATH` to test fakes and harmless system tools, then records each fake command call.
-  * **`bats/cluster-config.bats`**: Checks with the real `kubectl` that a patched value is read and that an unknown key fails.
+  * **`bats/test_helper.bash`**: Gives each script the variables from `mise.toml`, restricts its `PATH` to test fakes and harmless system tools, then records each fake command call.
   * **`bats/devcontainer.bats`**: Checks that `start` keeps a running Pod and replaces a failed one, and that `stop` deletes it.
   * **`bats/devcontainer-workspace.bats`**: Checks that a confirmed deletion empties the workspace, and that a declined one or a running devcontainer keeps it.
   * **`bats/dump.bats`**: Runs a copy of `dump.sh` against a fake `kubectl`. It checks that a dump lands in the user's data folder, or in `.local/dumps/` with `--repo`, that an existing destination keeps its contents and that a dump that fails verification leaves no file.
@@ -896,6 +899,7 @@
   * **`prometheus/tetragon.yaml`** tests first-event alerting, expiry, expected reads, canary isolation, shell exceptions and reduced policy coverage.
   * **`opentofu/openbao.tftest.hcl`**: Mocked-provider tests of `terraform/openbao`'s roles, policies, TTLs and PKI generations, run by `tofu test` in the `opentofu-unit` job.
   * **`python/conftest.py`**: Adds `.venv/bin` to `PATH` and stops if `kubectl` or `ansible-playbook` is missing.
+  * **`python/test_cluster_config.py`**: Checks that `cluster_config.py` reads the values `kubectl kustomize` renders for Flux, and that it picks the shared collections folder when it exists.
   * **`python/test_image_tag.py`**: Checks that `image_tag.py` gives a new tag when an image's file or copied file changes, keeps it otherwise, and fails when a copied file is missing.
   * **`python/test_network_policy.py`**: Checks that the rendered network policies admit the connections the manifests need and refuse others.
   * **`python/test_openbao_credential_output.py`**: Checks that the `openbao` role prints new credentials, even when provisioning fails.

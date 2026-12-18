@@ -230,8 +230,8 @@ uv run ansible-lint --offline ansible/ansible_collections/dragonbishop/cluster
 * **`playbooks/trust_rotation.yml`**: The PKI rotation (`mise trust-rotate`): the `opentofu` role, the `trust_rotation` role, the `zot_mirror` role during a rollout, the `core_test` role, then the `workstation_trust` role during a rollout.
 * **`playbooks/workstation_trust.yml`**: The optional workstation playbook (`mise workstation-trust`). It runs the `workstation_trust` role.
 * **`playbooks/group_vars/all/`**: Variables Ansible loads beside the playbook. One file per `infrastructure/cluster-config/` fragment (`certificates.yml`, `cpu_memory.yml`, `networking.yml`, `replicas.yml`, `retention.yml`, `storage.yml`, `versions.yml`) lists the keys Ansible uses from it, lowercased. `ansible.yml` holds Ansible-only values and merges the fragments.
-* **`roles/`**: The thirteen roles. Each role's `tasks/main.yml` imports named task files. The chart roles use the dictionaries in `playbooks/group_vars/all/helm/`.
-  * **`zot_mirror/tasks/main.yml`** (tagged `flux`): Runs after Flux deploys Zot. Configures k3s's containerd to mirror docker.io, ghcr.io, quay.io and registry.k8s.io through `zot.${INTERNAL_DOMAIN}`, and to pull images named `zot.${INTERNAL_DOMAIN}/...`, such as `images/**`, trusting the Gateway's CA.
+* **`roles/`**: The thirteen roles. A role with several parts imports one named task file per part from `tasks/main.yml`. The chart roles use the dictionaries in `playbooks/group_vars/all/helm/`.
+  * **`zot_mirror/tasks/mirror.yml`** (tagged `flux`): Runs after Flux deploys Zot. Configures k3s's containerd to mirror docker.io, ghcr.io, quay.io and registry.k8s.io through `zot.${INTERNAL_DOMAIN}`, and to pull images named `zot.${INTERNAL_DOMAIN}/...`, such as `images/**`, trusting the Gateway's CA.
   * **`k3s/tasks/inotify.yml`**: Raises the host's inotify limits, which k3s and its pods share.
   * **`k3s/tasks/kubeconfig.yml`**: Waits for k3s to write `~/.kube/k3s.yaml`, then copies it to `~/.kube/config`.
   * **`trust_rotation/`**: Run by `trust_rotation.yml`.
