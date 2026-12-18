@@ -15,7 +15,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          install_args: aqua:astral-sh/uv
+          add_shims_to_path: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version-file: ".python-version"
@@ -28,13 +31,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Read the OpenTofu version the devcontainers pin
-        id: opentofu
-        run: echo "version=$(yq '.data.OPENTOFU_VERSION' infrastructure/cluster-config/devcontainer-versions.yaml)" >> "$GITHUB_OUTPUT"
-      - uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
-          tofu_version: ${{ steps.opentofu.outputs.version }}
-          tofu_wrapper: false
+          install_args: aqua:opentofu/opentofu
+          add_shims_to_path: false
       - run: tofu fmt -check -recursive -diff terraform/ tests/opentofu/
   shellcheck:
     runs-on: ubuntu-latest
