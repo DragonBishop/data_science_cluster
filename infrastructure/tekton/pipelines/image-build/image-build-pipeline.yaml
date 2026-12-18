@@ -23,16 +23,25 @@ spec:
 
     # Builds each images/<name>/Containerfile, and flux-system's cluster devcontainer, from the repository root
     - name: plan
-      runAfter: [fetch-artifact]
+      params:
+        - name: revision
+          value: $(tasks.fetch-artifact.results.revision)
+        - name: tag
+          value: $(tasks.fetch-artifact.results.tag)
       workspaces:
         - name: source
           workspace: source
       taskSpec:
+        params:
+          - name: revision
+            type: string
+          - name: tag
+            type: string
         workspaces:
           - name: source
         results:
           - name: images
-            description: The images to build, each <name>|<tag>|<file>|<repo-ref>|<repo-sha>
+            description: The images to build, each <name>|<tag>|<file>|<repo-ref>|<repo-sha>|<action>
             type: array
         volumes:
           - name: plan
@@ -58,46 +67,63 @@ spec:
         steps:
           # flux-system images take image_tag.py's hash, other repositories' images their ref.tag
           - name: list-images
+            env:
+              - name: revision
+                value: $(params.revision)
+              - name: ref_tag
+                value: $(params.tag)
             script: |
               #!/usr/bin/env bash
               set -euo pipefail
               shopt -s nullglob
               touch /plan/images
-              revision=$(kubectl -n flux-system get gitrepository "$GIT_REPOSITORY" -o jsonpath='{.status.artifact.revision}')
               repo_ref=$(cut -d@ -f1 <<< "$revision")
               repo_sha=$(cut -d: -f2 <<< "$revision")
-              ref_tag=$(kubectl -n flux-system get gitrepository "$GIT_REPOSITORY" -o jsonpath='{.spec.ref.tag}')
               for containerfile in images/*/Containerfile; do
                 image_dir=$(dirname "$containerfile")
                 name=$(basename "$image_dir")
                 if [[ $GIT_REPOSITORY == flux-system ]]; then
-                  echo "$name|$(python3 src/data_science_cluster/image_tag.py "$image_dir")|$containerfile|$repo_ref|$repo_sha" >> /plan/images
-                elif [[ -n $ref_tag ]]; then
+                  tag=$(python3 src/data_science_cluster/image_tag.py "$image_dir")
+                  echo "$name|$tag|$containerfile|$repo_ref|$repo_sha" >> /plan/images
+                elif [[ $ref_tag != - && $ref_tag == "$repo_ref" ]]; then
                   echo "$GIT_REPOSITORY/$name|$ref_tag|$containerfile|$repo_ref|$repo_sha" >> /plan/images
                 else
-                  echo "GitRepository $GIT_REPOSITORY has no spec.ref.tag"
+                  echo "GitRepository $GIT_REPOSITORY has no matching release tag"
                   exit 1
                 fi
               done
               if [[ $GIT_REPOSITORY == flux-system ]]; then
-                echo "cluster-devcontainer|$(python3 src/data_science_cluster/image_tag.py .devcontainer/cluster)|.devcontainer/cluster/Dockerfile|$repo_ref|$repo_sha" >> /plan/images
+                tag=$(python3 src/data_science_cluster/image_tag.py .devcontainer/cluster)
+                echo "cluster-devcontainer|$tag|.devcontainer/cluster/Dockerfile|$repo_ref|$repo_sha" >> /plan/images
               fi
 
           - name: skip-built
             script: |
               #!/usr/bin/env bash
               set -eu
+              manifest_digest() {
+                local status
+                status=$(curl --silent --show-error --head --retry 12 --retry-delay 5 --retry-connrefused \
+                  --cacert /ca/root/ca.crt --output /dev/null --write-out '%{http_code} %header{docker-content-digest}' \
+                  --header 'Accept: application/vnd.oci.image.manifest.v1+json' "$1") || return 1
+                case "$status" in
+                  "200 sha256:"*) echo "$status" ;;
+                  "404 "*) ;;
+                  *) echo "Unexpected registry response: $status" >&2; return 1 ;;
+                esac
+              }
               touch /plan/missing
               while IFS= read -r image; do
                 IFS='|' read -r name tag _ <<< "$image"
-                status=$(curl --silent --head --retry 12 --retry-delay 5 --retry-connrefused \
-                  --cacert /ca/root/ca.crt --output /dev/null --write-out '%{http_code}' \
-                  "https://zot.zot.svc.cluster.local:5000/v2/images/$name/manifests/$tag")
-                if [[ $status == 200 ]]; then
-                  echo "skip images/$name:$tag"
+                manifests="https://zot.zot.svc.cluster.local:5000/v2/images/$name/manifests"
+                digest=$(manifest_digest "$manifests/$tag")
+                if [[ -z $digest ]]; then
+                  echo "$image|build" >> /plan/missing
                 else
-                  echo "build images/$name:$tag"
-                  echo "$image" >> /plan/missing
+                  latest=$(manifest_digest "$manifests/latest")
+                  if [[ $latest != "$digest" ]]; then
+                    echo "$image|promote" >> /plan/missing
+                  fi
                 fi
               done < /plan/images
 
