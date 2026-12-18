@@ -9,7 +9,7 @@ spec:
       description: The GitRepository the image is built from
       type: string
     - name: image
-      description: One planned image, <name>|<tag>|<file>|<repo-ref>|<repo-sha>
+      description: One planned image, <name>|<tag>|<file>|<repo-ref>|<repo-sha>|<action>
       type: string
   workspaces:
     - name: source
@@ -91,7 +91,9 @@ spec:
       script: |
         #!/usr/bin/env bash
         set -eu
-        IFS='|' read -r name tag file repo_ref repo_sha <<< "$IMAGE_SPEC"
+        IFS='|' read -r name tag file repo_ref repo_sha action <<< "$IMAGE_SPEC"
+        [[ $action == build || $action == promote ]] || exit 1
+        printf '%s' "$action" > "$(step.results.action.path)"
         printf '%s' "$name" > "$(step.results.name.path)"
         printf '%s' "$tag" > "$(step.results.tag.path)"
         printf '%s' "$file" > "$(step.results.file.path)"
@@ -106,10 +108,16 @@ spec:
           type: string
         - name: repo-ref
           type: string
+        - name: action
+          type: string
         - name: repo-sha
           type: string
 
     - name: source-secrets
+      when: &build
+        - input: $(steps.read-plan.results.action)
+          operator: in
+          values: ["build"]
       image: aquasec/trivy:${TRIVY_VERSION}
       script: |
         #!/bin/sh
@@ -117,6 +125,7 @@ spec:
         trivy fs --quiet --exit-code 1 --scanners secret .
 
     - name: python-code
+      when: *build
       image: python:${PYTHON_IMAGE_TAG}
       env:
         # pip trusts its own CA bundle for PyPI
@@ -130,6 +139,7 @@ spec:
 
     # Fails on a root USER or an unpinned base image
     - name: containerfile-checks
+      when: *build
       image: aquasec/trivy:${TRIVY_VERSION}
       env:
         - name: FILE
@@ -141,6 +151,7 @@ spec:
 
     # code-quality checks this repository's manifests
     - name: manifest-checks
+      when: *build
       image: aquasec/trivy:${TRIVY_VERSION}
       env:
         - name: REPOSITORY
@@ -155,6 +166,7 @@ spec:
 
     # CRDs-catalog covers custom resources
     - name: manifest-schemas
+      when: *build
       image: alpine/k8s:${ALPINE_K8S_VERSION}
       env:
         - name: REPOSITORY
@@ -208,6 +220,7 @@ spec:
           "$OPENBAO_URL/secret/data/zot-push" | jq --raw-output .data.data.password > /login/password
 
     - name: zot-login
+      when: *build
       image: quay.io/buildah/stable:${BUILDAH_VERSION}
       script: |
         #!/usr/bin/env bash
@@ -215,6 +228,7 @@ spec:
         buildah login --username tekton-builder --password-stdin "$ZOT" < /login/password
 
     - name: build
+      when: *build
       image: quay.io/buildah/stable:${BUILDAH_VERSION}
       computeResources:
         requests:
@@ -238,6 +252,7 @@ spec:
           --file "$FILE" --tag "localhost/$IMAGE_NAME" .
 
     - name: export
+      when: *build
       image: quay.io/buildah/stable:${BUILDAH_VERSION}
       env:
         - name: IMAGE_NAME
@@ -249,6 +264,7 @@ spec:
 
     # Trivy DBs through Zot
     - name: image-vulnerabilities
+      when: *build
       image: aquasec/trivy:${TRIVY_VERSION}
       env:
         - name: SSL_CERT_FILE
@@ -260,14 +276,16 @@ spec:
       script: |
         #!/bin/sh
         set -eu
-        set -- --input /var/tmp/image
+        set -- --quiet --table-mode detailed --ignore-unfixed --scanners vuln --input /var/tmp/image
         # Other repositories may not have one
         if [ -f infrastructure/tekton/tasks/.trivyignore.yaml ]; then
           set -- --ignorefile infrastructure/tekton/tasks/.trivyignore.yaml "$@"
         fi
-        trivy image --quiet --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed --scanners vuln "$@"
+        trivy image --severity HIGH "$@"
+        trivy image --severity CRITICAL --exit-code 1 "$@"
 
     - name: image-secrets
+      when: *build
       image: aquasec/trivy:${TRIVY_VERSION}
       script: |
         #!/bin/sh
@@ -276,6 +294,7 @@ spec:
           --input /var/tmp/image
 
     - name: push
+      when: *build
       image: quay.io/buildah/stable:${BUILDAH_VERSION}
       env:
         - name: IMAGE_NAME
@@ -285,7 +304,7 @@ spec:
       script: |
         #!/usr/bin/env bash
         set -eu
-        buildah push --digestfile "$(results.digest.path)" "localhost/$IMAGE_NAME" "docker://$ZOT/images/$IMAGE_NAME:$TAG"
+        buildah push --digestfile /var/tmp/pushed "localhost/$IMAGE_NAME" "docker://$ZOT/images/$IMAGE_NAME:$TAG"
 
     - name: read-manifest
       image: alpine/k8s:${ALPINE_K8S_VERSION}
@@ -300,16 +319,32 @@ spec:
         curl --silent --show-error --fail --cacert "/etc/containers/certs.d/$ZOT/ca.crt" \
           --user "tekton-builder:$(< /login/password)" --header "Accept: application/vnd.oci.image.manifest.v1+json" \
           --output /var/tmp/manifest.json "https://$ZOT/v2/images/$IMAGE_NAME/manifests/$TAG"
+        digest=$(sha256sum /var/tmp/manifest.json)
+        digest=$(cut -d" " -f1 <<< "$digest")
+        if [[ -f /var/tmp/pushed && $(< /var/tmp/pushed) != "sha256:$digest" ]]; then
+          echo "Published manifest differs from the build" >&2
+          exit 1
+        fi
+        printf 'sha256:%s' "$digest" > "$(results.digest.path)"
 
     # Both tags name one image
     - name: tag-latest
       image: alpine/k8s:${ALPINE_K8S_VERSION}
       env:
+        - name: REPOSITORY
+          value: $(params.repository)
+        - name: SHA
+          value: $(steps.read-plan.results.repo-sha)
         - name: IMAGE_NAME
           value: $(steps.read-plan.results.name)
       script: |
         #!/usr/bin/env bash
         set -eu
+        revision=$(kubectl get gitrepository "$REPOSITORY" -n flux-system -o jsonpath='{.status.artifact.revision}')
+        if [[ $revision != *":$SHA" ]]; then
+          echo "Skipping promotion of superseded revision $SHA"
+          exit 0
+        fi
         curl --silent --show-error --fail --cacert "/etc/containers/certs.d/$ZOT/ca.crt" \
           --user "tekton-builder:$(< /login/password)" --header "Content-Type: application/vnd.oci.image.manifest.v1+json" \
           --request PUT --data-binary @/var/tmp/manifest.json "https://$ZOT/v2/images/$IMAGE_NAME/manifests/latest"

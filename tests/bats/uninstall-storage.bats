@@ -7,8 +7,9 @@ setup() {
     export REAL_KUBECTL
     # The script reads the storage paths from its own repo
     local repo="$BATS_TEST_TMPDIR/repo"
-    mkdir -p "$repo/src/bash" "$repo/infrastructure/cluster-config" "$BATS_TEST_TMPDIR/bin"
-    cp "$BATS_TEST_DIRNAME/../../src/bash/"{uninstall-cluster,cluster-config,delete-openbao-s3-users}.sh "$repo/src/bash/"
+    mkdir -p "$repo/src/bash/lib" "$repo/infrastructure/cluster-config" "$BATS_TEST_TMPDIR/bin"
+    cp "$BATS_TEST_DIRNAME/../../src/bash/"{uninstall-cluster,delete-openbao-s3-users}.sh "$repo/src/bash/"
+    cp "$BATS_TEST_DIRNAME/../../src/bash/lib/cluster-config.sh" "$repo/src/bash/lib/"
     echo 'resources: [storage.yaml]' > "$repo/infrastructure/cluster-config/kustomization.yaml"
     export UNINSTALL="$repo/src/bash/uninstall-cluster.sh"
     STORAGE_CONFIG="$repo/infrastructure/cluster-config/storage.yaml"

@@ -15,7 +15,7 @@
       - not (k3s_installed_version is version(k3s_version, '>'))
     fail_msg: >-
       Installed k3s {{ k3s_installed_version }} is newer than the pinned {{ k3s_version }}.
-      k3s does not support downgrades. Raise K3S_VERSION, or run just uninstall, reboot and re-run just bootstrap.
+      k3s does not support downgrades. Raise K3S_VERSION, or run mise teardown, reboot and re-run mise provision.
   when: k3s_installed.rc == 0
 
 - name: Determine whether k3s needs installation or an upgrade
@@ -40,7 +40,7 @@
     fail_msg: >-
       Cilium runtime state from a previous cluster is still present
       ({{ k3s_stale_cilium_paths | join(', ') }}).
-      Its BPF programs stay attached after k3s-uninstall and break pod networking. Reboot, then re-run just bootstrap.
+      Its BPF programs stay attached after k3s-uninstall and break pod networking. Reboot, then re-run mise provision.
   when: k3s_installed.rc != 0
 
 - name: Download k3s installation script

@@ -2,24 +2,6 @@ name: tests
 
 on:
   pull_request:
-    paths:
-      - "ansible/**"
-      - "!ansible/ansible_collections/dragonbishop/cluster/galaxy.yml"
-      - "!ansible/ansible_collections/dragonbishop/cluster/CHANGELOG.md"
-      - "apps/**"
-      - "clusters/**"
-      - "images/**"
-      - "infrastructure/**"
-      - "src/**"
-      - "!src/data_science_cluster/__init__.py"
-      - "terraform/**"
-      - "tests/**"
-      - ".devcontainer/**"
-      - ".github/actions/**"
-      - ".github/workflows/tests.yml"
-      - "ansible.cfg"
-      - "pyproject.toml"
-      - "uv.lock"
   workflow_dispatch:
     inputs:
       zap:
@@ -35,7 +17,42 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  lint:
+    uses: $/.github/workflows/lint.yml
+
+  semgrep:
+    uses: $/.github/workflows/semgrep.yml
+    secrets:
+      SEMGREP_APP_TOKEN: ${{ secrets.SEMGREP_APP_TOKEN }}
+
+  scope:
+    outputs:
+      cluster: ${{ steps.scope.outputs.cluster }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Select cluster tests
+        id: scope
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [[ -n "$BASE" ]] && git diff --quiet "$BASE...$HEAD" -- \
+            ansible apps clusters images infrastructure src terraform tests .devcontainer \
+            .github/actions .github/workflows ansible.cfg pyproject.toml uv.lock mise.toml mise.lock \
+            ':!ansible/ansible_collections/dragonbishop/cluster/galaxy.yml' \
+            ':!ansible/ansible_collections/dragonbishop/cluster/CHANGELOG.md' \
+            ':!src/data_science_cluster/__init__.py'; then
+            exit 0
+          fi
+          echo 'cluster=true' >> "$GITHUB_OUTPUT"
+
   unit:
+    needs: scope
+    if: needs.scope.outputs.cluster == 'true'
     name: Unit tests
     runs-on: ubuntu-latest
     steps:
@@ -43,7 +60,10 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          install_args: aqua:astral-sh/uv github:seaweedfs/seaweedfs aqua:opentofu/opentofu aqua:fluxcd/flux2
+          add_shims_to_path: false
 
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
@@ -60,28 +80,16 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends bats promtool
 
-      - name: Install the weed release the cluster runs
-        run: |
-          chart_version=$(yq '.data.SEAWEEDFS_VERSION' infrastructure/cluster-config/versions.yaml)
-          weed_version=$(helm show chart seaweedfs --repo https://seaweedfs.github.io/seaweedfs/helm --version "$chart_version" | yq '.appVersion')
-          curl -fsSL "https://github.com/seaweedfs/seaweedfs/releases/download/$weed_version/linux_amd64.tar.gz" | sudo tar -xz -C /usr/local/bin weed
-
       - name: Run Bats
         run: bats tests/bats
 
-      - name: Test the Tetragon alerts
+      - name: Test the Tetragon and backup alerts
         run: |
           yq '.spec' infrastructure/tetragon/policies/tetragon-monitors.yaml > tests/prometheus/rules.yaml
           promtool test rules tests/prometheus/tetragon.yaml
-
-      - name: Read the OpenTofu version the devcontainers pin
-        id: opentofu
-        run: echo "version=$(yq '.data.OPENTOFU_VERSION' infrastructure/cluster-config/devcontainer-versions.yaml)" >> "$GITHUB_OUTPUT"
-
-      - uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
-        with:
-          tofu_version: ${{ steps.opentofu.outputs.version }}
-          tofu_wrapper: false
+          sed 's/${POSTGRES_BACKUP_MAX_AGE_SECONDS}/3600/g' apps/databases/cluster/databases-monitors.yaml |
+            yq 'select(.kind == "PrometheusRule").spec' > tests/prometheus/rules.yaml
+          promtool test rules tests/prometheus/backups.yaml
 
       - name: Run tofu test
         working-directory: terraform/openbao
@@ -91,6 +99,8 @@ jobs:
           tofu test -test-directory=../../tests/opentofu
 
   integration:
+    needs: scope
+    if: needs.scope.outputs.cluster == 'true'
     name: Integration tests
     runs-on: ubuntu-26.04
     env:
@@ -100,7 +110,10 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          install_args: aqua:astral-sh/uv
+          add_shims_to_path: false
 
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
@@ -125,11 +138,10 @@ jobs:
 
   e2e:
     name: e2e (${{ matrix.name }})
-    needs: [unit, integration]
+    needs: [lint, semgrep, unit, integration]
     runs-on: ubuntu-26.04
     timeout-minutes: ${{ inputs.zap && matrix.name == 'ubuntu' && 360 || 120 }}
     strategy:
-      fail-fast: false
       matrix:
         include:
           - { name: ubuntu, on-node: "", repo-dir: . }
@@ -185,17 +197,23 @@ jobs:
           flux-github-app-installation-id: ${{ secrets.FLUX_GITHUB_APP_INSTALLATION_ID }}
           flux-github-app-private-key: ${{ secrets.FLUX_GITHUB_APP_PRIVATE_KEY }}
 
+      - name: Build the flows image
+        if: matrix.name == 'ubuntu'
+        run: python3 src/data_science_cluster/tekton_run.py image-build flux-system flows
+
       - name: Turn the flows module on and test it
+        if: matrix.name == 'ubuntu'
         run: |
-          $ON_NODE python3 "$REPO_DIR/src/data_science_cluster/modules.py" flows on
-          $ON_NODE python3 "$REPO_DIR/src/data_science_cluster/modules.py" flows test
+          python3 src/data_science_cluster/modules.py flows on
+          python3 src/data_science_cluster/modules.py flows test
 
       - name: Check that the flows module's data survives turning it off
+        if: matrix.name == 'ubuntu'
         shell: bash
         run: |
-          $ON_NODE python3 "$REPO_DIR/src/data_science_cluster/modules.py" flows off
-          $ON_NODE python3 "$REPO_DIR/src/data_science_cluster/modules.py" flows on
-          $ON_NODE python3 "$REPO_DIR/src/data_science_cluster/modules.py" flows test | tee "$RUNNER_TEMP/flows-test.log"
+          python3 src/data_science_cluster/modules.py flows off
+          python3 src/data_science_cluster/modules.py flows on
+          python3 src/data_science_cluster/modules.py flows test | tee "$RUNNER_TEMP/flows-test.log"
           grep 'rows: 2' "$RUNNER_TEMP/flows-test.log"
 
       - name: Scan the cluster's web UIs with ZAP

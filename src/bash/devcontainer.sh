@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # devcontainer.sh: Starts or stops the in-cluster devcontainer Pod and PVC, or deletes its workspace.
-# Usage: devcontainer.sh [start|stop|workspace]
+# Usage: devcontainer.sh [start|stop|delete-workspace]
 #
 set -euo pipefail
 
@@ -11,10 +11,6 @@ is_running() {
 
 delete_pod() {
     kubectl delete pod devcontainer -n devcontainer --ignore-not-found --wait
-}
-
-delete_workspace() {
-    "$(dirname "${BASH_SOURCE[0]}")/devcontainer-workspace.sh"
 }
 
 # Apply leaves an existing PV and PVC in place
@@ -101,7 +97,7 @@ spec:
     - name: devcontainer
       image: ${image}
       imagePullPolicy: Always
-      # libpq and dlt read these
+      # libpq, dlt and MLflow read these
       env:
         - name: PGHOST
           value: postgres-cluster-rw.databases.svc.cluster.local
@@ -115,6 +111,12 @@ spec:
           value: postgres-cluster-rw.databases.svc.cluster.local
         - name: DESTINATION__POSTGRES__CREDENTIALS__DATABASE
           value: ${database}
+        - name: MLFLOW_TRACKING_URI
+          value: https://mlflow.mlflow.svc.cluster.local:5000
+        - name: MLFLOW_TRACKING_SERVER_CERT_PATH
+          value: /etc/openbao-root-ca/ca.crt
+        - name: MLFLOW_DISABLE_TELEMETRY
+          value: "true"
       resources:
         requests:
           cpu: ${cpu_request}
@@ -129,17 +131,20 @@ spec:
       volumeMounts:
         - name: workspace
           mountPath: /home/vscode/data_science_cluster
-        - name: postgres-login
-          mountPath: /var/run/secrets/postgres-login
+        - name: logins
+          mountPath: /var/run/secrets/logins
           readOnly: true
         - name: postgres-ca
           mountPath: /etc/postgres-ca
+          readOnly: true
+        - name: openbao-root-ca
+          mountPath: /etc/openbao-root-ca
           readOnly: true
   volumes:
     - name: workspace
       persistentVolumeClaim:
         claimName: devcontainer-workspace
-    - name: postgres-login
+    - name: logins
       csi:
         driver: secrets-store.csi.k8s.io
         readOnly: true
@@ -148,6 +153,9 @@ spec:
     - name: postgres-ca
       configMap:
         name: postgres-ca
+    - name: openbao-root-ca
+      configMap:
+        name: openbao-root-ca
 EOF
 }
 
@@ -159,11 +167,11 @@ print_connect_commands() {
     echo "The devcontainer is running."
     echo "   VS Code tunnel login code: kubectl logs -n devcontainer devcontainer -f"
     echo "   Shell: kubectl exec -it -n devcontainer devcontainer -- bash"
-    echo "   Stop it: just devcontainer stop"
+    echo "   Stop it: mise devcontainer stop"
 }
 
 print_usage() {
-    echo "Usage: $0 [start|stop|workspace]" >&2
+    echo "Usage: $0 [start|stop|delete-workspace]" >&2
 }
 
 main() {
@@ -171,13 +179,11 @@ main() {
 
     if [[ $action == stop ]]; then
         delete_pod
-        delete_workspace
         return 0
     fi
 
-    if [[ $action == workspace ]]; then
-        delete_workspace
-        return 0
+    if [[ $action == delete-workspace ]]; then
+        exec "$(dirname "${BASH_SOURCE[0]}")/devcontainer-workspace.sh"
     fi
 
     if [[ $action != start ]]; then

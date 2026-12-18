@@ -36,7 +36,12 @@ dev = [
 ]
 flows = [
   "dlt[postgres]>=1.33.0",
-  "prefect>=3.9.7",
+  "prefect>=3.9.8",
+]
+mlflow = [
+  "boto3>=1.44.22",
+  "mlflow[auth]>=3.18.1",
+  "psycopg[binary]>=3.3.5",
 ]
 lint = [
   "ruff>=0.17.6",
@@ -73,6 +78,8 @@ siblings-only = true
 exclude-newer = "7 days"
 # pgiscluster is this project's own package and releases alongside it
 exclude-newer-package = { pgiscluster = false }
+# orjson 3.13.0 has unfixed CVEs
+exclude-dependencies = ["orjson"]
 default-groups = ["dev"]
 
 [tool.pytest.ini_options]

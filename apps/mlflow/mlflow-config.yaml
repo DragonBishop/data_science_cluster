@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: mlflow-auth
+  namespace: mlflow
+data:
+  basic_auth.ini: |
+    [mlflow]
+    default_permission = READ
+    database_uri = postgresql://postgres-cluster-rw.databases.svc.cluster.local/${MLFLOW_DB_NAME}

@@ -1,0 +1,107 @@
+---
+cilium_values:
+  kubeProxyReplacement: true
+
+  # Direct API server endpoint for kube-proxy replacement
+  k8sServiceHost: "{{ k3s_api_host }}"
+  k8sServicePort: "{{ k3s_api_port | int }}"
+
+  ipv4NativeRoutingCIDR: "{{ pod_cidr }}"
+
+  bpf:
+    masquerade: true
+
+  resources:
+    requests:
+      cpu: "{{ cilium_cpu_request }}"
+      memory: "{{ cilium_mem_request }}"
+    limits:
+      memory: "{{ cilium_mem_limit }}"
+
+  # Single-node cluster
+  operator:
+    replicas: "{{ cilium_operator_replicas | int }}"
+    resources:
+      requests:
+        cpu: "{{ cilium_operator_cpu_request }}"
+        memory: "{{ cilium_operator_mem_request }}"
+      limits:
+        memory: "{{ cilium_operator_mem_limit }}"
+
+  envoy:
+    prometheus:
+      enabled: false
+    resources:
+      requests:
+        cpu: "{{ cilium_envoy_cpu_request }}"
+        memory: "{{ cilium_envoy_mem_request }}"
+
+  l2announcements:
+    enabled: true
+
+  ipam:
+    operator:
+      # Must match k3s --cluster-cidr.
+      clusterPoolIPv4PodCIDRList:
+        - "{{ pod_cidr }}"
+
+  gatewayAPI:
+    enabled: true
+
+  egressGateway:
+    # Enables the CiliumEgressGatewayPolicy CRD.
+    enabled: true
+
+  # Enables the CiliumLocalRedirectPolicy CRD.
+  localRedirectPolicy: true
+
+  # Lets every pod on a booting node queue for its network endpoint instead of getting 429s
+  apiRateLimit: "endpoint-create=auto-adjust:false,\
+    rate-limit:{{ cilium_endpoint_create_rate_limit }},\
+    rate-burst:{{ cilium_endpoint_create_burst }},\
+    parallel-requests:{{ cilium_endpoint_create_parallel }},\
+    max-wait-duration:{{ cilium_endpoint_create_max_wait }}"
+
+  # Ghostunnel serves agent metrics to Prometheus with the SPIRE socket over hostPath
+  extraConfig:
+    prometheus-serve-addr: "127.0.0.1:9962"
+  podLabels:
+    data-cluster/metrics-tls: "true"
+  extraVolumes:
+    - name: spire-agent-socket
+      hostPath:
+        path: /run/spire/agent-sockets
+        type: DirectoryOrCreate
+  extraContainers:
+    - name: metrics-tls
+      image: ghostunnel/ghostunnel:{{ ghostunnel_version }}
+      args:
+        - server
+        - --listen=0.0.0.0:{{ metrics_tls_port }}
+        - --target=127.0.0.1:9962
+        - --use-workload-api-addr=unix:///run/spire/agent-sockets/spire-agent.sock
+        - --use-workload-api-timeout=0
+        - --allow-uri=spiffe://{{ spiffe_trust_domain }}/ns/observability/sa/prometheus
+      ports:
+        - name: metrics-tls
+          containerPort: "{{ metrics_tls_port | int }}"
+          protocol: TCP
+      securityContext:
+        runAsUser: 65532
+        runAsNonRoot: true
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop: [ALL]
+        seccompProfile:
+          type: RuntimeDefault
+      resources:
+        requests:
+          cpu: "{{ metrics_tls_cpu_request }}"
+          memory: "{{ metrics_tls_mem_request }}"
+        limits:
+          memory: "{{ metrics_tls_mem_limit }}"
+      volumeMounts:
+        - name: spire-agent-socket
+          mountPath: /run/spire/agent-sockets
+          readOnly: true

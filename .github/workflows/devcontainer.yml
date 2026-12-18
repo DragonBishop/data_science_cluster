@@ -7,6 +7,9 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: devcontainer-publish
+
 jobs:
   publish:
     runs-on: ubuntu-latest
@@ -35,8 +38,11 @@ jobs:
         env:
           TAG: ${{ steps.tag.outputs.tag }}
         run: |
-          if docker manifest inspect "$IMAGE:$TAG"; then
+          if result=$(docker manifest inspect "$IMAGE:$TAG" 2>&1); then
             echo "exists=true" >> "$GITHUB_OUTPUT"
+          elif [[ $result != *"no such manifest"* && $result != *"manifest unknown"* ]]; then
+            echo "$result" >&2
+            exit 1
           fi
 
       - name: Build the cluster devcontainer
@@ -47,8 +53,11 @@ jobs:
           docker build --file .devcontainer/cluster/Dockerfile \
             --build-arg "REPO_REF=$GITHUB_REF_NAME" --build-arg "REPO_SHA=$GITHUB_SHA" \
             --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
-            --tag "$IMAGE:$TAG" --tag "$IMAGE:latest" .
+            --tag "$IMAGE:$TAG" .
+          docker push "$IMAGE:$TAG"
 
-      - name: Push the hash tag and latest
-        if: ${{ steps.published.outputs.exists != 'true' }}
-        run: docker push --all-tags "$IMAGE"
+      - name: Publish the selected image as latest
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          docker buildx imagetools create --prefer-index=false --tag "$IMAGE:latest" "$IMAGE:$TAG"

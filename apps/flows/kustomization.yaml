@@ -3,4 +3,4 @@ kind: Kustomization
 resources:
   - flows-config.yaml
   - flows-credentials.yaml
-  - flows-cronjob.yaml
+  - flows-test-pipeline.yaml

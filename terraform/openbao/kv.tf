@@ -75,3 +75,17 @@ resource "vault_kv_secret_v2" "mlflow_admin" {
   })
   data_json_wo_version = 1
 }
+
+ephemeral "random_password" "model_reader" {
+  length  = 32
+  special = false
+}
+
+resource "vault_kv_secret_v2" "model_reader" {
+  mount = vault_mount.kv.path
+  name  = "mlflow/reader"
+  data_json_wo = jsonencode({
+    password = ephemeral.random_password.model_reader.result
+  })
+  data_json_wo_version = 1
+}

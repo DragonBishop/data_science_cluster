@@ -1,0 +1,90 @@
+---
+spire_values:
+  global:
+    installAndUpgradeHooks:
+      enabled: false
+    spire:
+      trustDomain: "{{ spiffe_trust_domain }}"
+      clusterName: data-science-cluster
+  spire-server:
+    caTTL: "{{ spire_ca_ttl }}"
+    # Metrics over TLS with the SVID, admitting only Prometheus
+    telemetry:
+      prometheus:
+        enabled: true
+        tls:
+          mode: spireSVID
+          authorizedSPIFFEIDs:
+            - spiffe://{{ spiffe_trust_domain }}/ns/observability/sa/prometheus
+    upstreamAuthority:
+      vault:
+        enabled: true
+        vaultAddr: https://openbao.openbao.svc.cluster.local:8200
+        pkiMountPoint: pki
+        caCert:
+          type: ConfigMap
+          name: openbao-ca-bundle
+        k8sAuth:
+          enabled: true
+          k8sAuthMountPoint: kubernetes
+          k8sAuthRoleName: spire-server-role
+          token:
+            audience: openbao
+    persistence:
+      size: "{{ spire_server_storage_size }}"
+    resources:
+      requests:
+        cpu: "{{ spire_server_cpu_request }}"
+        memory: "{{ spire_server_mem_request }}"
+      limits:
+        memory: "{{ spire_server_mem_limit }}"
+    controllerManager:
+      # Cilium and the Secrets Store CSI driver need metrics SVIDs in kube-system.
+      ignoreNamespaces:
+        - kube-public
+        - local-path-storage
+        - openshift-.*
+        - ibm-.*
+      resources:
+        requests:
+          cpu: "{{ spire_controller_manager_cpu_request }}"
+          memory: "{{ spire_controller_manager_mem_request }}"
+        limits:
+          memory: "{{ spire_controller_manager_mem_limit }}"
+      identities:
+        clusterSPIFFEIDs:
+          default:
+            enabled: false
+          oidc-discovery-provider:
+            enabled: false
+          test-keys:
+            enabled: false
+  spire-agent:
+    # Metrics over TLS with the SVID
+    telemetry:
+      prometheus:
+        enabled: true
+        tls:
+          mode: spireSVID
+          authorizedSPIFFEIDs:
+            - spiffe://{{ spiffe_trust_domain }}/ns/observability/sa/prometheus
+    resources:
+      requests:
+        cpu: "{{ spire_agent_cpu_request }}"
+        memory: "{{ spire_agent_mem_request }}"
+      limits:
+        memory: "{{ spire_agent_mem_limit }}"
+
+    workloadAttestors:
+      k8s:
+        verification:
+          type: apiServerCA
+  spiffe-csi-driver:
+    resources:
+      requests:
+        cpu: "{{ spiffe_csi_driver_cpu_request }}"
+        memory: "{{ spiffe_csi_driver_mem_request }}"
+      limits:
+        memory: "{{ spiffe_csi_driver_mem_limit }}"
+  spiffe-oidc-discovery-provider:
+    enabled: false

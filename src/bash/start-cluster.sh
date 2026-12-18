@@ -3,6 +3,9 @@
 # start-cluster.sh: Starts k3s, checks OpenBao and resumes PostgreSQL and its backups.
 #
 set -eu
+# shellcheck source=src/bash/lib/scheduled-backups.sh
+source "$(dirname "${BASH_SOURCE[0]}")/lib/scheduled-backups.sh"
+
 start_script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 use_k3s_kubeconfig() {
@@ -17,7 +20,7 @@ start_k3s_service() {
 
     if ! systemctl cat k3s.service >/dev/null; then
         echo "❌ ERROR: no k3s.service systemd unit found."
-        echo "   Run Ansible playbook: just bootstrap --tags k3s"
+        echo "   Run Ansible playbook: mise provision --tags k3s"
         return 1
     fi
 
@@ -50,24 +53,13 @@ wait_for_api() {
 }
 
 wait_for_node_ready() {
-    local retries=0
-    while ! grep -q " Ready" < <(kubectl get nodes); do
-        if ! k3s_alive; then
-            echo "❌ ERROR: k3s died while waiting for node Ready."
-            return 1
-        fi
-        sleep 5
-        retries=$((retries+1))
-        if [ $retries -ge 60 ]; then
-            echo "❌ ERROR: Node not Ready within 5 minutes."
-            echo "💡 TROUBLESHOOTING: the node reports Ready once Cilium, its CNI, runs."
-            echo "   Check the agent:  kubectl get pods -n kube-system -l k8s-app=cilium"
-            echo "   If Cilium was never installed, install it the way the bootstrap does:  just bootstrap --tags cilium"
-            return 1
-        fi
-        echo "   ...still waiting for node... ($((retries * 5))s elapsed)"
-    done
-    echo "✅ Node is Ready."
+    if ! kubectl wait node --all --for=condition=Ready --timeout=5m; then
+        echo "❌ ERROR: Node not Ready within 5 minutes."
+        echo "💡 TROUBLESHOOTING: the node reports Ready once Cilium, its CNI, runs."
+        echo "   Check the agent:  kubectl get pods -n kube-system -l k8s-app=cilium"
+        echo "   If Cilium was never installed, install it the way the bootstrap does:  mise provision --tags cilium"
+        return 1
+    fi
     echo ""
 }
 
@@ -115,6 +107,27 @@ delete_shutdown_rejected_pods() {
         fi
     done <<< "$rejected_pods"
     echo ""
+}
+
+# A reboot empties the credential volumes of the pods that outlive it
+recreate_pods_without_credentials() {
+    local boot_seconds boot_time pods namespace pod started drivers
+    boot_seconds=$(date --date="$(uptime -s)" +%s) || return 1
+    boot_time=$(date --utc --date="@$boot_seconds" +%Y-%m-%dT%H:%M:%SZ) || return 1
+    if ! pods=$(kubectl get pods -A --field-selector=status.phase!=Succeeded,status.phase!=Failed \
+            -o jsonpath='{range .items[*]}{.metadata.namespace} {.metadata.name} {.status.startTime} {.spec.volumes[*].csi.driver}{"\n"}{end}'); then
+        echo "⚠️  Could not list the pods that outlived the reboot."
+        return 1
+    fi
+
+    while read -r namespace pod started drivers; do
+        [[ $drivers == *secrets-store.csi.k8s.io* && $started < $boot_time ]] || continue
+        echo "🔑 Recreating $pod in $namespace, which lost its credentials in the reboot..."
+        if ! kubectl delete pod "$pod" -n "$namespace" --timeout=120s; then
+            echo "⚠️  Could not delete $pod in $namespace."
+            return 1
+        fi
+    done <<< "$pods"
 }
 
 incluster_seal_state() {
@@ -209,10 +222,9 @@ resume_databases() {
 }
 
 resume_scheduled_backups() {
-    local scheduled_backups
-    scheduled_backups=$(kubectl get scheduledbackup -n databases -o name) || scheduled_backups=""
-    [ -n "$scheduled_backups" ] || return 0
-
+    local paused
+    paused=$(kubectl get scheduledbackup -n databases -l data-cluster/paused-by=shutdown -o name) || return 1
+    [[ -n $paused ]] || return 0
     echo "⏳ Waiting for postgres-cluster to be Ready before resuming backups..."
     if ! kubectl wait cluster.postgresql.cnpg.io/postgres-cluster -n databases \
         --for=condition=Ready --timeout=20m > /dev/null; then
@@ -225,14 +237,7 @@ resume_scheduled_backups() {
     wait_for_cnpg_webhook || return 1
 
     echo "▶️  Resuming scheduled backups..."
-    local backup failed=false
-    for backup in $scheduled_backups; do
-        kubectl patch "$backup" -n databases --type merge -p '{"spec":{"suspend":false}}' && continue
-        echo "⚠️  Failed to resume $backup."
-        failed=true
-    done
-    echo ""
-    [ "$failed" = false ]
+    set_backup_pause resume
 }
 
 check_host_tools() {
@@ -265,7 +270,11 @@ main() {
     uncordon_nodes
     delete_shutdown_rejected_pods || had_warnings=true
 
-    check_openbao || had_warnings=true
+    if check_openbao; then
+        recreate_pods_without_credentials || had_warnings=true
+    else
+        had_warnings=true
+    fi
 
     resume_databases || had_warnings=true
     resume_scheduled_backups || had_warnings=true

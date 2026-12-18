@@ -1,6 +1,6 @@
 # Verification
 
-`just bootstrap` deploys the cluster. The checks below verify what Flux already reconciled.
+`mise provision` deploys the cluster. The checks below verify what Flux already reconciled.
 
 ## Table of Contents
 
@@ -18,6 +18,7 @@
 * [Host Firewall Network Checks](#host-firewall-network-checks)
 * [Verify Certificate Issuance](#verify-certificate-issuance)
 * [Verify Cluster Health](#verify-cluster-health)
+* [Trivy Scans](#trivy-scans)
 * [Verify Database Backups](#verify-database-backups)
   * [Verify Scheduled Backups](#verify-scheduled-backups)
   * [Trigger Manual Test Backup](#trigger-manual-test-backup)
@@ -30,10 +31,10 @@
 ### Cluster Status and WAL Archiving
 
 > [!TIP]
-> **Just Recipe:**
+> **mise task:**
 >
 > ```bash
-> just status database
+> mise snapshot database
 > ```
 
 > [!NOTE]
@@ -51,7 +52,7 @@ Verify output shows `Status: Cluster in healthy state`, `Ready instances` equal 
 kubectl get database -n databases
 ```
 
-Verify `data-science` and `grafana` show `APPLIED` `true`.
+Verify that `data-science`, `grafana`, `prefect` and `mlflow` all show `APPLIED` as `true`.
 
 ### Database Extensions
 
@@ -112,7 +113,7 @@ Verify all application schemas are present.
 >   https://<name>.cluster.internal/
 > ```
 
-Run it for any hostname with an HTTPRoute on the Gateway, such as Grafana's `grafana.<INTERNAL_DOMAIN>`. Verify that the page responds and the certificate chains to the desktop CA, an intermediate under `openbao-root-ca`. After `just workstation-trust`, a browser opens it without a warning.
+Run it for any hostname with an HTTPRoute on the Gateway, such as Grafana's `grafana.<INTERNAL_DOMAIN>`. Verify that the page responds and the certificate chains to the desktop CA, an intermediate under `openbao-root-ca`. After `mise workstation-trust`, a browser opens it without a warning.
 
 For Gateway publication, inspect the approved namespaces and database route:
 
@@ -137,7 +138,7 @@ In `cluster-default`, the ingress rule selecting all pods should allow `host`. T
 
 ## Workstation Access
 
-The [Cluster API Reference](CLUSTER_API.md#workstation-ui-and-service-endpoints) lists workstation endpoints, opening methods, and access requirements. After `just workstation-trust`, verify that the hostname resolves, its certificate chains to the installed CA, and the application presents its expected sign-in page or content. These checks validate the workstation path. They complement the service and network checks in this guide.
+The [Cluster API Reference](CLUSTER_API.md#workstation-ui-and-service-endpoints) lists workstation endpoints, opening methods, and access requirements. After `mise workstation-trust`, verify that the hostname resolves, its certificate chains to the installed CA, and the application presents its expected sign-in page or content. These checks validate the workstation path. They complement the service and network checks in this guide.
 
 For live flow diagnosis, use the Hubble methods documented in the [Cluster API Reference](CLUSTER_API.md#in-cluster-cli-wrappers). Verify that the UI is reachable and shows namespaces and flows when validating Hubble access.
 
@@ -161,7 +162,7 @@ flux get kustomizations | grep -E 'kube-prometheus-stack|loki|alloy|tetragon'
 kubectl get pods -n observability
 kubectl get pods -n node-exporter
 kubectl get pods -n kube-system -l 'app.kubernetes.io/name in (tetragon,tetragon-operator)'
-just tetra tracingpolicy list
+mise tetra tracingpolicy list
 kubectl get httproute,backendtlspolicy -n observability
 ```
 
@@ -173,8 +174,8 @@ Under **Connections → Data sources**, **Save & test** on Prometheus, Alertmana
 
 ### Verify Tetragon
 
-1. After Flux reconciles, check that `just tetra tracingpolicy list` shows all seven policies below as enabled and monitor-only. The agent reports counts by state to Prometheus. The CLI shows which names loaded.
-2. Run `just core-test`. Its Tetragon task checks the policy objects and enabled count, reads one byte from `/tmp/tetragon-canary`, finds that pod’s event in Loki and waits for the informational `TetragonCanary` alert in Prometheus. The test leaves `SensitiveFileAccess` and `just status` unaffected.
+1. After Flux reconciles, check that `mise tetra tracingpolicy list` shows all seven policies below as enabled and monitor-only. The agent reports counts by state to Prometheus. The CLI shows which names loaded.
+2. Run `mise core-test`. Its Tetragon task checks the policy objects and enabled count, reads one byte from `/tmp/tetragon-canary`, finds that pod’s event in Loki and waits for the informational `TetragonCanary` alert in Prometheus. The test leaves `SensitiveFileAccess` and `mise snapshot` unaffected.
 3. Open **Tetragon runtime activity** in Grafana. Inspect policy events and pod lookup errors. Check **Alerting** for the Prometheus rule `UnexpectedInfrastructureShell`.
 
 | Policy | Observed activity |
@@ -223,14 +224,14 @@ Run these checks before changing the firewall and repeat them afterward. Compare
 
 ```bash
 kubectl get pods -n kube-system -l k8s-app=hubble-relay
-just hubble observe --since 5m --from-label k8s-app=hubble-relay --to-port 4244 --last 3
+mise hubble observe --since 5m --from-label k8s-app=hubble-relay --to-port 4244 --last 3
 
 curl --fail --silent --show-error --max-time 10 \
   --cacert <(kubectl get configmap -n openbao openbao-ca-bundle -o jsonpath='{.data.ca\.crt}') \
   https://127.0.0.1:8210/v1/sys/health
 ```
 
-Check that Flux controllers continue reconciling and the existing CSI-backed consumers remain healthy with `just status`. Do not shorten credential leases or change Cilium policy to make these firewall checks pass.
+Check that Flux controllers continue reconciling and the existing CSI-backed consumers remain healthy with `mise snapshot`. Do not shorten credential leases or change Cilium policy to make these firewall checks pass.
 
 Then repeat DNS, Gateway, and the authenticated database checks from a separate LAN client. From that client, the node's API, kubelet, and Hubble ports must refuse or time out:
 
@@ -258,10 +259,10 @@ The issuer and its certificates should report `Ready=True`. Services and Hubble 
 Check the overall operational status and reconciliation health of all cluster components:
 
 > [!TIP]
-> **Just Recipe:**
+> **mise task:**
 >
 > ```bash
-> just status
+> mise snapshot
 > ```
 
 > [!NOTE]
@@ -270,6 +271,38 @@ Check the overall operational status and reconciliation health of all cluster co
 > ```bash
 > flux get kustomizations
 > ```
+
+---
+
+## Trivy Scans
+
+GitHub Actions scans the repository's configuration files. Tekton scans the rendered manifests and each image it builds.
+
+| Finding | Result |
+|---|---|
+| Secret in an image | Fails the build |
+| CRITICAL vulnerability with a fix, in an image | Fails the build |
+| HIGH vulnerability with a fix, in an image | Listed in the build log |
+| Configuration finding | Fails the check unless `.trivyignore.yaml` accepts it |
+
+Read the latest image build's log:
+
+```bash
+tkn pipeline logs image-build --last -n tekton-ci
+```
+
+[`infrastructure/tekton/tasks/.trivyignore.yaml`](../infrastructure/tekton/tasks/.trivyignore.yaml) lists the configuration findings this cluster accepts and the reason for each. Review these entries when you adapt the cluster, and commit your changes. GitHub Actions and Tekton read the file from Git.
+
+Update the affected tool to clear a CRITICAL vulnerability. To accept one for now, add an entry with an expiry date:
+
+```yaml
+vulnerabilities:
+  - id: CVE-2026-00000
+    paths:
+      - usr/local/bin/example
+    statement: The newest release does not include the fix
+    expired_at: 2027-01-31
+```
 
 ---
 
@@ -288,10 +321,10 @@ Verify `suspend` is empty or `false` and the schedule is the one you expect.
 ### Trigger Manual Test Backup
 
 > [!TIP]
-> **Just Recipe:**
+> **mise task:**
 >
 > ```bash
-> just backup
+> mise backup
 > ```
 
 > [!NOTE]
@@ -304,10 +337,10 @@ Verify `suspend` is empty or `false` and the schedule is the one you expect.
 ### Confirm Backup Status
 
 > [!TIP]
-> **Just Recipe:**
+> **mise task:**
 >
 > ```bash
-> just status database
+> mise snapshot database
 > ```
 
 > [!NOTE]

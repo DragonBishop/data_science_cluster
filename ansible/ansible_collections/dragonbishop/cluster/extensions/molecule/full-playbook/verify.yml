@@ -29,11 +29,6 @@
         namespace: flux-system
       register: live_cluster_config
 
-    - name: Render the Cilium values the cilium role installs
-      ansible.builtin.import_role:
-        name: dragonbishop.cluster.cilium
-        tasks_from: render
-
     - name: Read the cilium-values ConfigMap Flux applies
       kubernetes.core.k8s_info:
         kind: ConfigMap
@@ -44,7 +39,7 @@
     - name: It should install Cilium with the values Flux reconciles to
       ansible.builtin.assert:
         that:
-          - (cilium_values_substituted.stdout | from_yaml) == (live_cilium_values.resources[0].data['values.yaml'] | from_yaml)
+          - cilium_values == (live_cilium_values.resources[0].data['values.yaml'] | from_yaml)
         fail_msg: the cilium role's values differ from the cilium-values ConfigMap
 
     - name: Wait for OpenBao's root CA in spire
@@ -296,12 +291,16 @@
         spire_bundle_roots: >-
           {{ spire_bundle.stdout | regex_findall(certificate_pattern) | map('trim') | sort }}
 
-    - name: Resolve Prefect's hostname
-      ansible.builtin.command: "getent hosts prefect.{{ live_cluster_config.resources[0].data.INTERNAL_DOMAIN }}"
-      register: prefect_hostname
+    - name: Resolve the modules' hostnames
+      ansible.builtin.command: "getent hosts {{ item }}.{{ live_cluster_config.resources[0].data.INTERNAL_DOMAIN }}"
+      loop: [prefect, mlflow]
+      register: module_hostnames
       changed_when: false
 
-    - name: It should point Prefect at the Gateway
+    - name: It should point both hostnames at the Gateway
       ansible.builtin.assert:
-        that: prefect_hostname.stdout.split()[0] == live_cluster_config.resources[0].data.GATEWAY_IP
-        fail_msg: Prefect does not resolve to the Gateway
+        that: item.stdout.split()[0] == live_cluster_config.resources[0].data.GATEWAY_IP
+        fail_msg: "{{ item.item }} does not resolve to the Gateway"
+      loop: "{{ module_hostnames.results }}"
+      loop_control:
+        label: "{{ item.item }}"

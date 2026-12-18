@@ -1,0 +1,13 @@
+---
+- name: Render the Helm values Flux applies
+  ansible.builtin.command:
+    cmd: flux envsubst --strict
+    stdin: "{{ lookup('ansible.builtin.file', repo_root + '/infrastructure/' + flux_values_file) }}"
+  environment: "{{ cluster_config }}"
+  register: flux_values
+  changed_when: false
+
+- name: The bootstrap values should match the values Flux reconciles
+  ansible.builtin.assert:
+    that:
+      - chart_values == (flux_values.stdout | from_yaml)
