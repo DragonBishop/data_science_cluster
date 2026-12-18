@@ -173,6 +173,7 @@ resource "vault_policy" "devcontainer" {
   name   = "devcontainer-policy"
   policy = <<EOT
 path "database/creds/flows-app-role" { capabilities = ["read"] }
+path "secret/data/mlflow/admin" { capabilities = ["read"] }
 EOT
 }
 
