@@ -1,3 +1,93 @@
+## [4.0.0](https://github.com/DragonBishop/data_science_cluster/compare/v3.7.0...v4.0.0) - 2026-12-18
+
+### 🚀 Features
+
+- *(databases)* Add storage for the flows and ML modules ([85682f8](https://github.com/DragonBishop/data_science_cluster/commit/85682f83ba9a64b68c4799b5335fc849bf88cd4d))
+- *(openbao)* Issue logins for the flows and ML modules ([db78a54](https://github.com/DragonBishop/data_science_cluster/commit/db78a54c586c1a80821a6de878a2dd2b49d12256))
+- *(devcontainer)* Log in to data_science ([aec86c4](https://github.com/DragonBishop/data_science_cluster/commit/aec86c4435c07f5f432c3a18b9ad5529c03df6f1))
+- *(modules)* Turn the flows and ML modules on and off ([01eb823](https://github.com/DragonBishop/data_science_cluster/commit/01eb8234c546f530a2d089bf477af7b25bf9c918))
+- *(flows)* Deploy the Prefect server with Flux ([63a5129](https://github.com/DragonBishop/data_science_cluster/commit/63a5129dbca585f91c9fdfac05af7e71f32b38db))
+- *(flows)* Run and test ETL/ELT data flows ([a4589a2](https://github.com/DragonBishop/data_science_cluster/commit/a4589a25b5c4b8213d7f8daeb9ea63da06a1f8a3))
+- *(tekton)* Render manifests with each Kustomization's own substitute values ([658d1bf](https://github.com/DragonBishop/data_science_cluster/commit/658d1bf77240205885b5c25e88c16d6a57cc0d2d))
+- *(images)* Build an MLflow image for the server, served models and the ML test ([ac4ace9](https://github.com/DragonBishop/data_science_cluster/commit/ac4ace9c073711e413ceb76fa4880256ca1ee0aa))
+- *(ml)* Run an MLflow tracking server in the ml module ([cdccfb9](https://github.com/DragonBishop/data_science_cluster/commit/cdccfb980a434689a6ca8c05b3af36885f989173))
+- *(ansible)* Resolve MLflow's hostname to the Gateway ([2d20b4f](https://github.com/DragonBishop/data_science_cluster/commit/2d20b4fa865dd84cccbc1b7f64e006525df6494f))
+- *(ml)* Add a base for serving MLflow models ([10b9ef2](https://github.com/DragonBishop/data_science_cluster/commit/10b9ef2749e825dff0c6f2675f7a9ef6fd0964e2))
+- *(ml)* Add the ml namespace login and network policy ([2c4fdae](https://github.com/DragonBishop/data_science_cluster/commit/2c4fdaeea9a5f20bcb213425ddf9a9e6ce1bdaa6))
+- *(devcontainer)* Log the cluster devcontainer in to MLflow ([49faaf3](https://github.com/DragonBishop/data_science_cluster/commit/49faaf322d242b7369ff9db24a7f38cb2c20c78f))
+- *(image-build)* [**breaking**] Start first builds by hand and rebuild images after a merge ([f0a381d](https://github.com/DragonBishop/data_science_cluster/commit/f0a381de1634ac0dbaa7cdea126d17d7e16e1b4d))
+- *(modules)* Test the flows and ML modules with Tekton Pipelines ([495e0b6](https://github.com/DragonBishop/data_science_cluster/commit/495e0b60982053036d745526b3fb7fa7c5ec3e03))
+
+### 🐛 Bug Fixes
+
+- *(devcontainer)* [**breaking**] Restrict database access and protect the workspace ([2212e3b](https://github.com/DragonBishop/data_science_cluster/commit/2212e3b532f63cff12f896690e5970e3db12572c))
+- *(k3s)* Allow rootless Buildah's mounts in containerd's AppArmor profile ([b03aeac](https://github.com/DragonBishop/data_science_cluster/commit/b03aeac138ca74d36c949d167c2fa5e0f13ee7ea))
+- *(images)* Tag images that copy files from another image ([ddcef9b](https://github.com/DragonBishop/data_science_cluster/commit/ddcef9b83fb122598faec86a68076066181be86d))
+- *(uninstall)* Run weed from a copy the SeaweedFS data's owner can execute ([41016a8](https://github.com/DragonBishop/data_science_cluster/commit/41016a813b45e070cedc6d6a1dfba5df14262c25))
+- *(devcontainer)* [**breaking**] Separate workspace deletion from stop ([876aa3f](https://github.com/DragonBishop/data_science_cluster/commit/876aa3f8e7a4c3417c5c6f12c6291761960dbdbe))
+- *(teardown)* Check retained SeaweedFS storage before removing k3s ([ecc0248](https://github.com/DragonBishop/data_science_cluster/commit/ecc02487a375be5946f34a0b0e8e9f02628510f2))
+- *(backups)* Resume only schedules paused by shutdown ([8fe8ac9](https://github.com/DragonBishop/data_science_cluster/commit/8fe8ac9d184e9c6ad0a7db6750af9a6fe6ef9317))
+- *(backups)* Detect missing and stale primary backups ([0efbff7](https://github.com/DragonBishop/data_science_cluster/commit/0efbff7f1e9b6498ebaec91da0df020af260891d))
+- *(openbao)* Retire only the replaced KMIP credential ([01e65ec](https://github.com/DragonBishop/data_science_cluster/commit/01e65ec03c3d403e6866c0fcce06315df1af4816))
+- *(ml)* Isolate registry downloads from model serving ([afe73a7](https://github.com/DragonBishop/data_science_cluster/commit/afe73a72a80dccb6f3ecbc23bf4330e6652ecc4c))
+- *(modules)* Wait for all members and remove retired models ([9980b86](https://github.com/DragonBishop/data_science_cluster/commit/9980b867ff87e6e62f1c8eb339dad9c01efcad37))
+- *(tekton)* Bound the wait for PipelineRun results ([0aa29bd](https://github.com/DragonBishop/data_science_cluster/commit/0aa29bd2ce1a61be9b609f98ff20b0d84debb0c6))
+- *(images)* Repair incomplete publication on retries and rollbacks ([d7474ff](https://github.com/DragonBishop/data_science_cluster/commit/d7474ff8f9ee7cf732eae2823a2b901838ada1a8))
+- *(image-build)* Block images only on critical vulnerabilities ([a79b394](https://github.com/DragonBishop/data_science_cluster/commit/a79b394ba18ed060991030668e25194b84410b81))
+- *(start)* Recreate pods that lost their credentials in a reboot ([0dcd4ee](https://github.com/DragonBishop/data_science_cluster/commit/0dcd4eeec161e9250597a43aae885c95f56daf41))
+
+### 📚 Documentation
+
+- Describe the module commands and the devcontainer's database login ([b9e69b3](https://github.com/DragonBishop/data_science_cluster/commit/b9e69b3439196dbc3da197bfb78eb9ac7b6e707a))
+- Explain how to run ETL/ELT data flows ([a00223e](https://github.com/DragonBishop/data_science_cluster/commit/a00223e3faf3777bebd3826dea80a91d8ea8ed7a))
+- Install the CLIs with mise ([9f97943](https://github.com/DragonBishop/data_science_cluster/commit/9f979433dec9f220adfe3468519aaa3c29987e72))
+- Name the mise tasks ([e0d7be6](https://github.com/DragonBishop/data_science_cluster/commit/e0d7be6aaaffa5b80a7cbf2825078a71a917e9b2))
+- Explain the ML module ([5e86086](https://github.com/DragonBishop/data_science_cluster/commit/5e8608609fbc91ba48f34e781946e7033b27591a))
+- Explain the Trivy scans ([02bfef7](https://github.com/DragonBishop/data_science_cluster/commit/02bfef7b2e2701e4128627c107b42a9d91d64932))
+- Describe the role and script layout ([4d73157](https://github.com/DragonBishop/data_science_cluster/commit/4d7315727f97ea93095c9dd57ba597acaa478d64))
+
+### ♻️ Refactor
+
+- *(openbao)* Split the KMIP rotation into smaller steps ([d541465](https://github.com/DragonBishop/data_science_cluster/commit/d541465aead7e8a2849ef2770b10d11ee9a84c20))
+- *(ansible)* Keep Helm values in group_vars ([440f975](https://github.com/DragonBishop/data_science_cluster/commit/440f9755a8fb8cda6def953f4d515c887eca4edc))
+- *(tekton)* Start PipelineRuns from Python ([c3c45df](https://github.com/DragonBishop/data_science_cluster/commit/c3c45df99743362487450ee8436174f89a6a9a05))
+- *(ansible)* Flatten the roles ([577479f](https://github.com/DragonBishop/data_science_cluster/commit/577479f4d53f12eacebc20ccc6755d0cb4dda4ac))
+- *(bash)* Keep shared functions in src/bash/lib ([9b2610c](https://github.com/DragonBishop/data_science_cluster/commit/9b2610ca79af8b62524ed9a37ab2ad3c6c1c4a82))
+
+### 🧪 Testing
+
+- *(manifests)* Render each Flux Kustomization with its own values ([2374c03](https://github.com/DragonBishop/data_science_cluster/commit/2374c036b4b4ae89fa945ff6c973f5333763683d))
+
+### 📦 Dependencies
+
+- *(deps)* Add an mlflow dependency group ([eaffc43](https://github.com/DragonBishop/data_science_cluster/commit/eaffc433fa173e38345c66419e4fe5faf40fa564))
+- *(deps)* Update CloudNativePG, uv and gh ([72d0306](https://github.com/DragonBishop/data_science_cluster/commit/72d03066a7e19e8a1c93d42b6120a1c9dd0d233b))
+- *(deps)* Lock file maintenance ([e1969f4](https://github.com/DragonBishop/data_science_cluster/commit/e1969f444537276cc86388eb49e321598eec0d17))
+- *(deps)* Update tooling ([4160bcb](https://github.com/DragonBishop/data_science_cluster/commit/4160bcbd14156f573f59367fccfe03242d2c7cb5))
+  - `astral-sh/ruff-pre-commit` v0.17.6 → v0.17.7
+  - `googleapis/release-please-action` v5.0.1 → v5.0.2
+  - `renovate/renovate` 45.25.3 → 45.30.1
+  - `rvben/rumdl-pre-commit` v0.4.1 → v0.4.2
+- *(deps)* Update cluster components ([aa8e2d4](https://github.com/DragonBishop/data_science_cluster/commit/aa8e2d41b29ffbbaf923fdc9bfde3955b190e5b0))
+  - `alloy` 1.16.0 → 1.16.1
+  - `kube-prometheus-stack` 94.6.0 → 96.2.1
+  - `tektoncd/operator` 0.82.1 → 0.82.2
+  - `tektoncd/operator` v0.82.1 → v0.82.2
+- *(deps)* Update flux to v2.10.2 ([808b55d](https://github.com/DragonBishop/data_science_cluster/commit/808b55d01ed485edadec8e38c754dcbdc02bcb01))
+  - `fluxcd/flux2` 2.10.1 → 2.10.2
+  - `fluxcd/flux2` v2.10.1 → v2.10.2
+
+### ⚙️ Miscellaneous Tasks
+
+- *(python)* Move to Python 3.14 and add ETL/ELT and dbt tools ([5a6203f](https://github.com/DragonBishop/data_science_cluster/commit/5a6203f18d83e73d140b8e1b67fffaf87af2fb93))
+- Run unit, integration and e2e tests in tests.yml ([c4f0f15](https://github.com/DragonBishop/data_science_cluster/commit/c4f0f15ed68ea6470132e413c6050e532f526b3b))
+- [**breaking**] Replace just with mise tasks ([b3343ef](https://github.com/DragonBishop/data_science_cluster/commit/b3343ef591d5fe2a36c1f7a0b3cb9affe9fe5932))
+- Install the host and devcontainer CLIs from mise's tools table ([ac707cb](https://github.com/DragonBishop/data_science_cluster/commit/ac707cbe9fe42a7589f3d199ded8b33f7275e0c6))
+- Gate cluster bootstrap on all pull request checks ([54b0b83](https://github.com/DragonBishop/data_science_cluster/commit/54b0b837ee6781de37259aba228f38373fa94a1f))
+- Run the Bats tests only in GitHub Actions ([2cc8167](https://github.com/DragonBishop/data_science_cluster/commit/2cc816733dfe920b08c905b489e6ca685f7ba1af))
+- *(e2e)* Build one image and test the flows module on Ubuntu ([1f59d2c](https://github.com/DragonBishop/data_science_cluster/commit/1f59d2c1952071cf04f60996a68b2940c9a6199f))
+- *(template)* Update to python-copier-template-ds v2.7.0 ([5643d90](https://github.com/DragonBishop/data_science_cluster/commit/5643d90286ab21128ce17d7f96ab197bde3afe70))
+
 ## [3.7.0](https://github.com/DragonBishop/data_science_cluster/compare/v3.6.0...v3.7.0) - 2026-12-17
 
 ### 🚀 Features

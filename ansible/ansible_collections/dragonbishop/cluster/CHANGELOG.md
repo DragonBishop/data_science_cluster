@@ -1,3 +1,31 @@
+## [4.0.0](https://github.com/DragonBishop/data_science_cluster/compare/v3.7.0...v4.0.0) - 2026-12-18
+
+### 🚀 Features
+
+- *(openbao)* Issue logins for the flows and ML modules ([db78a54](https://github.com/DragonBishop/data_science_cluster/commit/db78a54c586c1a80821a6de878a2dd2b49d12256))
+- *(flows)* Deploy the Prefect server with Flux ([63a5129](https://github.com/DragonBishop/data_science_cluster/commit/63a5129dbca585f91c9fdfac05af7e71f32b38db))
+- *(ansible)* Resolve MLflow's hostname to the Gateway ([2d20b4f](https://github.com/DragonBishop/data_science_cluster/commit/2d20b4fa865dd84cccbc1b7f64e006525df6494f))
+
+### 🐛 Bug Fixes
+
+- *(k3s)* Allow rootless Buildah's mounts in containerd's AppArmor profile ([b03aeac](https://github.com/DragonBishop/data_science_cluster/commit/b03aeac138ca74d36c949d167c2fa5e0f13ee7ea))
+- *(openbao)* Retire only the replaced KMIP credential ([01e65ec](https://github.com/DragonBishop/data_science_cluster/commit/01e65ec03c3d403e6866c0fcce06315df1af4816))
+
+### 📚 Documentation
+
+- Name the mise tasks ([e0d7be6](https://github.com/DragonBishop/data_science_cluster/commit/e0d7be6aaaffa5b80a7cbf2825078a71a917e9b2))
+- Describe the role and script layout ([4d73157](https://github.com/DragonBishop/data_science_cluster/commit/4d7315727f97ea93095c9dd57ba597acaa478d64))
+
+### ♻️ Refactor
+
+- *(ansible)* Keep Helm values in group_vars ([440f975](https://github.com/DragonBishop/data_science_cluster/commit/440f9755a8fb8cda6def953f4d515c887eca4edc))
+- *(ansible)* Flatten the roles ([577479f](https://github.com/DragonBishop/data_science_cluster/commit/577479f4d53f12eacebc20ccc6755d0cb4dda4ac))
+
+### ⚙️ Miscellaneous Tasks
+
+- Run unit, integration and e2e tests in tests.yml ([c4f0f15](https://github.com/DragonBishop/data_science_cluster/commit/c4f0f15ed68ea6470132e413c6050e532f526b3b))
+- [**breaking**] Replace just with mise tasks ([b3343ef](https://github.com/DragonBishop/data_science_cluster/commit/b3343ef591d5fe2a36c1f7a0b3cb9affe9fe5932))
+
 ## [3.7.0](https://github.com/DragonBishop/data_science_cluster/compare/v3.5.0...v3.7.0) - 2026-12-17
 
 ### 🚀 Features
