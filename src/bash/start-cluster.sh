@@ -120,6 +120,27 @@ delete_shutdown_rejected_pods() {
     echo ""
 }
 
+# A reboot empties the credential volumes of the pods that outlive it
+recreate_pods_without_credentials() {
+    local boot_seconds boot_time pods namespace pod started drivers
+    boot_seconds=$(date --date="$(uptime -s)" +%s) || return 1
+    boot_time=$(date --utc --date="@$boot_seconds" +%Y-%m-%dT%H:%M:%SZ) || return 1
+    if ! pods=$(kubectl get pods -A --field-selector=status.phase!=Succeeded,status.phase!=Failed \
+            -o jsonpath='{range .items[*]}{.metadata.namespace} {.metadata.name} {.status.startTime} {.spec.volumes[*].csi.driver}{"\n"}{end}'); then
+        echo "⚠️  Could not list the pods that outlived the reboot."
+        return 1
+    fi
+
+    while read -r namespace pod started drivers; do
+        [[ $drivers == *secrets-store.csi.k8s.io* && $started < $boot_time ]] || continue
+        echo "🔑 Recreating $pod in $namespace, which lost its credentials in the reboot..."
+        if ! kubectl delete pod "$pod" -n "$namespace" --timeout=120s; then
+            echo "⚠️  Could not delete $pod in $namespace."
+            return 1
+        fi
+    done <<< "$pods"
+}
+
 incluster_seal_state() {
     local exit_code=0
     kubectl exec -n openbao openbao-0 -- bao status -format=json >/dev/null || exit_code=$?
@@ -260,7 +281,11 @@ main() {
     uncordon_nodes
     delete_shutdown_rejected_pods || had_warnings=true
 
-    check_openbao || had_warnings=true
+    if check_openbao; then
+        recreate_pods_without_credentials || had_warnings=true
+    else
+        had_warnings=true
+    fi
 
     resume_databases || had_warnings=true
     resume_scheduled_backups || had_warnings=true
