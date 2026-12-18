@@ -159,7 +159,10 @@ main() {
     if grep -qxF -- "$seaweedfs_path" <<< "$storage_to_remove"; then
         keep_seaweedfs=false
     fi
-    [[ $keep_seaweedfs == false ]] || require_weed
+    if [[ $keep_seaweedfs == true ]]; then
+        require_weed
+        "$REPO_ROOT/src/bash/delete-openbao-s3-users.sh" "$seaweedfs_path" --check
+    fi
 
     uninstall_k3s
     remove_gateway_hosts

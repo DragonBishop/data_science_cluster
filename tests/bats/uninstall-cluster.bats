@@ -18,6 +18,9 @@ setup() {
     UNINSTALL="$repo/src/bash/uninstall-cluster.sh"
     SEAWEEDFS_DATA="$BATS_TEST_TMPDIR/seaweedfs/seaweedfs-all-in-one-data"
     export K3S_UNINSTALLER="$BATS_TEST_TMPDIR/k3s-uninstall.sh"
+    mkdir -p "$BATS_TEST_TMPDIR/bin"
+    ln -s "$(type -P timeout)" "$BATS_TEST_TMPDIR/bin/timeout"
+    ln -s "$(type -P flock)" "$BATS_TEST_TMPDIR/bin/flock"
     isolate_path
     # Never runs as root
     fake sudo <<'EOF'
@@ -70,7 +73,13 @@ stop_seaweedfs() {
     SEAWEEDFS_PID=""
 }
 
+lock_test_ports() {
+    exec 200<"$BATS_TEST_FILENAME"
+    flock 200
+}
+
 keep_storage_with_s3_users() {
+    lock_test_ports
     start_seaweedfs
     weed_shell $'s3.user.create -name vault-old-backups\ns3.user.create -name seaweedfs-admin'
     stop_seaweedfs
@@ -139,4 +148,25 @@ EOF
 
     [ "$status" -ne 0 ]
     [ ! -e "$BATS_TEST_TMPDIR/k3s-uninstalled" ]
+}
+
+@test "an occupied SeaweedFS port leaves k3s and OpenTofu state intact" {
+    lock_test_ports
+    k3s_uninstaller_exits 0
+    mkdir -p "$SEAWEEDFS_DATA"
+    run python3 - "$UNINSTALL" <<'PYTHON'
+import socket
+import subprocess
+import sys
+
+with socket.socket() as listener:
+    listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    listener.bind(("127.0.0.1", 18888))
+    listener.listen()
+    sys.exit(subprocess.run([sys.argv[1]]).returncode)
+PYTHON
+    [ "$status" -ne 0 ]
+    [[ $output == *"SeaweedFS needs port 18888"* ]]
+    [ ! -e "$BATS_TEST_TMPDIR/k3s-uninstalled" ]
+    [ -f "$TOFU_STATE" ]
 }
