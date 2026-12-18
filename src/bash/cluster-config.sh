@@ -16,3 +16,17 @@ get_cluster_config_value() {
 
     printf '%s\n' "$config_value"
 }
+
+is_storage_path() {
+    local path="$1" other
+    shift
+
+    # Rejects top-level paths, symlinks and parent references
+    [[ $path == /*/*/* && $path != *[[:cntrl:]]* ]] || return 1
+    [[ $path == "$(sudo realpath -m -- "$path")" ]] || return 1
+
+    for other in "$@"; do
+        [[ $path == "$other" || $path == "$other/"* || $other == "$path/"* ]] && return 1
+    done
+    return 0
+}

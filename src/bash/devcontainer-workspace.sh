@@ -1,43 +1,64 @@
 #!/usr/bin/env bash
-#
-# devcontainer-workspace.sh: Deletes the devcontainer's workspace, its PV, PVC and files.
-#
 set -euo pipefail
+shopt -s inherit_errexit
 
-pod_exists() {
-    [[ -n $(kubectl get pod devcontainer -n devcontainer --ignore-not-found -o name) ]]
+# shellcheck source=src/bash/cluster-config.sh
+source "$(dirname "${BASH_SOURCE[0]}")/cluster-config.sh"
+
+workspace_path() {
+    local path store other
+    local -a stores=()
+    path=$(get_cluster_config_value DEVCONTAINER_HOST_PATH)
+    for store in SEAWEEDFS PROMETHEUS ALERTMANAGER LOKI ALLOY; do
+        other=$(get_cluster_config_value "${store}_HOST_PATH")
+        other=$(sudo realpath -m -- "$other")
+        stores+=("$other")
+    done
+    if [[ $path != "${1:-$path}" ]] || ! is_storage_path "$path" "${stores[@]}"; then
+        echo "Unsafe workspace path: $path" >&2
+        exit 1
+    fi
+    if [[ $# == 0 ]]; then
+        printf '%s\n' "$path"
+    fi
 }
 
-confirm_deletion() {
-    local answer
-    read -r -p "Delete the devcontainer workspace and its files? [y/N] " answer || return 1
-    [[ $answer == [yY] ]]
-}
-
-delete_workspace_volume() {
-    kubectl delete pvc devcontainer-workspace -n devcontainer --ignore-not-found --wait
-    kubectl delete pv devcontainer-workspace --ignore-not-found --wait
-}
-
-delete_workspace_files() {
-    local host_path
-    host_path=$(kubectl get configmap cluster-config -n flux-system -o 'jsonpath={.data.DEVCONTAINER_HOST_PATH}')
-    sudo find "$host_path" -mindepth 1 -delete
+verify_workspace() {
+    local path=$1 pod claim volume
+    pod=$(kubectl get pod devcontainer -n devcontainer --ignore-not-found -o name)
+    if [[ -n $pod ]]; then
+        echo "Stop the devcontainer with 'mise devcontainer stop' first." >&2
+        exit 1
+    fi
+    claim=$(kubectl get pvc devcontainer-workspace -n devcontainer -o 'jsonpath={.spec.volumeName} {.metadata.uid}')
+    volume=$(kubectl get pv devcontainer-workspace -o 'jsonpath={.spec.claimRef.namespace} {.spec.claimRef.name} {.spec.claimRef.uid} {.spec.hostPath.path} {.spec.persistentVolumeReclaimPolicy}')
+    if [[ $claim != "devcontainer-workspace "?* || $volume != "devcontainer $claim $path Retain" ]]; then
+        echo "The workspace volume, claim or configured path does not match." >&2
+        exit 1
+    fi
+    if [[ $# == 1 ]]; then
+        printf '%s\n' "$claim"
+    elif [[ $claim != "$2" ]]; then
+        echo "Workspace changed. Keeping the files." >&2
+        exit 1
+    fi
 }
 
 main() {
-    if pod_exists; then
-        echo "❌ The devcontainer is running. Stop it with 'mise devcontainer stop' first." >&2
-        exit 1
-    fi
-
-    if ! confirm_deletion; then
+    local path claim answer
+    path=$(workspace_path)
+    claim=$(verify_workspace "$path")
+    if ! read -r -p "Delete the workspace and every file under $path? [y/N] " answer || [[ $answer != [yY] ]]; then
         echo "Kept the devcontainer workspace."
         return 0
     fi
 
-    delete_workspace_volume
-    delete_workspace_files
+    workspace_path "$path"
+    verify_workspace "$path" "$claim"
+    kubectl delete pvc devcontainer-workspace -n devcontainer --wait --timeout=2m
+    kubectl delete pv devcontainer-workspace --wait --timeout=2m
+    workspace_path "$path"
+    sudo find "$path" -xdev -mindepth 1 -delete
 }
 
-main "$@"
+main
