@@ -52,6 +52,12 @@
       "overrideDatasource": "github-releases"
     },
     {
+      "description": "The uv image follows uv's GitHub releases",
+      "matchPackageNames": ["ghcr.io/astral-sh/uv"],
+      "overrideDatasource": "github-releases",
+      "overridePackageName": "astral-sh/uv"
+    },
+    {
       "description": "PostgreSQL minimal image",
       "matchDatasources": ["docker"],
       "matchPackageNames": ["ghcr.io/cloudnative-pg/postgresql"],

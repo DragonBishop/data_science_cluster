@@ -4,11 +4,11 @@ lockfile_platforms = ["linux-x64"]
 
 [tools]
 # renovate: datasource=github-releases depName=astral-sh/uv
-"aqua:astral-sh/uv" = "0.13.15"
+"aqua:astral-sh/uv" = "0.14.0"
 # renovate: datasource=github-releases depName=cilium/cilium-cli extractVersion=^v(?<version>.+)$
 "aqua:cilium/cilium-cli" = "0.20.3"
 # renovate: datasource=github-releases depName=cli/cli extractVersion=^v(?<version>.+)$
-"aqua:cli/cli" = "2.106.1"
+"aqua:cli/cli" = "2.108.0"
 # renovate: datasource=github-releases depName=duckdb/duckdb extractVersion=^v(?<version>.+)$
 "aqua:duckdb/duckdb" = "2.0.1"
 # renovate: datasource=github-releases depName=helm/helm extractVersion=^v(?<version>.+)$
@@ -20,7 +20,7 @@ lockfile_platforms = ["linux-x64"]
 # renovate: datasource=github-releases depName=fluxcd/flux2 extractVersion=^v(?<version>.+)$
 "aqua:fluxcd/flux2" = "2.10.1"
 # renovate: datasource=custom.cloudnative-pg-chart depName=cloudnative-pg/cloudnative-pg
-"github:cloudnative-pg/cloudnative-pg" = { version = "1.30.2", asset_pattern = "kubectl-cnpg_*_linux_x86_64.tar.gz" }
+"github:cloudnative-pg/cloudnative-pg" = { version = "1.31.0", asset_pattern = "kubectl-cnpg_*_linux_x86_64.tar.gz" }
 # renovate: datasource=custom.seaweedfs-chart depName=seaweedfs/seaweedfs
 "github:seaweedfs/seaweedfs" = "4.57"
 
