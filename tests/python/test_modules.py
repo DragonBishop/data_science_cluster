@@ -1,5 +1,6 @@
 """A module is installed while it is on, gone while it is off, and its test reports the truth."""
 
+import json
 import sys
 
 import pytest
@@ -19,18 +20,43 @@ class Cluster:
         if arguments[0] == "apply":
             self.flows_are_on = arguments[-1].endswith("clusters/modules/flows")
             return self.flows_are_on
-        if arguments[0] == "wait":
-            return self.flows_are_on and self.flows_become_ready
         if arguments[0] == "delete":
-            if arguments[2].endswith("clusters/modules/flows"):
-                was_on, self.flows_are_on = self.flows_are_on, False
-                return was_on or "--ignore-not-found" in arguments
-            return False
+            if "flows" in arguments:
+                self.flows_are_on = False
+            return True
         if arguments[0] == "logs":
             print("rows: 1")
         return True
 
     def read_kubectl(self, *arguments):
+        if arguments[1].startswith("gitrepository/"):
+            return "main@sha1:abc"
+        if arguments[1].startswith("kustomizations."):
+            names = ("flows", "prefect") if self.flows_are_on else ()
+            return json.dumps(
+                {
+                    "items": [
+                        {
+                            "metadata": {"name": name, "generation": 1},
+                            "spec": {
+                                "path": "./apps/" + name,
+                                "sourceRef": {"name": "flux-system"},
+                            },
+                            "status": {
+                                "observedGeneration": 1,
+                                "lastAppliedRevision": "main@sha1:abc",
+                                "conditions": [
+                                    {
+                                        "type": "Ready",
+                                        "status": str(self.flows_become_ready),
+                                    }
+                                ],
+                            },
+                        }
+                        for name in names
+                    ]
+                }
+            )
         if arguments[:2] == ("get", "kustomization/flows"):
             return "kustomization/flows" if self.flows_are_on else ""
         if arguments[0] == "get":
@@ -63,7 +89,12 @@ def test_on_installs_the_module(cluster: Cluster, run_modules):
     assert cluster.flows_are_on
 
 
-def test_on_fails_when_the_module_does_not_become_ready(cluster: Cluster, run_modules):
+def test_on_fails_when_the_module_does_not_become_ready(
+    cluster: Cluster, run_modules, monkeypatch
+):
+    clock = iter([0, 1, 901])
+    monkeypatch.setattr(modules.time, "monotonic", lambda: next(clock))
+    monkeypatch.setattr(modules.time, "sleep", lambda _: None)
     cluster.flows_become_ready = False
     assert run_modules("flows", "on") == 1
 
@@ -108,3 +139,60 @@ def test_unknown_arguments_are_refused(cluster: Cluster, run_modules, arguments)
         run_modules(*arguments)
     assert refusal.value.code == 2
     assert cluster.flows_are_on
+
+
+def test_model_must_be_ready_for_current_generation_and_revision():
+    item = {
+        "metadata": {"generation": 2},
+        "status": {
+            "conditions": [{"type": "Ready", "status": "True"}],
+            "observedGeneration": 1,
+            "lastAppliedRevision": "old",
+        },
+    }
+    assert not modules.ready(item, "old")
+    item["status"]["observedGeneration"] = 2
+    assert not modules.ready(item, "new")
+    item["status"]["lastAppliedRevision"] = "new"
+    assert modules.ready(item, "new")
+
+
+def test_unready_model_blocks_install_and_retired_models_are_removed(
+    monkeypatch, capsys
+):
+    installed = {}
+    for name in ("ml", "model-a", "model-b"):
+        installed[name] = {
+            "metadata": {"generation": 1},
+            "spec": {
+                "sourceRef": {"name": "flux-system"},
+                "path": "./apps/ml" if name == "ml" else "./apps/ml/model",
+            },
+            "status": {
+                "observedGeneration": 1,
+                "lastAppliedRevision": "rev",
+                "conditions": [{"type": "Ready", "status": str(name != "model-b")}],
+            },
+        }
+
+    def delete(*args):
+        for name in list(installed):
+            if name in args:
+                del installed[name]
+        return True
+
+    monkeypatch.setattr(modules, "members", lambda _: installed)
+    monkeypatch.setattr(
+        modules,
+        "read_kubectl",
+        lambda *args: "rev" if "gitrepository/flux-system" in args else "",
+    )
+    monkeypatch.setattr(modules, "run_kubectl", delete)
+    clock = iter([0, 1, 901])
+    monkeypatch.setattr(modules.time, "monotonic", lambda: next(clock))
+    monkeypatch.setattr(modules.time, "sleep", lambda _: None)
+    assert not modules.wait_for_members("ml", set(installed))
+    assert "model-b" in capsys.readouterr().err
+    assert modules.turn_off("ml")
+    assert not installed
+    assert modules.turn_off("ml")
