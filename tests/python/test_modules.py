@@ -96,7 +96,7 @@ def test_testing_a_module_that_is_off_names_the_command_that_turns_it_on(
     cluster: Cluster, run_modules, capsys: pytest.CaptureFixture
 ):
     assert run_modules("flows", "test") == 1
-    assert "just flows on" in capsys.readouterr().out
+    assert "mise flows on" in capsys.readouterr().out
 
 
 @pytest.mark.parametrize(

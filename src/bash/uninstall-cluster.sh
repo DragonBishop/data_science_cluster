@@ -57,7 +57,7 @@ is_storage_path() {
 require_weed() {
     if ! command -v weed >/dev/null; then
         echo "❌ ERROR: weed is missing. It removes this OpenBao's S3 users from the SeaweedFS storage you keep."
-        echo "   Install it as docs/INSTALLATION.md describes, then run 'just uninstall' again."
+        echo "   Install it as docs/INSTALLATION.md describes, then run 'mise teardown' again."
         exit 1
     fi
 }
@@ -162,7 +162,7 @@ clear_terraform_state() {
 
 report_summary() {
     echo "✅ Cluster uninstalled and local state cleared."
-    echo "⚠️  Reboot before 'just bootstrap': Cilium's BPF programs stay attached in the kernel until then."
+    echo "⚠️  Reboot before 'mise provision': Cilium's BPF programs stay attached in the kernel until then."
 }
 
 main() {

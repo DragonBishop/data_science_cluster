@@ -33,7 +33,7 @@ check_commands_present() {
 check_host_tooling() {
     echo "🔎 Running preflight checks..."
     print_heading "Host tooling"
-    check_commands_present "❌" tofu helm flux git uv just
+    check_commands_present "❌" tofu helm flux git uv mise
 }
 
 check_optional_tooling() {

@@ -27,7 +27,7 @@ delete_workspace_files() {
 
 main() {
     if pod_exists; then
-        echo "❌ The devcontainer is running. Stop it with 'just devcontainer stop' first." >&2
+        echo "❌ The devcontainer is running. Stop it with 'mise devcontainer stop' first." >&2
         exit 1
     fi
 

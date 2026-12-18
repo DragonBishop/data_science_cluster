@@ -17,7 +17,7 @@ data:
   OPENTOFU_VERSION: "v1.13.11"
   # renovate: datasource=github-releases depName=duckdb/duckdb
   DUCKDB_VERSION: "v2.0.1"
-  # renovate: datasource=github-releases depName=terror/just-lsp
-  JUST_LSP_VERSION: "0.13.0"
+  # renovate: datasource=github-releases depName=jdx/mise
+  MISE_VERSION: "v2026.12.11"
   # renovate: datasource=github-releases depName=ovh/okms-cli
   OKMS_CLI_VERSION: "v0.6.0"
