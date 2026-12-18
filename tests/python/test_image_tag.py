@@ -37,6 +37,17 @@ def test_a_changed_source_gets_a_new_tag(repository: Path, source: str):
     assert image_tag(repository).stdout != before
 
 
+def test_a_file_copied_from_another_image_keeps_the_tag_working(repository: Path):
+    containerfile = repository / "images/app/Containerfile"
+    containerfile.write_text(
+        "COPY --from=ghcr.io/jdx/mise:1 /usr/local/bin/mise /usr/local/bin/mise\n"
+        + containerfile.read_text()
+    )
+    result = image_tag(repository)
+    assert result.returncode == 0
+    assert result.stdout != ""
+
+
 def test_a_missing_copied_file_fails(repository: Path):
     (repository / "app.py").unlink()
     result = image_tag(repository)
