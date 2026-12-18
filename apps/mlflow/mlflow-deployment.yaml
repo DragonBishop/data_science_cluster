@@ -1,0 +1,197 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: mlflow
+  namespace: mlflow
+spec:
+  selector:
+    app.kubernetes.io/name: mlflow
+  ports:
+    - name: https
+      port: 5000
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mlflow
+  namespace: mlflow
+spec:
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: mlflow
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: mlflow
+        data-cluster/postgres-client: "true"
+    spec:
+      serviceAccountName: mlflow
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        # Restarts the pod's containers in place when a database login, S3 login or certificate changes
+        - name: credential-watch
+          image: alpine/k8s:${ALPINE_K8S_VERSION}
+          restartPolicy: Always
+          restartPolicyRules:
+            - action: RestartAllContainers
+              exitCodes:
+                operator: In
+                values: [3]
+          command: [bash, -c]
+          args:
+            - |
+              certificate=$(< /tls/tls.crt)
+              while [[ $(< /credentials/PGUSER) == "$PGUSER" &&
+                       $(< /credentials/AWS_ACCESS_KEY_ID) == "$AWS_ACCESS_KEY_ID" &&
+                       $(< /tls/tls.crt) == "$certificate" ]]; do
+                sleep 60
+              done
+              exit 3
+          env:
+            - name: PGUSER
+              valueFrom:
+                secretKeyRef:
+                  name: mlflow
+                  key: PGUSER
+            - name: AWS_ACCESS_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  name: mlflow
+                  key: AWS_ACCESS_KEY_ID
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: ${MLFLOW_CREDENTIAL_WATCH_CPU_REQUEST}
+              memory: ${MLFLOW_CREDENTIAL_WATCH_MEM_REQUEST}
+            limits:
+              cpu: ${MLFLOW_CREDENTIAL_WATCH_CPU_LIMIT}
+              memory: ${MLFLOW_CREDENTIAL_WATCH_MEM_LIMIT}
+          volumeMounts:
+            - name: credentials
+              mountPath: /credentials
+              readOnly: true
+            - name: tls
+              mountPath: /tls
+              readOnly: true
+      containers:
+        - name: mlflow
+          image: zot.${INTERNAL_DOMAIN}/images/mlflow:latest
+          command: [python, -c]
+          args:
+            - |
+              import os
+              import sys
+
+              from mlflow.server.auth import auth_config, bootstrap_admin_user, store
+
+              # A restored database can have an older admin password
+              bootstrap_admin_user()
+              username = auth_config.admin_username
+              password = auth_config.admin_password
+              if not store.authenticate_user(username, password):
+                  store.update_user(username, password=password)
+              os.execvp("mlflow", ["mlflow", "server", *sys.argv[1:]])
+            - --host=0.0.0.0
+            # Kubernetes sets MLFLOW_PORT to a Service URL
+            - --port=5000
+            - --workers=1
+            - --app-name=basic-auth
+            - --uvicorn-opts=--ssl-certfile=/tls/tls.crt --ssl-keyfile=/tls/tls.key
+            - --allowed-hosts=mlflow.${INTERNAL_DOMAIN},mlflow.mlflow.svc.cluster.local:5000
+            - --cors-allowed-origins=https://mlflow.${INTERNAL_DOMAIN}
+            - --backend-store-uri=postgresql://postgres-cluster-rw.databases.svc.cluster.local/${MLFLOW_DB_NAME}
+            - --artifacts-destination=s3://${MLFLOW_BUCKET}
+          envFrom:
+            - secretRef:
+                name: mlflow
+          env:
+            - name: MLFLOW_SERVER_ENABLE_JOB_EXECUTION
+              value: "false"
+            - name: MLFLOW_AUTH_CONFIG_PATH
+              value: /config/basic_auth.ini
+            - name: PGSSLMODE
+              value: verify-full
+            - name: PGSSLROOTCERT
+              value: /etc/postgres-ca/ca.crt
+            - name: MLFLOW_S3_ENDPOINT_URL
+              value: https://seaweedfs-all-in-one.seaweedfs.svc:${SEAWEEDFS_S3_PORT}
+            - name: AWS_CA_BUNDLE
+              value: /etc/openbao-root-ca/ca.crt
+          ports:
+            - name: https
+              containerPort: 5000
+          # Covers the database migrations
+          startupProbe:
+            httpGet: &health
+              path: /health
+              httpHeaders:
+                - name: Host
+                  value: mlflow.mlflow.svc.cluster.local:5000
+              port: https
+              scheme: HTTPS
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            httpGet: *health
+          livenessProbe:
+            httpGet: *health
+            timeoutSeconds: 10
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: ${MLFLOW_CPU_REQUEST}
+              memory: ${MLFLOW_MEM_REQUEST}
+            limits:
+              cpu: ${MLFLOW_CPU_LIMIT}
+              memory: ${MLFLOW_MEM_LIMIT}
+          volumeMounts:
+            - name: tls
+              mountPath: /tls
+              readOnly: true
+            - name: auth
+              mountPath: /config
+              readOnly: true
+            - name: openbao-root-ca
+              mountPath: /etc/openbao-root-ca
+              readOnly: true
+            - name: postgres-ca
+              mountPath: /etc/postgres-ca
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: credentials
+          csi:
+            driver: secrets-store.csi.k8s.io
+            readOnly: true
+            volumeAttributes:
+              secretProviderClass: mlflow
+        - name: tls
+          secret:
+            secretName: mlflow-tls
+        - name: auth
+          configMap:
+            name: mlflow-auth
+        - name: openbao-root-ca
+          configMap:
+            name: openbao-root-ca
+        - name: postgres-ca
+          configMap:
+            name: postgres-ca
+        - name: tmp
+          emptyDir: {}

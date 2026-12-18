@@ -71,9 +71,12 @@ def configured_connections(document: dict) -> set[tuple[str, str, str]]:
         r"([\w-]+)\.([\w-]+)\.svc(?:\.cluster\.local)?:(\d+|\$\{\w+\})",
         json.dumps(document),
     )
+    # A server's own address names it and does not call it
+    own_service = (document["metadata"]["name"], caller)
     return {
         (caller, receiver, pod_ports.get(f"{service}:{port}", port))
         for service, receiver, port in addresses
+        if (service, receiver) != own_service
     }
 
 
