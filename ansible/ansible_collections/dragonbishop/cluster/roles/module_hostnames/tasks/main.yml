@@ -1,10 +1,11 @@
 ---
-- name: Resolve Prefect's hostname, whether the flows module is on or off
+- name: Resolve the modules' hostnames, whether they are on or off
   ansible.builtin.lineinfile:
     path: /etc/hosts
     regexp: ' # data-science-cluster-modules$'
     line: >-
       {{ cluster_config.GATEWAY_IP }}
       prefect.{{ cluster_config.INTERNAL_DOMAIN }}
+      mlflow.{{ cluster_config.INTERNAL_DOMAIN }}
       # data-science-cluster-modules
   become: true
