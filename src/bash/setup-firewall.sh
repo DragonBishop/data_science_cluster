@@ -5,8 +5,8 @@
 #
 set -euo pipefail
 
-# shellcheck source=src/bash/cluster-config.sh
-source "$(dirname "${BASH_SOURCE[0]}")/cluster-config.sh"
+# shellcheck source=src/bash/lib/cluster-config.sh
+source "$(dirname "${BASH_SOURCE[0]}")/lib/cluster-config.sh"
 
 get_firewall_family() {
     # shellcheck disable=SC1090
@@ -120,7 +120,7 @@ setup_ufw() {
     allow_ufw_cilium_interfaces
     allow_ufw_pod_traffic "$pod_cidr"
     reload_ufw
-    echo "✅ UFW configured and reloaded. Check the host with: just preflight"
+    echo "✅ UFW configured and reloaded. Check the host with: mise preflight"
 }
 
 # Fedora / RHEL (firewalld)
@@ -219,7 +219,7 @@ setup_firewalld() {
     configure_firewalld_policy k8s-forwarding-host HOST ANY
     configure_firewalld_policy k8s-containers-to-host trusted HOST
     reload_firewalld
-    echo "✅ firewalld configured and reloaded. Check the host with: just preflight"
+    echo "✅ firewalld configured and reloaded. Check the host with: mise preflight"
 }
 
 # Checks
@@ -227,7 +227,7 @@ print_missing_rules() {
     local firewall="$1" missing_rules="$2"
     echo "⚠️  $firewall is missing required rules for Kubernetes/Cilium:"
     echo "   - ${missing_rules//$'\n'/$'\n   - '}"
-    echo "   Apply them with: just setup-firewall"
+    echo "   Apply them with: mise setup-firewall"
 }
 
 list_missing_ufw_rules() {
@@ -302,7 +302,7 @@ check_firewalld() {
 
     lan_ports=$(sudo firewall-cmd --zone="$lan_zone" --list-ports)
     if [[ $lan_ports == *1025-65535/* ]]; then
-        echo "❌ LAN zone '$lan_zone' still allows unrestricted high ports; run just setup-firewall"
+        echo "❌ LAN zone '$lan_zone' still allows unrestricted high ports; run mise setup-firewall"
         return 1
     fi
 

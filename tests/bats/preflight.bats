@@ -8,7 +8,7 @@ setup() {
     isolate_path
     fake_host_commands
     os_release fedora fedora
-    for tool in git uv just weed logcli k9s okms kubectl-cnpg fzf bats apt-get gh ip tofu; do
+    for tool in git uv mise weed logcli k9s okms kubectl-cnpg fzf bats apt-get gh ip tofu; do
         fake "$tool" <<'EOF'
 exit 0
 EOF
@@ -27,7 +27,7 @@ EOF
 printf 'appVersion: 1.0.0\n'
 EOF
     fake flux <<'EOF'
-printf 'flux: v2.10.1\n'
+sed -n 's/^# Flux Version: /flux: /p' "$REPO_ROOT/clusters/local/flux-system/gotk-components.yaml"
 EOF
     fake ping <<'EOF'
 exit 1
@@ -53,7 +53,7 @@ EOF
 
     [ "$status" -eq 1 ]
     [[ $output == *"tofu not found"* ]]
-    [[ $output == *"install-opentofu.sh"* ]]
+    [[ $output == *"mise install"* ]]
 }
 
 @test "matching tools and cluster versions pass preflight" {

@@ -10,7 +10,7 @@ ENV REPOSITORY=${REPOSITORY} \
 
 # Install prerequisites
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    build-essential git ca-certificates curl just fzf gnupg openssl unzip sudo bats \
+    build-essential git ca-certificates curl fzf gnupg openssl unzip sudo bats \
  && rm -rf /var/lib/apt/lists/*
 
 ENV UV_INSTALL_DIR="/usr/local/bin" \
@@ -19,23 +19,26 @@ ENV UV_INSTALL_DIR="/usr/local/bin" \
     UV_PYTHON_INSTALL_DIR="/usr/local/share/uv/python" \
     UV_LINK_MODE=copy \
     LANG=C.UTF-8 \
-    LC_ALL=C.UTF-8
+    LC_ALL=C.UTF-8 \
+    MISE_TRUSTED_CONFIG_PATHS=/home/vscode/data_science_cluster
 
 ADD https://raw.githubusercontent.com/${REPOSITORY}/${REPO_REF}/.python-version /tmp/.python-version
 
-ADD https://raw.githubusercontent.com/${REPOSITORY}/${REPO_REF}/infrastructure/cluster-config/versions.yaml \
-    /tmp/cluster-config/versions.yaml
-ADD https://raw.githubusercontent.com/${REPOSITORY}/${REPO_REF}/infrastructure/cluster-config/devcontainer-versions.yaml \
-    /tmp/cluster-config/devcontainer-versions.yaml
-ADD https://raw.githubusercontent.com/${REPOSITORY}/${REPO_REF}/clusters/local/flux-system/gotk-components.yaml \
-    /tmp/gotk-components.yaml
-RUN awk '/^  [A-Z0-9_]+: / { key = $1; sub(/:$/, "", key); value = $2; gsub(/"/, "", value); print key "=" value }' \
-      /tmp/cluster-config/versions.yaml /tmp/cluster-config/devcontainer-versions.yaml > /tmp/cluster-config.env
+ADD https://raw.githubusercontent.com/${REPOSITORY}/${REPO_REF}/infrastructure/cluster-config/versions.yaml /tmp/versions.yaml
+RUN version=$(awk -F'"' '/^  KUBECTL_VERSION:/ {print $2}' /tmp/versions.yaml) \
+ && curl -fsSLo /usr/local/bin/kubectl "https://dl.k8s.io/release/${version}/bin/linux/amd64/kubectl" \
+ && chmod 0755 /usr/local/bin/kubectl
 
-ADD --chmod=0755 https://raw.githubusercontent.com/${REPOSITORY}/${REPO_REF}/src/bash/install-tools.sh \
-    /tmp/install-tools.sh
-RUN /tmp/install-tools.sh host \
+COPY --from=ghcr.io/jdx/mise:2026.12.11@sha256:53d2c010d0adade3ffe053b1260c06e2718b151a8a36aacf3c1c85d46210d515 /usr/local/bin/mise /usr/local/bin/mise
+ADD https://raw.githubusercontent.com/${REPOSITORY}/${REPO_REF}/mise.toml \
+    https://raw.githubusercontent.com/${REPOSITORY}/${REPO_REF}/mise.lock /tmp/mise/
+# Every tool links into /usr/local/bin
+WORKDIR /tmp/mise
+RUN mise trust \
+ && mise install --system --locked \
+ && find $(mise bin-paths) -maxdepth 1 -executable \( -type f -o -type l \) -exec ln -s {} /usr/local/bin/ \; \
  && uv python install "$(cat /tmp/.python-version)"
+WORKDIR /
 
 RUN useradd -ms /bin/bash -G sudo vscode \
  && echo 'vscode ALL=(ALL) NOPASSWD:ALL' > /etc/sudoers.d/vscode-nopasswd \

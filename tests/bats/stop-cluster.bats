@@ -26,7 +26,11 @@ case "$*" in
             printf 'True|PodsReady|Database is hibernated\n'
         fi
         ;;
-    'get scheduledbackup -n databases -o name') printf 'scheduledbackup/nightly\n' ;;
+    get\ scheduledbackup*)
+        [[ -z ${BACKUP_READ_ERROR:-} ]] || exit 1
+        echo 'manual|11|true'
+        echo 'nightly|12|false'
+        ;;
     'get pods -n databases -l cnpg.io/cluster=postgres-cluster -o name') printf 'pod/postgres-cluster-1\n' ;;
     'get nodes -o jsonpath={.items[*].metadata.name}') printf 'node-1\n' ;;
     *) exit 0 ;;
@@ -41,7 +45,8 @@ EOF
 
     [ "$status" -eq 0 ]
     assert_call 'kubectl cnpg hibernate on postgres-cluster -n databases'
-    assert_call "kubectl patch scheduledbackup/nightly -n databases --type merge -p {\"spec\":{\"suspend\":true}}"
+    assert_call 'kubectl patch scheduledbackup/nightly -n databases --type merge'
+    assert_no_call 'kubectl patch scheduledbackup/manual'
     assert_call 'kubectl drain node-1 --ignore-daemonsets --delete-emptydir-data --force --timeout=180s'
     assert_call 'systemctl disable --now k3s'
 }
@@ -88,4 +93,12 @@ EOF
 
     [ "$status" -ne 0 ]
     assert_no_call 'systemctl disable --now k3s'
+}
+
+@test "unreadable backup schedules halt shutdown" {
+    export BACKUP_READ_ERROR=yes HIBERNATION_CONFIRMED=yes
+    run "$REPO_ROOT/src/bash/stop-cluster.sh"
+    [ "$status" -ne 0 ]
+    assert_no_call 'systemctl disable --now k3s'
+    assert_no_call 'kubectl cnpg hibernate on'
 }

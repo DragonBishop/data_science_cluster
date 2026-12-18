@@ -1,11 +1,14 @@
 """Switch the flows or ml module on or off, or run its test."""
 
+import argparse
+import json
 import subprocess
 import sys
 import time
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
+KUSTOMIZATIONS = "kustomizations.kustomize.toolkit.fluxcd.io"
 
 
 def run_kubectl(*arguments):
@@ -16,7 +19,10 @@ def run_kubectl(*arguments):
 def read_kubectl(*arguments):
     """Return kubectl's output."""
     return subprocess.run(
-        ["kubectl", *arguments], check=True, stdout=subprocess.PIPE, text=True
+        ["kubectl", "--request-timeout=30s", *arguments],
+        check=True,
+        stdout=subprocess.PIPE,
+        text=True,
     ).stdout
 
 
@@ -27,76 +33,117 @@ def is_on(module):
     return bool(read_kubectl("get", kustomization, *options))
 
 
-def wait_until_ready(module):
-    """Return whether the module's Flux Kustomization became Ready."""
-    options = ["-n", "flux-system", "--for=condition=Ready", "--timeout=15m"]
-    return run_kubectl("wait", f"kustomization/{module}", *options)
+def members(module):
+    """Return the module's Flux Kustomizations by name, including retired models."""
+    label = f"data-cluster/module={module}"
+    output = read_kubectl(
+        "get", KUSTOMIZATIONS, "-n", "flux-system", "-l", label, "-o", "json"
+    )
+    return {item["metadata"]["name"]: item for item in json.loads(output)["items"]}
+
+
+def ready(item, revision):
+    """Check that Flux applied this generation and source revision."""
+    status = item.get("status", {})
+    conditions = {
+        condition["type"]: condition["status"]
+        for condition in status.get("conditions", [])
+    }
+    return (
+        conditions.get("Ready") == "True"
+        and status.get("observedGeneration") == item["metadata"]["generation"]
+        and status.get("lastAppliedRevision") == revision
+    )
 
 
 def turn_on(module):
-    """Apply the module's Flux Kustomizations and return whether they became Ready."""
+    """Apply the module and wait for Flux to reconcile it."""
     manifests = REPO_ROOT / f"clusters/modules/{module}"
-    return run_kubectl("apply", "-f", str(manifests)) and wait_until_ready(module)
+    expected = {path.stem for path in manifests.glob("*.yaml")}
+    if not run_kubectl("apply", "-f", str(manifests)):
+        return False
+    retired = members(module).keys() - expected
+    if retired:
+        names = ", ".join(sorted(retired))
+        print(f"Retired members: {names}. Run mise {module} off first.")
+        return False
+    return wait_for_members(module, expected)
+
+
+def wait_for_members(module, expected):
+    """Wait up to 15 minutes for Flux to apply every member at the source revision."""
+    revision_path = "jsonpath={.status.artifact.revision}"
+    deadline = time.monotonic() + 900
+    previous = set()
+    while time.monotonic() < deadline:
+        revision = read_kubectl(
+            *["get", "gitrepository/flux-system", "-n", "flux-system"],
+            *["-o", revision_path],
+        )
+        installed = members(module).items()
+        pending = expected - {name for name, item in installed if ready(item, revision)}
+        if not pending:
+            return True
+        if pending != previous:
+            print("Waiting for", ", ".join(sorted(pending)), flush=True)
+            previous = pending
+        time.sleep(5)
+    print("Timed out waiting for", ", ".join(sorted(previous)), file=sys.stderr)
+    return False
 
 
 def turn_off(module):
-    """Delete the module's Flux Kustomizations and return whether Flux removed them."""
-    manifests = REPO_ROOT / f"clusters/modules/{module}"
-    options = ["--ignore-not-found", "--timeout=10m"]
-    return run_kubectl("delete", "-f", str(manifests), *options)
+    """Remove only the module's labelled Flux objects, including retired models."""
+    installed = members(module)
+    if module not in installed and is_on(module):
+        message = f"Run mise {module} on to label the existing installation."
+        print(message, file=sys.stderr)
+        return False
+    if not installed:
+        return True
 
-
-def create_test_job(module):
-    """Create a Job from the module's test CronJob and return its name."""
-    job = f"job/{module}-test-{int(time.time())}"
-    source = f"--from=cronjob/{module}-test"
-    read_kubectl("create", "job", job.removeprefix("job/"), source, "-n", module)
-    return job
-
-
-def wait_for_job(job, namespace):
-    """Return whether the Job completed. Its activeDeadlineSeconds bounds the wait."""
-    conditions = "jsonpath={.status.conditions[*].type}"
-    while True:
-        finished = read_kubectl("get", job, "-n", namespace, "-o", conditions).split()
-        if "Complete" in finished:
-            return True
-        if "Failed" in finished:
+    paths = {
+        "flows": {"./apps/flows", "./apps/prefect"},
+        "ml": {"./apps/ml", "./apps/mlflow", "./apps/ml/model", "./apps/ml/registry"},
+    }
+    for name, item in installed.items():
+        source = item["spec"]["sourceRef"]["name"]
+        if source != "flux-system" or item["spec"]["path"] not in paths[module]:
+            message = f"Refusing to remove unexpected Kustomization {name}"
+            print(message, file=sys.stderr)
             return False
-        time.sleep(5)
+    return run_kubectl(
+        *["delete", KUSTOMIZATIONS, *installed, "-n", "flux-system"],
+        *["--ignore-not-found", "--timeout=10m"],
+    )
 
 
 def run_test(module):
-    """Run the module's test Job, print its log and return whether it passed."""
+    """Run the module's test Pipeline and return whether it passed."""
     if not is_on(module):
-        print(f"❌ {module} is off. Turn it on with 'just {module} on'.")
+        print(f"❌ {module} is off. Turn it on with 'mise {module} on'.")
         return False
-
-    job = create_test_job(module)
-    passed = wait_for_job(job, module)
-    run_kubectl("logs", job, "-n", module)
-    print(f"✅ {job} passed." if passed else f"❌ {job} failed.")
-    return passed
+    script = Path(__file__).with_name("tekton_run.py")
+    command = [sys.executable, script, f"{module}-test"]
+    return subprocess.run(command, check=False).returncode == 0
 
 
-def read_arguments(actions):
+def read_arguments():
     """Return the module and action, or exit 2 when either is unknown."""
-    arguments = sys.argv[1:]
-    if (
-        len(arguments) == 2
-        and arguments[0] in ("flows", "ml")
-        and arguments[1] in actions
-    ):
-        return arguments
-    print("Usage: modules.py flows|ml on|off|test", file=sys.stderr)
-    sys.exit(2)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("module", choices=["flows", "ml"])
+    parser.add_argument("action", choices=["on", "off", "test"])
+    return parser.parse_args()
 
 
 def main():
     """Run the requested action and return the exit status."""
-    action_functions = {"on": turn_on, "off": turn_off, "test": run_test}
-    module, action = read_arguments(action_functions)
-    succeeded = action_functions[action](module)
+    arguments = read_arguments()
+    actions = {"on": turn_on, "off": turn_off, "test": run_test}
+    try:
+        succeeded = actions[arguments.action](arguments.module)
+    except subprocess.CalledProcessError:
+        return 1
     return 0 if succeeded else 1
 
 

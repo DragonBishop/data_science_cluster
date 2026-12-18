@@ -1,8 +1,6 @@
 # Troubleshooting Guide
 
-Diagnostic procedures and remediation steps, ordered along the cluster API from host setup and bootstrap through service use, data operations, and shutdown.
-
-Follow the [Cluster API Reference](CLUSTER_API.md) from host setup through data and maintenance. Start with `just status` for cluster health, then use the relevant focused checks below.
+Start with `mise snapshot` for cluster health. The [Cluster API Reference](CLUSTER_API.md) lists the commands for each component.
 
 ## Table of Contents
 
@@ -19,21 +17,15 @@ Follow the [Cluster API Reference](CLUSTER_API.md) from host setup through data 
 ## Host Setup and Bootstrap
 
 * **Ansible playbook fails with missing collection errors**
-  * **What's happening:** A Galaxy collection is missing. `ansible-core` ships without collections, and each one the playbooks use installs as a dependency in the `dragonbishop.cluster` `galaxy.yml`.
-
-  * **How to fix it:** Install the collection's Galaxy dependencies:
-
-    ```bash
-    uv run ansible-galaxy collection install --upgrade -p ansible ansible/ansible_collections/dragonbishop/cluster
-    ```
+  * Run `mise collection-install` to install the Galaxy dependencies in `galaxy.yml`.
 
 * **Playbook fails during k3s installation or times out waiting for `/etc/rancher/k3s/k3s.yaml`**
   * **What's happening:** Leftover state, containerd shims, or stale Cilium BPF mounts from a previous installation are preventing the k3s server from initializing cleanly.
-  * **How to fix it:** Run `just uninstall`, reboot, then re-run `just bootstrap`.
+  * **How to fix it:** Run `mise teardown`, reboot, then re-run `mise provision`.
 
 * **Every pod's probes time out and nothing reaches the API server after a reinstall**
   * **What's happening:** The previous cluster's Cilium BPF programs are still attached in the kernel. They outlive `k3s-uninstall.sh` and silently drop host↔pod traffic.
-  * **How to fix it:** Reboot, then re-run `just bootstrap`.
+  * **How to fix it:** Reboot, then re-run `mise provision`.
 
 * **Playbook fails during Flux bootstrap with GitHub authentication errors**
   * **What's happening:** `gh` CLI is either unauthenticated or lacks the required OAuth scopes to manage repository webhooks and deploy keys.
@@ -46,11 +38,11 @@ Follow the [Cluster API Reference](CLUSTER_API.md) from host setup through data 
 * **OpenTofu role fails to apply OpenBao configuration**
   * **What's happening:** OpenBao is sealed, its local redirect on 127.0.0.1:8210 is missing, or OpenTofu state encryption passphrase was mistyped.
 
-  * **How to fix it:** Verify the `openbao-0` pod is Running and unsealed with `kubectl exec -n openbao openbao-0 -- bao status` (or `just bao status`). If it's sealed, see "OpenBao stays sealed after a restart" below. Run OpenTofu manually to inspect verbose output:
+  * **How to fix it:** Verify the `openbao-0` pod is Running and unsealed with `kubectl exec -n openbao openbao-0 -- bao status` (or `mise bao status`). If it's sealed, see "OpenBao stays sealed after a restart" below. Run OpenTofu manually to inspect verbose output:
 
     ```bash
-    tofu -chdir=terraform/openbao init
-    tofu -chdir=terraform/openbao plan
+    mise x -- tofu -chdir=terraform/openbao init
+    mise x -- tofu -chdir=terraform/openbao plan
     ```
 
 * **OpenTofu role fails with `Expecting value: line 2 column 1 (char 1)`**
@@ -64,13 +56,13 @@ Follow the [Cluster API Reference](CLUSTER_API.md) from host setup through data 
 
 * **OpenTofu apply fails to decrypt state, or succeeds with an unfamiliar passphrase**
   * **What's happening:** `terraform/openbao`'s local state is encrypted (`terraform/openbao/encryption.tf`) with whatever passphrase was typed into the "Terraform state encryption passphrase" prompt on the run that created it. Each later run must type the same passphrase. A different passphrase against existing state fails with `decryption failed for all provided methods`.
-  * **How to fix it:** If the cluster, and with it OpenBao, has been rebuilt since that state was written, the state is orphaned. `just uninstall` clears it (see [`INSTALLATION.md`'s Clean Host State step](INSTALLATION.md#clean-host-state-if-reinstalling)). Re-apply with a fresh passphrase. The old passphrase matters when the state still describes the running OpenBao instance.
+  * **How to fix it:** If the cluster, and with it OpenBao, has been rebuilt since that state was written, the state is orphaned. `mise teardown` clears it (see [`INSTALLATION.md`'s Clean Host State step](INSTALLATION.md#clean-host-state-if-reinstalling)). Re-apply with a fresh passphrase. The old passphrase matters when the state still describes the running OpenBao instance.
 
 ---
 
 ## Cluster Session
 
-* **`just start` refuses to start**
+* **`mise start` refuses to start**
   * **What's happening:** The system's background k3s service (`k3s.service`) is already active. Running two k3s instances against the same data directory will corrupt your cluster.
   * **How to fix it:** Hand lifecycle management over to the scripts. Run `sudo systemctl disable --now k3s`. `systemctl is-enabled k3s` confirms which supervisor owns it.
 
@@ -78,35 +70,35 @@ Follow the [Cluster API Reference](CLUSTER_API.md) from host setup through data 
 > The stop script disables the background `k3s.service` the first time it finds it. The manual command above is a one-time step.
 
 * **Every pod stays Pending after k3s starts**
-  * **What's happening:** `just stop` drained the node, and k3s was started with `systemctl start k3s` instead of `just start`, which uncordons it. `kubectl get nodes` shows `Ready,SchedulingDisabled`.
-  * **How to fix it:** Run `kubectl uncordon monoco`, or run `just start`.
+  * **What's happening:** `mise stop` drained the node, and k3s was started with `systemctl start k3s` instead of `mise start`, which uncordons it. `kubectl get nodes` shows `Ready,SchedulingDisabled`.
+  * **How to fix it:** Run `kubectl uncordon monoco`, or run `mise start`.
 
 ---
 
 ## Deploy and Reconcile
 
-* **`flux reconcile helmrelease cilium` reports `RetriesExceeded` / `Stalled` and does nothing**
-  * **What's happening:** After enough failed upgrade attempts (e.g. from the Hubble issue above), `helm-controller` hits its retry budget and marks the release `Stalled` with a **terminal** error. A plain reconcile re-checks that exhausted state and fails at once, without a new upgrade attempt.
+* **`mise x -- flux reconcile helmrelease cilium` reports `RetriesExceeded` / `Stalled` and does nothing**
+  * **What's happening:** After enough failed upgrade attempts, `helm-controller` hits its retry budget and marks the release `Stalled` with a **terminal** error. A plain reconcile re-checks that exhausted state and fails at once, without a new upgrade attempt.
 
   * **How to fix it:** Clear the retry lock first, then it reconciles normally:
 
     ```bash
-    flux suspend helmrelease cilium -n kube-system
-    flux resume helmrelease cilium -n kube-system
+    mise x -- flux suspend helmrelease cilium -n kube-system
+    mise x -- flux resume helmrelease cilium -n kube-system
     ```
 
-    `flux get helmrelease cilium -n kube-system` should show `Ready: True` after.
+    `mise x -- flux get helmrelease cilium -n kube-system` should show `Ready: True` after.
 
 > [!NOTE]
 > With the underlying cause still in place, this produces a fresh failed attempt. Check `helm history cilium -n kube-system` and pod events for the real error.
 
 * **Flux Kustomization reports `DependencyNotReady`**
   * **What's happening:** A Kustomization's `dependsOn` prerequisite is failing its health checks or still reconciling.
-  * **How to fix it:** Check the dependency state with `flux get kustomizations -A` and trace the unready upstream Kustomization with `flux describe kustomization <name> -n flux-system`.
+  * **How to fix it:** Check the dependency state with `mise x -- flux get kustomizations -A` and trace the unready upstream Kustomization with `kubectl describe kustomization.kustomize.toolkit.fluxcd.io <name> -n flux-system`.
 
 * **A `HelmChart`/`GitRepository` reconcile hangs on `dial tcp ...: i/o timeout` fetching from an external host**
   * **What's happening:** `flux` (`clusters/local/flux-system/flux-networkpolicy.yaml`) lets Flux's controllers reach an explicit FQDN allowlist on 443. A new external Helm/OCI chart source, or an existing one whose CDN backend changes, sends source-controller to a host outside that list. Cilium drops the connection silently. The FQDN to allow is often a different domain from the chart repo's own. Charts from `oci://quay.io/...` can redirect blob downloads through `cdnNN.quay.io`, and GitHub Pages chart indexes (`*.github.io`) serve release assets from `release-assets.githubusercontent.com`.
-  * **How to fix it:** Confirm it with `kubectl exec -n kube-system ds/cilium -c cilium-agent -- cilium-dbg monitor --type drop -v` (or `just cilium-dbg monitor --type drop -v`) while forcing a reconcile (`flux reconcile source chart <name> -n <namespace>`). A `Policy denied` line naming `identity ...->world` confirms it. Add the missing FQDN (`matchName`) or a wildcard (`matchPattern: "*.example.com"`) to `flux`, commit and push it (see the next entry), then reconcile.
+  * **How to fix it:** Confirm it with `kubectl exec -n kube-system ds/cilium -c cilium-agent -- cilium-dbg monitor --type drop -v` (or `mise cilium-dbg monitor --type drop -v`) while forcing a reconcile (`mise x -- flux reconcile source chart <name> -n <namespace>`). A `Policy denied` line naming `identity ...->world` confirms it. Add the missing FQDN (`matchName`) or a wildcard (`matchPattern: "*.example.com"`) to `flux`, commit and push it (see the next entry), then reconcile.
 
 * **A `kubectl apply`/patch to a Flux-managed resource works, then silently reverts a few minutes later**
   * **What's happening:** Most Kustomizations in this repo have `prune: true`. Flux treats git as the source of truth for everything it owns. A live edit changes the running object and leaves the git-tracked manifest as it was. The next reconcile restores the committed version.
@@ -121,11 +113,11 @@ Follow the [Cluster API Reference](CLUSTER_API.md) from host setup through data 
 
 * **`kubectl kustomize apps/databases/objectstore` fails with `security; file '.../cluster/databases-cluster.yaml' is not in or below '.../objectstore'`**
   * **What's happening:** `apps/databases/objectstore/kustomization.yaml` generates ConfigMap `postgres-bootstrap-cluster` from `../cluster/databases-cluster.yaml`. `kubectl kustomize` refuses files outside the Kustomization's directory by default. Flux builds the directory without that restriction.
-  * **How to fix it:** Render it with `just render` ([API Reference](CLUSTER_API.md#render-flux-resources), [development workflow](INSTALLATION.md#deploy-and-validate-changes)). With `kubectl kustomize`, add `--load-restrictor LoadRestrictionsNone`.
+  * **How to fix it:** Render it with `mise render` ([API Reference](CLUSTER_API.md#render-flux-resources), [development workflow](INSTALLATION.md#deploy-and-validate-changes)). With `kubectl kustomize`, add `--load-restrictor LoadRestrictionsNone`.
 
 * **Headlamp shows a stale or failed connection**
-  * **What's happening:** Headlamp reads `~/.kube/config`. Bootstrap copies it from `~/.kube/k3s.yaml`, and `just start` refreshes its credentials from that file. A stale profile means the credentials predate the current cluster instance or a certificate renewal.
-  * **How to fix it:** Run `just start` to refresh `~/.kube/config`, then reconnect Headlamp.
+  * **What's happening:** Headlamp reads `~/.kube/config`. Bootstrap copies it from `~/.kube/k3s.yaml`, and `mise start` refreshes its credentials from that file. A stale profile means the credentials predate the current cluster instance or a certificate renewal.
+  * **How to fix it:** Run `mise start` to refresh `~/.kube/config`, then reconnect Headlamp.
 
 ---
 
@@ -133,29 +125,29 @@ Follow the [Cluster API Reference](CLUSTER_API.md) from host setup through data 
 
 * **Pods are stuck in `ContainerCreating` indefinitely**
   * **What's happening:** Cilium may still be initializing. Without the CNI, the container sandbox cannot be created.
-  * **How to fix it:** Run `cilium status --wait`. If it persists after Cilium is running, check that the BPF filesystem is mounted (`mount | grep bpf`). A hard shutdown can leave it unmounted.
+  * **How to fix it:** Run `mise x -- cilium status --wait`. If it persists after Cilium is running, check that the BPF filesystem is mounted (`mount | grep bpf`). A hard shutdown can leave it unmounted.
 
 > [!CAUTION]
 > `/var/run/cilium/cgroupv2` is an active mount. Unmount it before running `rm -rf /var/run/cilium`. Otherwise the `rm -rf` fails partway through or tears into a live mount.
 
 * **Pods are running but completely unreachable (Stale Cilium Endpoints)**
   * **What's happening:** After a forced stop or an agent restart, pods can keep stale endpoints that have stopped routing.
-  * **How to fix it:** Run `kubectl exec -n kube-system ds/cilium -c cilium-agent -- cilium endpoint list` (or `just cilium-agent endpoint list`) to view active endpoints. Delete the affected pods (`kubectl delete pod <pod_name>`). The controller recreates them with new network identities.
+  * **How to fix it:** Run `kubectl exec -n kube-system ds/cilium -c cilium-agent -- cilium-dbg endpoint list` (or `mise cilium-dbg endpoint list`) to view active endpoints. Delete the affected pods (`kubectl delete pod <pod_name>`). The controller recreates them with new network identities.
 
 * **Hubble Relay stays unready (`Startup probe failed: service unhealthy, responded with "NOT_SERVING"`)**
   * **What's happening:** Hubble Relay is a pod that reaches cilium-agent's Hubble gRPC port on the host's own IP, because cilium-agent runs `hostNetwork: true`. That connection is pod→host traffic. If `ufw` (Ubuntu/Debian) or `firewalld` (Fedora/RHEL) is active without the required forward/port rules from `INSTALLATION.md`'s Requirements, the host firewall drops it silently and Relay times out.
   * **How to fix it:** Confirm it's actually this: `sudo iptables -L INPUT -n -v | head` a large, growing packet count against the final `DROP` policy confirms it. Apply the `ufw` (Ubuntu/Debian) or `firewalld` (Fedora/RHEL) rules in `INSTALLATION.md`'s Requirements.
 
 > [!IMPORTANT]
-> A failed HelmRelease keeps its retry lock after the firewall fix. Clear it with the `RetriesExceeded` / `Stalled` entry below.
+> A failed HelmRelease keeps its retry lock after the firewall fix. Clear it with the `RetriesExceeded` / `Stalled` entry above.
 
 * **Gateway routing or TLS fails (`*.cluster.internal` domain unreachable)**
   * **What's happening:** The client cannot resolve the domain or route traffic to the Gateway IP.
-  * **How to fix it:** Run `just core-test`, whose `gateway-tls` Task checks listener routing and TLS termination for each HTTPRoute hostname. Confirm CoreDNS custom zone is responding (`dig @192.0.2.242 <name>.cluster.internal`) and verify that Gateway listeners are programmed (`kubectl get gateway -n gateway internal-gateway`).
+  * **How to fix it:** Run `mise core-test`, whose `gateway-tls` Task checks listener routing and TLS termination for each HTTPRoute hostname. Confirm CoreDNS custom zone is responding (`dig @192.0.2.242 <name>.cluster.internal`) and verify that Gateway listeners are programmed (`kubectl get gateway -n gateway internal-gateway`).
 
 * **A `CiliumNetworkPolicy`/`CiliumClusterwideNetworkPolicy` `toPorts` rule drops traffic it should cover**
   * **What's happening:** Cilium enforces `toPorts` against the destination pod's container port. Traffic to a `ClusterIP` is DNATed to its backend port at the client's socket, before a packet reaches the wire. A request to `some-service:80` is policy-checked as traffic to the pod's real listening port, for example `:9090`.
-  * **How to fix it:** Check the Service's `spec.ports[].targetPort` (or the pod's own named container port) rather than assuming the Service's `port:` value is what to write into the policy. `just cilium-dbg monitor --type drop -v` shows the real post-DNAT destination port in any `Policy denied` line while reproducing the failing request.
+  * **How to fix it:** Check the Service's `spec.ports[].targetPort` (or the pod's own named container port) rather than assuming the Service's `port:` value is what to write into the policy. `mise cilium-dbg monitor --type drop -v` shows the real post-DNAT destination port in any `Policy denied` line while reproducing the failing request.
 
 > [!IMPORTANT]
 > Write `toPorts` against the pod's real listening port. Cilium enforces policy after the DNAT rewrite, at the client's socket.
@@ -170,7 +162,7 @@ Follow the [Cluster API Reference](CLUSTER_API.md) from host setup through data 
     1. Check the status by its exit code: `kubectl exec -n openbao openbao-0 -- bao status; echo "exit=$?"`.
     2. Check the Secret and the log: `kubectl get secret openbao-seal -n openbao` and `kubectl logs openbao-0 -n openbao`.
     3. For the KMIP seal, check the last rotation with `kubectl get jobs -n openbao` and its log with `kubectl logs -n openbao job/<job>`.
-    4. For the static seal, if the Secret is missing, inject the original seal key from your external store as `OPENBAO_SEAL_KEY` (or `openbao_seal_key`) and run `just bootstrap --tags openbao` to restore it. Then `kubectl delete pod openbao-0 -n openbao` starts OpenBao with it.
+    4. For the static seal, if the Secret is missing, inject the original seal key from your external store as `OPENBAO_SEAL_KEY` (or `openbao_seal_key`) and run `mise provision --tags openbao` to restore it. Then `kubectl delete pod openbao-0 -n openbao` starts OpenBao with it.
 
 * **Bootstrap refuses because the seal key is missing**
   * **What's happening:** The static seal key is missing from Secrets `openbao-seal` and `openbao-seal-key` while OpenBao storage or an initialized server exists, and the run lacks an external seal key. Bootstrap refuses to generate a replacement key, which would lock existing Raft data away.
@@ -187,10 +179,8 @@ Follow the [Cluster API Reference](CLUSTER_API.md) from host setup through data 
     kubectl exec -i -n openbao openbao-0 -- bao operator generate-root -decode=<encoded_token> -otp=<otp>
     ```
 
-    If `-init`/`-status` itself returns `403 permission denied` with nothing explaining why in `kubectl logs -n openbao openbao-0`, and this is a fresh cluster with nothing of value stored in OpenBao yet, the fastest path is to wipe and reinitialize: `kubectl scale statefulset openbao -n openbao --replicas=0`, delete the `data-openbao-0` PVC, scale back to `1`, and re-run `just bootstrap`.
-
 > [!CAUTION]
-> Wiping and reinitializing OpenBao destroys everything stored in it. Keep that for an OpenBao that holds test data.
+> Wiping and reinitializing OpenBao destroys everything stored in it. Keep that for an OpenBao that holds test data or as a last resort.
 
 * **OpenBao throws a "permission denied" error**
   * **How to fix it:** Check the policies and roles applied from `terraform/openbao/`. `kubectl exec -n openbao openbao-0 -- bao policy read databases-policy` and `... bao policy read cert-manager-pki-policy` show the paths granted. `... bao read auth/kubernetes/role/databases-role` and `... bao read auth/kubernetes/role/cert-manager-pki-role` show the service accounts and namespaces they are bound to.
@@ -200,7 +190,7 @@ Follow the [Cluster API Reference](CLUSTER_API.md) from host setup through data 
 
 * **Certificate issuance fails with a Name Constraint or permission error from OpenBao PKI**
   * **What's happening:** OpenBao's intermediate CA enforces RFC 5280 Name Constraints (`permitted_dns_domains`) and role-level domain allowlists (`allowed_domains` in `terraform/openbao/pki.tf`).
-  * **How to fix it:** Check `kubectl describe certificaterequest -n <namespace>`. If OpenBao rejects the CSR, confirm the requested DNS name or IP SAN is explicitly listed in `permitted_dns_domains` and `allowed_domains` in `terraform/openbao/pki.tf`, and re-apply `tofu -chdir=terraform/openbao apply`. Confirm `openbao-pki-issuer` ClusterIssuer reports `Ready` (`kubectl describe clusterissuer openbao-pki-issuer`).
+  * **How to fix it:** Check `kubectl describe certificaterequest -n <namespace>`. If OpenBao rejects the CSR, confirm the requested DNS name or IP SAN is explicitly listed in `permitted_dns_domains` and `allowed_domains` in `terraform/openbao/pki.tf`, and re-apply `mise x -- tofu -chdir=terraform/openbao apply`. Confirm `openbao-pki-issuer` ClusterIssuer reports `Ready` (`kubectl describe clusterissuer openbao-pki-issuer`).
 
 ---
 
@@ -244,14 +234,14 @@ Follow the [Cluster API Reference](CLUSTER_API.md) from host setup through data 
 * **Barman Cloud Plugin backups start failing**
   * **What's happening:** The database cannot reach or authenticate to the object store, or S3 TLS handshake fails.
 
-  * **How to fix it:** Run `kubectl cnpg status postgres-cluster -n databases` and read the plugin's status block. Confirm the `plugin-barman-cloud` Deployment in `cnpg-system` is running (`kubectl rollout status deployment -n cnpg-system plugin-barman-cloud`). Confirm SeaweedFS S3 is serving TLS (`https://seaweedfs-all-in-one.seaweedfs.svc:9000`) with a valid certificate from `openbao-pki-issuer`. Confirm the `barman-s3-credentials` pod in `databases` is running and Secret `barman-s3-credentials` holds `ACCESS_KEY_ID` and `ACCESS_SECRET_KEY`. `kubectl describe pod -l app.kubernetes.io/name=barman-s3-credentials -n databases` shows a failed mount in its events. Confirm the bucket exists:
+  * **How to fix it:** Run `mise x -- kubectl cnpg status postgres-cluster -n databases` and read the plugin's status block. Confirm the `plugin-barman-cloud` Deployment in `cnpg-system` is running (`kubectl rollout status deployment -n cnpg-system plugin-barman-cloud`). Confirm SeaweedFS S3 is serving TLS (`https://seaweedfs-all-in-one.seaweedfs.svc:9000`) with a valid certificate from `openbao-pki-issuer`. Confirm the `barman-s3-credentials` pod in `databases` is running and Secret `barman-s3-credentials` holds `ACCESS_KEY_ID` and `ACCESS_SECRET_KEY`. `kubectl describe pod -l app.kubernetes.io/name=barman-s3-credentials -n databases` shows a failed mount in its events. Confirm the bucket exists:
 
     ```bash
-    echo 'fs.ls /buckets' | just weed shell -master=localhost:9333
+    echo 'fs.ls /buckets' | mise weed shell -master=localhost:9333
     # cnpg-backups
     ```
 
-    If it is missing, re-reconcile the SeaweedFS release (`flux reconcile helmrelease seaweedfs -n seaweedfs`). `createBuckets` in `apps/seaweedfs/seaweedfs-values.yaml` creates it at install.
+    If it is missing, re-reconcile the SeaweedFS release (`mise x -- flux reconcile helmrelease seaweedfs -n seaweedfs`). `createBuckets` in `apps/seaweedfs/seaweedfs-values.yaml` creates it at install.
 
 > [!CAUTION]
 > Each key pair stops working when its 4-day lease ends or its issuing OpenBao token expires, whichever happens first. A Running holder pod and a healthy CNPG Cluster do not prove that WAL archiving is working.
@@ -265,7 +255,7 @@ Follow the [Cluster API Reference](CLUSTER_API.md) from host setup through data 
     kubectl rollout restart deployment/barman-s3-credentials -n databases
     kubectl rollout status deployment/barman-s3-credentials -n databases
     kubectl logs -n databases postgres-cluster-1 -c plugin-barman-cloud --since=10m
-    kubectl cnpg psql postgres-cluster -n databases -- postgres -c \
+    mise x -- kubectl cnpg psql postgres-cluster -n databases -- postgres -c \
       'SELECT archived_count, last_archived_wal, last_archived_time, failed_count, last_failed_time FROM pg_stat_archiver;'
     ```
 
@@ -275,7 +265,7 @@ Follow the [Cluster API Reference](CLUSTER_API.md) from host setup through data 
 
 ## Stop and Uninstall
 
-* **`just stop` halts before k3s actually stops**
+* **`mise stop` halts before k3s actually stops**
   * **What's happening:** The script requires the database to hibernate before shutting down the cluster. If k3s stops while PostgreSQL is running, the database is killed ungracefully.
   * **How to fix it:** Read the halt message to see what is holding up the process. To shut down immediately and accept a crash recovery on the next boot, use the `--force` flag.
 
@@ -286,11 +276,11 @@ Follow the [Cluster API Reference](CLUSTER_API.md) from host setup through data 
   * **What's happening:** The script could not verify that the database shut down cleanly.
   * **How to check if it actually failed:** On the next start, run `kubectl logs -n databases postgres-cluster-1 -c postgres | grep -i "cluster state"`. `Database cluster state: shut down` with a timestamp means the shutdown was clean and the script did not wait long enough to observe it.
   * **If it genuinely failed, it's usually one of three things:**
-    1. **Idle database connections:** `spec.smartShutdownTimeout` in `apps/databases/cluster/databases-cluster.yaml` reads `POSTGRES_SMART_SHUTDOWN_TIMEOUT`, which is 15 seconds (the CNPG default is 180). Postgres waits that long for open connections to close, then switches to a fast shutdown that disconnects them. Check for active connections before stopping: `kubectl cnpg psql postgres-cluster -n databases -- -c "select pid, usename, application_name, state from pg_stat_activity where backend_type='client backend';"`
+    1. **Idle database connections:** `spec.smartShutdownTimeout` in `apps/databases/cluster/databases-cluster.yaml` reads `POSTGRES_SMART_SHUTDOWN_TIMEOUT`, which is 15 seconds (the CNPG default is 180). Postgres waits that long for open connections to close, then switches to a fast shutdown that disconnects them. Check for active connections before stopping: `mise x -- kubectl cnpg psql postgres-cluster -n databases -- -c "select pid, usename, application_name, state from pg_stat_activity where backend_type='client backend';"`
     2. **The CloudNativePG (CNPG) operator is down:** The shutdown command was sent while the operator was stopped. The stop script usually catches this first and halts with a specific warning.
-    3. **The cluster is unhealthy:** A cluster hibernates from a healthy state. A pod in CrashLoop or mid-boot blocks it. Check with `kubectl cnpg status postgres-cluster -n databases`.
+    3. **The cluster is unhealthy:** A cluster hibernates from a healthy state. A pod in CrashLoop or mid-boot blocks it. Check with `mise x -- kubectl cnpg status postgres-cluster -n databases`.
 
-* **Port 6443 is still bound/in-use after running `just stop`**
+* **Port 6443 is still bound/in-use after running `mise stop`**
   * **What's happening:** The API server stopped, but containerd shims are still running.
   * **How to fix it:** Run `sudo k3s-killall.sh` by hand. It cleans up leftover processes and unmounts directories.
 

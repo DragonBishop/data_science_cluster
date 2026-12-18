@@ -69,23 +69,6 @@ def request_ovh_credentials(method, token, path="", body=None):
     return response
 
 
-def list_seal_credentials(token):
-    """Return OpenBao's KMIP credentials from every page OVHcloud sends."""
-    url = read_login_file("credentials-url")
-    headers = {"Authorization": f"Bearer {token}"}
-    credentials, response_headers = send_request("GET", url, headers)
-    while cursor := response_headers.get("X-Pagination-Cursor-Next"):
-        page, response_headers = send_request(
-            "GET", url, headers | {"X-Pagination-Cursor": cursor}
-        )
-        credentials += page
-    return [
-        credential
-        for credential in credentials
-        if credential["name"].startswith("openbao-unseal-")
-    ]
-
-
 def create_credential(token):
     """Request a 30-day KMIP certificate and return its ID and private key."""
     body = {
@@ -112,22 +95,17 @@ def wait_for_certificate(credential, token):
     sys.exit(f"❌ OVHcloud did not sign certificate {credential['id']}.")
 
 
-def delete_credentials(credentials, token):
-    """Delete the given credentials from OVHcloud KMS."""
-    for credential in credentials:
-        request_ovh_credentials("DELETE", token, f"/{credential['id']}")
-
-
 def encode_base64(pem):
     """Return the PEM text encoded for a Secret's data."""
     return base64.b64encode(pem.encode()).decode()
 
 
-def build_seal_data(certificate, private_key):
+def build_seal_data(certificate, credential):
     """Return the certificate and key as Secret openbao-seal's data."""
     return {
         "tls.crt": encode_base64(certificate),
-        "tls.key": encode_base64(private_key),
+        "tls.key": encode_base64(credential["privateKeyPEM"]),
+        "credential-id": encode_base64(credential["id"]),
     }
 
 
@@ -148,7 +126,11 @@ def request_kubernetes(method, path, body=None):
 def read_seal_data():
     """Return the certificate and key OpenBao currently uses."""
     data = request_kubernetes("GET", "secrets/openbao-seal")["data"]
-    return {"tls.crt": data["tls.crt"], "tls.key": data["tls.key"]}
+    return {
+        "tls.crt": data["tls.crt"],
+        "tls.key": data["tls.key"],
+        "credential-id": data.get("credential-id"),
+    }
 
 
 def get_openbao_pod():
@@ -196,15 +178,23 @@ def unseal_openbao_with(seal_data):
     return restart_openbao()
 
 
-def replace_seal_certificate(new_seal_data):
-    """Return whether OpenBao unsealed with the new certificate, or restore the old one."""
-    old_seal_data = read_seal_data()
-    if unseal_openbao_with(new_seal_data):
-        return True
-
-    print("❌ OpenBao did not unseal. Restoring the previous certificate.")
-    unseal_openbao_with(old_seal_data)
-    return False
+def replace_certificate(previous, replacement):
+    """Return the verified rotation result or stop before revoking either credential."""
+    try:
+        if unseal_openbao_with(replacement):
+            return True
+        print("OpenBao stayed sealed. Restoring the previous certificate.")
+        if unseal_openbao_with(previous):
+            return False
+    except Exception:
+        print(
+            "Rotation status unknown. Keep both credentials and check openbao-0 and openbao-seal.",
+            file=sys.stderr,
+        )
+        raise
+    sys.exit(
+        "Rollback failed. Keep both credentials and check openbao-0 and openbao-seal."
+    )
 
 
 def main():
@@ -214,17 +204,19 @@ def main():
         return
 
     token = get_ovh_token()
-    old_credentials = list_seal_credentials(token)
+    previous = read_seal_data()
     new_credential = create_credential(token)
     certificate = wait_for_certificate(new_credential, token)
-    seal_data = build_seal_data(certificate, new_credential["privateKeyPEM"])
-
-    unsealed = replace_seal_certificate(seal_data)
-    unused_credentials = old_credentials if unsealed else [new_credential]
-    delete_credentials(unused_credentials, token)
-    if not unsealed:
+    new_id = new_credential["id"]
+    replacement = build_seal_data(certificate, new_credential)
+    if not replace_certificate(previous, replacement):
+        request_ovh_credentials("DELETE", token, f"/{new_id}")
         sys.exit(1)
-    print(f"✅ OpenBao unsealed with certificate {new_credential['id']}.")
+    if previous["credential-id"]:
+        old_id = base64.b64decode(previous["credential-id"], validate=True).decode()
+        if old_id != new_id:
+            request_ovh_credentials("DELETE", token, f"/{old_id}")
+    print(f"✅ OpenBao unsealed with certificate {new_id}.")
 
 
 if __name__ == "__main__":

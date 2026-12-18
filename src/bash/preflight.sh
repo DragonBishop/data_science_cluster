@@ -4,10 +4,10 @@
 #
 set -euo pipefail
 
-# shellcheck source=src/bash/cluster-config.sh
-source "$(dirname "${BASH_SOURCE[0]}")/cluster-config.sh"
-# shellcheck source=src/bash/install-commands.sh
-source "$(dirname "${BASH_SOURCE[0]}")/install-commands.sh"
+# shellcheck source=src/bash/lib/cluster-config.sh
+source "$(dirname "${BASH_SOURCE[0]}")/lib/cluster-config.sh"
+# shellcheck source=src/bash/lib/install-commands.sh
+source "$(dirname "${BASH_SOURCE[0]}")/lib/install-commands.sh"
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 
@@ -33,7 +33,7 @@ check_commands_present() {
 check_host_tooling() {
     echo "🔎 Running preflight checks..."
     print_heading "Host tooling"
-    check_commands_present "❌" tofu helm flux git uv just
+    check_commands_present "❌" tofu helm flux git uv mise
 }
 
 check_optional_tooling() {
@@ -119,7 +119,7 @@ check_flux_version() {
         return 0
     fi
     echo "⚠️  flux ${cli_version:-unknown} differs from gotk-components.yaml's $pinned_version"
-    print_install_commands flux
+    echo "   Match it with: mise use aqua:fluxcd/flux2@${pinned_version#v}"
     return 1
 }
 

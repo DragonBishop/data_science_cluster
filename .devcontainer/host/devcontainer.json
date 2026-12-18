@@ -68,7 +68,6 @@
 
         // Syntax
         "jetmartin.bats",
-        "nefrob.vscode-just-syntax",
         "redhat.vscode-yaml",
         "samuelcolvin.jinjahtml",
         "tamasfe.even-better-toml",

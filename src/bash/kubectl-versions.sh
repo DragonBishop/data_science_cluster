@@ -4,10 +4,10 @@
 #
 set -euo pipefail
 
-# shellcheck source=src/bash/cluster-config.sh
-source "$(dirname "${BASH_SOURCE[0]}")/cluster-config.sh"
-# shellcheck source=src/bash/install-commands.sh
-source "$(dirname "${BASH_SOURCE[0]}")/install-commands.sh"
+# shellcheck source=src/bash/lib/cluster-config.sh
+source "$(dirname "${BASH_SOURCE[0]}")/lib/cluster-config.sh"
+# shellcheck source=src/bash/lib/install-commands.sh
+source "$(dirname "${BASH_SOURCE[0]}")/lib/install-commands.sh"
 
 get_minor_version() {
     local version="${1#v}"
@@ -56,7 +56,7 @@ check_cnpg_plugin_version() {
 
     echo "⚠️  kubectl cnpg ${plugin_version:-unknown} is on a different minor version than the CNPG operator $operator_version (chart $chart_version)"
     if version_is_older "$plugin_minor" "$operator_minor"; then
-        print_cnpg_plugin_upgrade_commands
+        print_cnpg_plugin_upgrade_commands "$operator_version"
     else
         echo "   The operator moves to $plugin_minor when Renovate bumps CNPG_VERSION to a chart with that appVersion."
     fi

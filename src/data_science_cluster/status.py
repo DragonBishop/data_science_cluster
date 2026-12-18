@@ -37,7 +37,7 @@ def query_prometheus(query):
 
 
 def show_metric(title, query, unit=""):
-    """Print one row per sample and return whether Prometheus answered."""
+    """Print one row per sample and return whether Prometheus returned samples."""
     samples = query_prometheus(query)
     if samples is None:
         print(f"❌ {title} unavailable.")
@@ -45,6 +45,7 @@ def show_metric(title, query, unit=""):
 
     if not samples:
         print(f"{title:<32} no recent samples")
+        return False
     for sample in samples:
         label = " ".join(sample["metric"].values())
         value = sample["value"][1]
@@ -53,7 +54,7 @@ def show_metric(title, query, unit=""):
 
 
 def show_percentages(ratios):
-    """Print each ratio as a percentage and return whether Prometheus answered."""
+    """Print each ratio as a percentage and return whether Prometheus returned samples."""
     return all(
         show_metric(title, f"round(100 * ({ratio}), 0.1)", "%")
         for title, ratio in ratios.items()
@@ -134,11 +135,11 @@ def show_database_metrics():
     print_heading("Database")
     backends_shown = show_metric(
         "PostgreSQL backends",
-        'sum by (pod) (cnpg_backends_total{namespace="databases",pod=~"postgres-cluster-.*"})',
+        'sum by (pod) (cnpg_backends_total{namespace="databases",pod=~"postgres-cluster-[0-9]+"})',
     )
     backup_age_shown = show_metric(
         "Last successful base backup age",
-        'round((time() - max(barman_cloud_cloudnative_pg_io_last_available_backup_timestamp{namespace="databases",pod=~"postgres-cluster-.*"} > 0)) / 3600, 0.1)',
+        'round((time() - max(barman_cloud_cloudnative_pg_io_last_available_backup_timestamp{namespace="databases",pod=~"postgres-cluster-[0-9]+"} > 0)) / 3600, 0.1)',
         " h",
     )
     return backends_shown and backup_age_shown

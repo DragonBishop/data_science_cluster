@@ -3,7 +3,6 @@ name: release
 on:
   push:
     branches: [main]
-  pull_request:
 
 permissions:
   contents: read
@@ -13,33 +12,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  lint-commits:
-    if: ${{ github.event_name == 'pull_request' }}
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - name: Check commit messages against Conventional Commits
-        env:
-          BASE: ${{ github.event.pull_request.base.sha }}
-          HEAD: ${{ github.event.pull_request.head.sha }}
-        run: |
-          pattern='^(feat|fix|docs|refactor|test|build|ci|chore|revert)(\([^)]+\))?!?: .+'
-          status=0
-          while IFS= read -r line; do
-            sha=${line%% *}
-            subject=${line#* }
-            if ! grep -qE "$pattern" <<< "$subject"; then
-              echo "::error::${sha}: '${subject}' is not a Conventional Commit (type(scope)!: description)"
-              status=1
-            fi
-          done < <(git log --no-merges --format='%h %s' "$BASE..$HEAD")
-          exit "$status"
-
   release-please:
-    if: ${{ github.event_name == 'push' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write

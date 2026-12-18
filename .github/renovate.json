@@ -28,6 +28,20 @@
       "groupName": "cluster components"
     },
     {
+      "description": "SeaweedFS CLI follows the chart's appVersion",
+      "matchManagers": ["mise"],
+      "matchPackageNames": ["seaweedfs/seaweedfs"],
+      "overrideDatasource": "custom.seaweedfs-chart",
+      "groupName": "cluster components"
+    },
+    {
+      "description": "CloudNativePG CLI follows the chart's appVersion",
+      "matchManagers": ["mise"],
+      "matchPackageNames": ["cloudnative-pg/cloudnative-pg"],
+      "overrideDatasource": "custom.cloudnative-pg-chart",
+      "groupName": "cluster components"
+    },
+    {
       "description": "Python",
       "matchPackageNames": ["python"],
       "allowedVersions": "<3.15",
@@ -62,6 +76,18 @@
       "groupName": "PostgreSQL major"
     }
   ],
+  "customDatasources": {
+    "seaweedfs-chart": {
+      "defaultRegistryUrlTemplate": "https://seaweedfs.github.io/seaweedfs/helm/index.yaml",
+      "format": "yaml",
+      "transformTemplates": ["{\"releases\": [entries.seaweedfs.{\"version\": appVersion, \"releaseTimestamp\": created}]}"]
+    },
+    "cloudnative-pg-chart": {
+      "defaultRegistryUrlTemplate": "https://cloudnative-pg.github.io/charts/index.yaml",
+      "format": "yaml",
+      "transformTemplates": ["{\"releases\": [entries.`cloudnative-pg`.{\"version\": appVersion, \"releaseTimestamp\": created}]}"]
+    }
+  },
   "customManagers": [
     {
       "customType": "regex",
@@ -70,7 +96,6 @@
         ".github/actions/cluster-*/action.yml",
         ".github/workflows/lint.yml",
         "infrastructure/cluster-config/versions.yaml",
-        "infrastructure/cluster-config/devcontainer-versions.yaml",
         "clusters/local/flux-system/kustomization.yaml",
         "README.md"
       ],

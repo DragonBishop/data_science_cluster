@@ -49,3 +49,6 @@ scratch*
 # Ansible collections other than this one
 ansible/ansible_collections/*
 !ansible/ansible_collections/dragonbishop/
+
+# Per-checkout mise overrides
+mise.local.toml

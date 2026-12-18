@@ -1,6 +1,7 @@
 """Rendered network policies admit the connections the manifests depend on and refuse others."""
 
 import json
+import os
 import re
 import subprocess
 from pathlib import Path
@@ -71,35 +72,88 @@ def configured_connections(document: dict) -> set[tuple[str, str, str]]:
         r"([\w-]+)\.([\w-]+)\.svc(?:\.cluster\.local)?:(\d+|\$\{\w+\})",
         json.dumps(document),
     )
+    # A server's own address names it and does not call it
+    own_service = (document["metadata"]["name"], caller)
     return {
         (caller, receiver, pod_ports.get(f"{service}:{port}", port))
         for service, receiver, port in addresses
+        if (service, receiver) != own_service
     }
 
 
+def build(directory: str) -> bytes:
+    """Build a Kustomization with Flux's load restrictions."""
+    return subprocess.check_output(
+        ["kubectl", "kustomize", "--load-restrictor=LoadRestrictionsNone", directory],
+        cwd=REPO_ROOT,
+    )
+
+
+def render(spec: dict, config: dict) -> list[dict]:
+    """Apply one Kustomization's overrides to its built manifests."""
+    overrides = spec.get("postBuild", {}).get("substitute", {})
+    rendered = subprocess.check_output(
+        ["flux", "envsubst", "--strict"],
+        input=build(spec["path"]),
+        env=os.environ | config | overrides,
+    )
+    return list(yaml.safe_load_all(rendered))
+
+
 @pytest.fixture(scope="module")
-def manifests() -> list[dict]:
-    """Return every object Flux applies, built the way Flux builds each Kustomization."""
-    kustomizations = [
+def cluster_config() -> dict:
+    """Return Flux's shared substitutions."""
+    return yaml.safe_load(build("infrastructure/cluster-config"))["data"]
+
+
+@pytest.fixture(scope="module")
+def manifests(cluster_config: dict) -> list[dict]:
+    """Render each Flux Kustomization with its own substitutions."""
+    files = [
         *(REPO_ROOT / "clusters/local").glob("*.yaml"),
         *(REPO_ROOT / "clusters/modules").glob("*/*.yaml"),
     ]
-    directories = ["clusters/local/flux-system"] + [
-        yaml.safe_load(file.read_text())["spec"]["path"] for file in kustomizations
-    ]
-    documents = []
-    for directory in directories:
-        rendered = subprocess.check_output(
-            [
-                "kubectl",
-                "kustomize",
-                "--load-restrictor=LoadRestrictionsNone",
-                directory,
-            ],
-            cwd=REPO_ROOT,
-        )
-        documents.extend(yaml.safe_load_all(rendered))
+    documents = list(yaml.safe_load_all(build("clusters/local/flux-system")))
+    names = set()
+    for file in files:
+        definition = yaml.safe_load(file.read_text())
+        name = definition["metadata"]["name"]
+        assert name == file.stem and name not in names, file
+        names.add(name)
+        documents.extend(render(definition["spec"], cluster_config))
     return documents
+
+
+def test_models_serve_local_files_without_tracking_credentials(cluster_config):
+    for name, path, uri in [
+        ("local", "./apps/ml/model", "/model"),
+        ("registered", "./apps/ml/registry", "models:/churn@serving"),
+    ]:
+        values = {
+            "MODEL_NAME": name,
+            "MODEL_IMAGE": "images/mlflow:latest",
+            "MODEL_URI": uri,
+        }
+        spec = {"path": path, "postBuild": {"substitute": values}}
+        objects = render(spec, cluster_config)
+        deployment = next(obj for obj in objects if obj["kind"] == "Deployment")
+        assert deployment["metadata"]["name"] == name
+        pod = deployment["spec"]["template"]["spec"]
+        server = pod["containers"][0]
+        assert not pod["automountServiceAccountToken"]
+        assert not server.get("envFrom")
+        assert all(
+            "secretKeyRef" not in entry.get("valueFrom", {}) for entry in server["env"]
+        )
+        mounts = {mount["name"]: mount for mount in server["volumeMounts"]}
+        assert "login" not in mounts
+        if name == "local":
+            assert set(mounts) == {"tls", "tmp"}
+            assert "/model" in server["command"]
+        else:
+            assert mounts["models"]["readOnly"]
+            assert "/models/current" in server["command"]
+            assert pod["serviceAccountName"] == "model-reader"
 
 
 @pytest.fixture(scope="module")
