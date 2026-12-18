@@ -2,7 +2,7 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-This repository provisions a Kubernetes cluster for data science and machine learning on a local workstation. The optional [flows module](docs/FLOWS.md#etlelt-data-flows) runs ETL/ELT data flows. The cluster uses PostgreSQL with the PostGIS, pgRouting and pgvector extensions on CloudNativePG, backed by SeaweedFS object storage for database backups. It achieves observability through Loki logs, Prometheus metrics, Grafana visualizations, Tetragon monitoring, and AlertManager alerts. It deploys an in-cluster Zot registry for OCI images.
+This repository provisions a Kubernetes cluster for data science and machine learning on a local workstation. The optional [flows module](docs/FLOWS.md#etlelt-data-flows) runs ETL/ELT data flows. The [ML module](docs/FLOWS.md#mlflow) tracks experiments and serves models with MLflow. The cluster uses PostgreSQL with the PostGIS, pgRouting and pgvector extensions on CloudNativePG, backed by SeaweedFS object storage for database backups. It achieves observability through Loki logs, Prometheus metrics, Grafana visualizations, Tetragon monitoring, and AlertManager alerts. It deploys an in-cluster Zot registry for OCI images.
 
 The cluster runs production-quality infrastructure on a single node. Ansible bootstraps the host and installs each component in order, then Flux takes over and reconciles every component from this Git repository. Tekton tests the core after every change Flux applies.
 
@@ -10,9 +10,9 @@ OpenBao is the cluster's secrets authority and PKI root, with its secrets engine
 
 Cilium enforces network policy at the eBPF layer, with monitoring provided by Tetragon.
 
-`.devcontainer/` holds two VS Code dev containers. `host/` manages the cluster from the workstation with the pinned CLIs and a read-only kubeconfig. `cluster/` runs ETL/ELT work inside the cluster, reached through a VS Code tunnel.
+`.devcontainer/` holds two VS Code dev containers. `host/` manages the cluster from the workstation with the pinned CLIs and a read-only kubeconfig. `cluster/` runs ETL/ELT flows and MLflow experiments inside the cluster, reached through a VS Code tunnel.
 
-[![tests](https://github.com/DragonBishop/data_science_cluster/actions/workflows/tests.yml/badge.svg)](https://github.com/DragonBishop/data_science_cluster/actions/workflows/tests.yml)
+[![tests on Ubuntu, Fedora and Arch](https://img.shields.io/github/actions/workflow/status/DragonBishop/data_science_cluster/tests.yml?label=tests%3A%20Ubuntu%20%7C%20Fedora%20%7C%20Arch)](https://github.com/DragonBishop/data_science_cluster/actions/workflows/tests.yml)
 
 ## Documentation
 
@@ -20,7 +20,7 @@ Cilium enforces network policy at the eBPF layer, with monitoring provided by Te
 * [Backups and Restore](docs/BACKUPS_RESTORE.md)
 * [Changelog](docs/CHANGELOG.md)
 * [Cluster API Reference](docs/CLUSTER_API.md)
-* [ETL/ELT data flows](docs/FLOWS.md)
+* [ETL/ELT data flows and machine learning](docs/FLOWS.md)
 * [Installation](docs/INSTALLATION.md)
 * [License](LICENSE)
 * [Network Policy](docs/NETWORKPOLICY.md)
@@ -65,7 +65,7 @@ Ansible bootstraps one k3s node, and Flux reconciles it from Git. Cilium handles
 
 ### Cluster Command Interface
 
-Cluster management spans several interfaces. Ansible bootstraps the host and cluster. OpenTofu configures OpenBao, Flux reconciles Git, and Kubernetes APIs manage running resources. The Justfile brings repeatable provisioning, lifecycle, database, diagnostic, and development workflows together. The [Cluster API Reference](docs/CLUSTER_API.md) documents recipe contracts, Gateway routes, and service endpoints. [Installation](docs/INSTALLATION.md) covers host setup.
+Cluster management spans several interfaces. Ansible bootstraps the host and cluster. OpenTofu configures OpenBao, Flux reconciles Git, and Kubernetes APIs manage running resources. The mise tasks bring repeatable provisioning, lifecycle, database, diagnostic, and development workflows together. The [Cluster API Reference](docs/CLUSTER_API.md) documents task contracts, Gateway routes, and service endpoints. [Installation](docs/INSTALLATION.md) covers host setup.
 
 ### Host Database Access
 
@@ -82,7 +82,7 @@ Cluster management spans several interfaces. Ansible bootstraps the host and clu
 | Component | Version | Description |
 | --- | --- | --- |
 | Flux | `v2.10.1` <!-- renovate: datasource=github-releases depName=fluxcd/flux2 --> | GitOps controller. It reconciles every `Kustomization` under `clusters/local/`, `dependsOn`-chained starting Gateway API CRDs → Cilium. Pinned by the committed `clusters/local/flux-system/gotk-components.yaml`, which `flux install --components=source-controller,kustomize-controller,helm-controller,notification-controller --export` regenerates after a CLI upgrade. |
-| k3s | `v1.37.3+k3s1` <!-- renovate: datasource=github-releases depName=k3s-io/k3s --> | Core control plane and execution environment. `just bootstrap` installs `K3S_VERSION`. An existing node upgrades through the k3s installer with `INSTALL_K3S_VERSION`. k3s also bundles the Gateway API CRDs (its `gateway-api-crd` chart). The vendored `infrastructure/gateway/crds/standard-install.yaml` follows k3s's bundled version. |
+| k3s | `v1.37.3+k3s1` <!-- renovate: datasource=github-releases depName=k3s-io/k3s --> | Core control plane and execution environment. `mise provision` installs `K3S_VERSION`. An existing node upgrades through the k3s installer with `INSTALL_K3S_VERSION`. k3s also bundles the Gateway API CRDs (its `gateway-api-crd` chart). The vendored `infrastructure/gateway/crds/standard-install.yaml` follows k3s's bundled version. |
 | local-path provisioner | Bundled with k3s | k3s's default `local-path` StorageClass. The PostgreSQL volumes use it (`POSTGRES_STORAGE_CLASS`). |
 | metrics-server | Bundled with k3s | Serves `kubectl top` and the resource metrics API from each kubelet. |
 | Prometheus Operator CRDs | kube-prometheus-stack chart `94.6.0` <!-- renovate: datasource=helm depName=kube-prometheus-stack registryUrl=https://prometheus-community.github.io/helm-charts --> | `ServiceMonitor`, `PodMonitor` and the other Prometheus Operator CRDs. HelmRelease `prometheus-crds` installs and upgrades them from the kube-prometheus-stack chart with every component off, ahead of the cert-manager, OpenBao and Hubble monitors that use them. |
@@ -97,8 +97,8 @@ Cluster management spans several interfaces. Ansible bootstraps the host and clu
 | DNS (CoreDNS) | Bundled with k3s | k3s's in-cluster CoreDNS in `kube-system`. ConfigMap `coredns-custom` (`infrastructure/cilium/lan/coredns-config.yaml`) adds a `cluster.internal` zone that resolves `*.cluster.internal` to the shared Gateway's IP for LAN clients. Pods still resolve `*.svc.cluster.local` through it. |
 | Gateway | Gateway API CRDs | One shared `Gateway` (`internal-gateway`): HTTPS (443, wildcard cert) for web UIs and raw TCP (5432) for Postgres. [Adding an HTTPS service](docs/NETWORKPOLICY.md#adding-an-https-service) needs a route and a receiver rule. Approve its namespace once. |
 | Gateway API | CRDs in `infrastructure/gateway/crds/` | Kubernetes-native API for describing traffic routing. Its kinds are listed below. |
-| Hubble | Same as Cilium | Cilium's network observability layer: flow visibility in the agent, DNS and drop metrics for Prometheus, and Relay, which gathers flows for Hubble UI over mTLS with certificates from `openbao-pki-issuer`. `just hubble` runs the Hubble CLI inside the agent. |
-| Hubble UI | Via Cilium | Service map and flow browser. Reached only from the workstation at `https://localhost:12000` (`just ui hubble`), through the HTTPS container in its own pod. |
+| Hubble | Same as Cilium | Cilium's network observability layer: flow visibility in the agent, DNS and drop metrics for Prometheus, and Relay, which gathers flows for Hubble UI over mTLS with certificates from `openbao-pki-issuer`. `mise hubble` runs the Hubble CLI inside the agent. |
+| Hubble UI | Via Cilium | Service map and flow browser. Reached only from the workstation at `https://localhost:12000` (`mise ui hubble`), through the HTTPS container in its own pod. |
 
 The Gateway API's kinds:
 
@@ -122,10 +122,10 @@ The Gateway API's kinds:
 | --- | --- | --- |
 | cert-manager | `v1.21.3` <!-- renovate: datasource=helm depName=cert-manager registryUrl=https://charts.jetstack.io --> | Issues every certificate in the cluster: OpenBao's own TLS from the name-constrained `openbao-local-ca`, service certificates from `openbao-pki-issuer`, and certificates workstations trust from the namespaced `openbao-desktop-issuer` Issuers. |
 | Desktop CA | Same as OpenBao | OpenBao PKI mount `pki_desktop`, an intermediate under the cluster's PKI root and the only CA a workstation is asked to trust. It may sign only `localhost` and `INTERNAL_DOMAIN` names, and only the `gateway`, `kube-system` and `tekton-pipelines` namespaces can request from it. The bootstrap asks whether to install it, with OpenBao's CA, into the machine's trust store ([Access Policy](docs/ACCESSPOLICY.md)). |
-| OpenBao (in-cluster) | `2.7.3` <!-- renovate: datasource=docker depName=openbao/openbao --> (chart `0.30.8` <!-- renovate: datasource=helm depName=openbao registryUrl=https://openbao.github.io/openbao-helm -->) | Secrets backend on Integrated Storage (Raft). It unseals itself through OVHcloud KMS or a static key, with the seal in Secret `openbao-seal`. Flux replaces it on an upgrade unattended. Hosts KV secrets, Kubernetes Auth, the PKI engine (one root with two name-constrained intermediates: the service CA and the desktop CA) and the database secrets engine. Its UI opens on the workstation at `https://localhost:8210/ui` (`just ui openbao`). |
+| OpenBao (in-cluster) | `2.7.3` <!-- renovate: datasource=docker depName=openbao/openbao --> (chart `0.30.8` <!-- renovate: datasource=helm depName=openbao registryUrl=https://openbao.github.io/openbao-helm -->) | Secrets backend on Integrated Storage (Raft). It unseals itself through OVHcloud KMS or a static key, with the seal in Secret `openbao-seal`. Flux replaces it on an upgrade unattended. Hosts KV secrets, Kubernetes Auth, the PKI engine (one root with two name-constrained intermediates: the service CA and the desktop CA) and the database secrets engine. Its UI opens on the workstation at `https://localhost:8210/ui` (`mise ui openbao`). |
 | OpenBao CSI Provider | Via OpenBao chart `0.30.8` <!-- renovate: datasource=helm depName=openbao registryUrl=https://openbao.github.io/openbao-helm --> | DaemonSet in `openbao` that logs in to OpenBao with each mounting pod's ServiceAccount token and reads the logins its `SecretProviderClass` names. |
-| OpenBao Database & PKI Engines | Same as OpenBao | Issues Postgres login roles on demand (3h default TTL / 24h max) and issues 30-day TLS certificates via cert-manager. |
-| OpenBao secrets-aws plugin | `v0.3.3` <!-- renovate: datasource=docker depName=ghcr.io/openbao/openbao-plugin-secrets-aws --> | Mounted at `seaweedfs/`. It creates a SeaweedFS IAM user with a key pair scoped to the backup bucket for each read, with a 4-day lease. OpenBao downloads it at startup. |
+| OpenBao Database & PKI Engines | Same as OpenBao | Issues 30-day TLS certificates via cert-manager. Postgres logins last three hours by default for `ds-app-role` and four days for Grafana, flows, Prefect and MLflow. |
+| OpenBao secrets-aws plugin | `v0.3.3` <!-- renovate: datasource=docker depName=ghcr.io/openbao/openbao-plugin-secrets-aws --> | Mounted at `seaweedfs/`. It issues four-day key pairs scoped to the buckets for backups, Loki, MLflow and Zot. OpenBao downloads it at startup. |
 | Secrets Store CSI Driver | `1.6.2` <!-- renovate: datasource=helm depName=secrets-store-csi-driver registryUrl=https://kubernetes-sigs.github.io/secrets-store-csi-driver/charts --> | DaemonSet in `kube-system` that mounts provider-fetched logins into pods, mirrors them into Kubernetes `Secret`s and reads them again every `CREDENTIAL_ROTATION_INTERVAL`. |
 | SPIRE | chart `0.31.1` <!-- renovate: datasource=helm depName=spire registryUrl=https://spiffe.github.io/helm-charts-hardened --> | SPIFFE workload identity in `spire`, with its CA signed by OpenBao's PKI. Issues SVIDs that the Flux controllers use to authenticate each other and that Prometheus and every metrics target present to each other. The SPIFFE CSI driver, from the same chart, mounts the agent's Workload API socket into pods, and spire-controller-manager registers `ClusterSPIFFEID`s. |
 | trust-manager | `v0.26.0` <!-- renovate: datasource=helm depName=trust-manager registryUrl=https://charts.jetstack.io --> | Distributes `openbao-ca-bundle`, `openbao-root-ca` and `postgres-ca` into namespaces labelled `data-cluster/ca-bundles`, and `openbao-issuer-ca` into the namespaces holding a desktop Issuer. |
@@ -144,7 +144,7 @@ The Gateway API's kinds:
 | PostGIS extension image | `3.7.0-19-trixie` <!-- renovate: datasource=docker depName=ghcr.io/cloudnative-pg/postgis-extension --> | PostGIS extension the Cluster mounts from `ImageCatalog` `postgres`. |
 | PostgreSQL image | `19.0-minimal-trixie` <!-- renovate: datasource=docker depName=ghcr.io/cloudnative-pg/postgresql --> | PostgreSQL `minimal` operand image. |
 | SeaweedFS | `4.57.0` <!-- renovate: datasource=helm depName=seaweedfs registryUrl=https://seaweedfs.github.io/seaweedfs/helm --> | In-cluster all-in-one S3-compatible object store with TLS issued by `openbao-pki-issuer`. CNPG streams WAL and writes scheduled base backups to it over HTTPS (`https://seaweedfs-all-in-one.seaweedfs.svc:9000`). Its IAM API lets OpenBao create and delete Barman's key pairs. |
-| Zot | `0.2.0` <!-- renovate: datasource=helm depName=zot registryUrl=https://zotregistry.dev/helm-charts --> | Zot is the OCI registry in namespace `zot`. It stores images in the SeaweedFS bucket `zot` and serves them at `zot.${INTERNAL_DOMAIN}` through the shared Gateway. It caches pulls from ghcr.io, docker.io, quay.io, and registry.k8s.io, and k3s containerd resolves pulls for those registries through Zot. `tekton-builder` can push to `images/**` and `dev/**`. Each `images/**` repository retains its 10 newest tags. The web UI at the same address (`just ui zot`) browses repositories and tags. The CSI driver provides S3 credentials and push htpasswd data. A `credential-watch` sidecar restarts the pod when the S3 key pair rotates. |
+| Zot | `0.2.0` <!-- renovate: datasource=helm depName=zot registryUrl=https://zotregistry.dev/helm-charts --> | Zot is the OCI registry in namespace `zot`. It stores images in the SeaweedFS bucket `zot` and serves them at `zot.${INTERNAL_DOMAIN}` through the shared Gateway. It caches pulls from ghcr.io, docker.io, quay.io, and registry.k8s.io, and k3s containerd resolves pulls for those registries through Zot. `tekton-builder` can push to `images/**` and `dev/**`. Each `images/**` repository retains its 10 newest tags. The web UI at the same address (`mise ui zot`) browses repositories and tags. The CSI driver provides S3 credentials and push htpasswd data. A `credential-watch` sidecar restarts the pod when the S3 key pair rotates. |
 
 ### Testing
 
@@ -152,12 +152,12 @@ The **Tekton Operator** installs **Tekton Pipelines** and **Tekton Triggers**, w
 
 | Component | Version | Description |
 | --- | --- | --- |
-| `code-quality` | `infrastructure/tekton/pipelines/code-quality/` | GitHub e2e runs it against the provisioned cluster. It validates rendered Flux manifests with kubeconform using the live cluster's CRD schemas and scans those manifests, OpenTofu and devcontainer files with Trivy. |
+| `code-quality` | `infrastructure/tekton/pipelines/code-quality/` | GitHub e2e runs it against the provisioned cluster. It validates rendered Flux manifests with kubeconform using the live cluster's CRD schemas and scans those manifests with Trivy. |
 | Bandit | `1.9.4` <!-- renovate: datasource=pypi depName=bandit --> | Checks the Python code in each `image-build` source for security issues. |
 | Buildah | `v1.46.1` <!-- renovate: datasource=docker depName=quay.io/buildah/stable --> | Builds and pushes images in `image-build`, rootless. |
 | `core-test` | `infrastructure/tekton/pipelines/core-test/` | The Pipeline that checks the live core at the end of every bootstrap, and on a pull request's commits on the workstation and in GitHub e2e: Flux, workloads, CA bundles, Prometheus scrapes, Tetragon events in Loki and the canary alert, servers that refuse clients without a certificate, the data-science client's OpenBao and PostgreSQL login with their refusals, and network policies that drop unauthorized pods. |
 | `image-build` | `infrastructure/tekton/pipelines/image-build/` | Builds each new GitRepository artifact's `images/<name>/Containerfile` folders into Zot from the repository root: this repository's, and its cluster devcontainer, at the hash `src/data_science_cluster/image_tag.py` prints, and other repositories' at their `ref.tag` under `images/<repository>/`. Before the build it checks the source for secrets with Trivy, its Python code with Bandit, its Containerfile and Kubernetes manifests with Trivy, and the manifests' schemas with kubeconform. After the build Trivy scans the image for HIGH and CRITICAL vulnerabilities in its OS and Python packages, and for secrets. It verifies TLS and pushes the tag to Zot with `latest` naming the same image. |
-| Tekton Dashboard | Bundled with the Tekton Operator | Web view of Pipelines, runs and their logs, installed by the `TektonConfig`, where it can start, rerun and cancel runs. Reached only from the workstation at `https://localhost:12001` (`just ui tekton`), through the HTTPS container in its own pod. |
+| Tekton Dashboard | Bundled with the Tekton Operator | Web view of Pipelines, runs and their logs, installed by the `TektonConfig`, where it can start, rerun and cancel runs. Reached only from the workstation at `https://localhost:12001` (`mise ui tekton`), through the HTTPS container in its own pod. |
 | Tekton Operator | `v0.82.1` <!-- renovate: datasource=github-releases depName=tektoncd/operator --> | Installs Pipelines, Triggers, the Dashboard and the pruner from one `TektonConfig`. |
 | Tekton Pipelines | `v1.15.5` (via Tekton Operator `v0.82.1` <!-- renovate: datasource=github-releases depName=tektoncd/operator -->) | Cluster-native CI engine with Pipelines/Tasks/PipelineRuns from CRDs. |
 | Tekton Triggers | `v0.37.2` (via Tekton Operator `v0.82.1` <!-- renovate: datasource=github-releases depName=tektoncd/operator -->) | The `flux-events` EventListener turns events from Flux's notification-controller into PipelineRuns. While Flux follows a pull request's branch, each commit it applies starts `core-test`. Each new GitRepository artifact starts `image-build`, and this repository's starts after Flux applies Kustomization `tekton-ci`. |
@@ -178,30 +178,30 @@ The **Tekton Operator** installs **Tekton Pipelines** and **Tekton Triggers**, w
 
 ### Workstation UIs
 
-Grafana, Hubble, OpenBao, Prometheus, SeaweedFS, Tekton and Zot provide workstation interfaces. The [Cluster API Reference](docs/CLUSTER_API.md#workstation-ui-and-service-endpoints) lists their addresses and access methods. `just workstation-trust` configures workstation name resolution and certificate trust ([Access Policy](docs/ACCESSPOLICY.md#workstation-trust)). Headlamp is an optional desktop Kubernetes client.
+Grafana, Hubble, OpenBao, Prometheus, SeaweedFS, Tekton and Zot provide workstation interfaces. The optional modules add Prefect and MLflow. The [Cluster API Reference](docs/CLUSTER_API.md#workstation-ui-and-service-endpoints) lists their addresses and access methods. `mise workstation-trust` configures workstation name resolution and certificate trust ([Access Policy](docs/ACCESSPOLICY.md#workstation-trust)). Headlamp is an optional desktop Kubernetes client.
 
 ---
 
 ## Host Tooling
 
-The [Cluster API Reference](docs/CLUSTER_API.md) defines recipe arguments, execution contexts, and in-cluster CLI alternatives. [Installation](docs/INSTALLATION.md#host-tooling) covers host requirements, installation methods, and platform-specific version guidance.
+The [Cluster API Reference](docs/CLUSTER_API.md) defines task arguments, execution contexts, and in-cluster CLI alternatives. [Installation](docs/INSTALLATION.md#host-tooling) covers host requirements, installation methods, and platform-specific version guidance.
 
 ### Provisioning Tools
 
 | Tool | Version / package | Purpose |
 | --- | --- | --- |
-| [Ansible](https://docs.ansible.com/) | `ansible-core` from `uv.lock` | Runs the `dragonbishop.cluster` bootstrap, workstation-trust, and PKI rotation playbooks through `just`. `just bootstrap` installs collection dependencies first. |
-| [Flux CLI](https://fluxcd.io/flux/cmd/) | `flux` at the version in `gotk-components.yaml` | Creates Flux Git credentials during bootstrap and renders, inspects, and reconciles resources. |
-| [GitHub CLI (`gh`)](https://cli.github.com/manual/) | `gh` | Conditional fallback authentication for Flux when a GitHub App is not configured. |
-| [Helm](https://helm.sh/docs/) | `helm` | Installs Cilium before Flux exists and reads chart metadata for `just preflight`. |
-| [OpenTofu](https://opentofu.org/docs/) | `tofu` | The Ansible `opentofu` role applies `terraform/openbao/` to manage OpenBao secrets, PKI, and Kubernetes auth. |
-| [uv](https://docs.astral.sh/uv/) | `astral-sh/uv` | Builds `.venv` from `uv.lock`, including Python, and runs Ansible and repository development commands. |
+| [Ansible](https://docs.ansible.com/) | `ansible-core` from `uv.lock` | Runs the `dragonbishop.cluster` bootstrap, workstation-trust, and PKI rotation playbooks through mise tasks. `mise provision` installs collection dependencies first. |
+| [Flux CLI](https://fluxcd.io/flux/cmd/) | `mise.toml` pin, matching `gotk-components.yaml` | Creates Flux Git credentials during bootstrap and renders, inspects, and reconciles resources. |
+| [GitHub CLI (`gh`)](https://cli.github.com/manual/) | `mise.toml` pin | Conditional fallback authentication for Flux when a GitHub App is not configured. |
+| [Helm](https://helm.sh/docs/) | `mise.toml` pin | Installs Cilium before Flux exists and reads chart metadata for `mise preflight`. |
+| [OpenTofu](https://opentofu.org/docs/) | `mise.toml` pin | The Ansible `opentofu` role applies `terraform/openbao/` to manage OpenBao secrets, PKI, and Kubernetes auth. |
+| [uv](https://docs.astral.sh/uv/) | `mise.toml` pin | Builds `.venv` from `uv.lock`, including Python, and runs Ansible and repository development commands. |
 
 ### Source Control
 
 | Tool | Version / package | Purpose |
 | --- | --- | --- |
-| [Git](https://git-scm.com/doc) | `git` | Supports repository workflows and `just setup`. The GitHub CLI fallback reads the clone's `origin` URL. |
+| [Git](https://git-scm.com/doc) | `git` | Supports repository workflows and `mise setup`. The GitHub CLI fallback reads the clone's `origin` URL. |
 
 ### Cluster Operation Tools
 
@@ -209,38 +209,39 @@ The [Cluster API Reference](docs/CLUSTER_API.md) defines recipe arguments, execu
 
 | Tool | Version / package | Purpose |
 | --- | --- | --- |
-| [just](https://just.systems/man/en/) | `just` | Runs the cluster command API defined in `justfile`. |
-| [kubectl](https://kubernetes.io/docs/reference/kubectl/) | `kubectl` at `KUBECTL_VERSION` in `infrastructure/cluster-config/versions.yaml` | Kubernetes transport for cluster recipes and in-pod CLI wrappers. |
-| [kubectl cnpg plugin](https://cloudnative-pg.io/documentation/current/kubectl-plugin/) | `kubectl-cnpg` | CNPG status, lifecycle, backup, and interactive `psql` operations used by cluster recipes. |
+| [mise](https://mise.jdx.dev/) | `mise` | Runs the cluster tasks defined in `mise.toml`. |
+| [kubectl](https://kubernetes.io/docs/reference/kubectl/) | `kubectl` at `KUBECTL_VERSION` in `infrastructure/cluster-config/versions.yaml` | Kubernetes transport for cluster tasks and in-pod CLI wrappers. |
+| [kubectl cnpg plugin](https://cloudnative-pg.io/documentation/current/kubectl-plugin/) | `mise.toml` pin, matching the CNPG chart's operator | CNPG status, lifecycle, backup, and interactive `psql` operations used by cluster tasks. |
 
 #### Optional tools
 
 | Tool | Version / package | Purpose |
 | --- | --- | --- |
-| [DuckDB CLI](https://duckdb.org/docs/stable/clients/cli/overview) | `src/bash/install-tools.sh` pin | Optional local analytical SQL over project data, including Parquet files. |
+| [DuckDB CLI](https://duckdb.org/docs/stable/clients/cli/overview) | `mise.toml` pin | Optional local analytical SQL over project data, including Parquet files. |
 | [Prefect and dlt](docs/FLOWS.md#etlelt-data-flows) | `flows` group in `pyproject.toml` | Prefect schedules ETL/ELT data flows. dlt loads data into PostgreSQL. |
+| [MLflow](docs/FLOWS.md#mlflow) | `mlflow` group in `pyproject.toml` | Tracks experiments and runs in PostgreSQL, stores artifacts in SeaweedFS and serves models. |
 | [dbt](https://docs.getdbt.com/docs/core/installation-overview) | `dbt` group in `pyproject.toml` | Builds SQL models in Postgres. Install it with `uv sync --group dbt` and run it with `uv run --group dbt dbt`. |
-| [fzf](https://junegunn.github.io/fzf/) | `fzf` | Interactive pod picker for `just fuzzypods`. |
-| [bats-core](https://bats-core.readthedocs.io/) | `bats` | Runs the script and `status.py` tests with `just test-bash`. |
-| [SeaweedFS CLI (`weed`)](https://github.com/seaweedfs/seaweedfs/wiki) | Release binary matching the chart `appVersion` | Needed by `just uninstall` when retaining SeaweedFS data so it can clean up S3 users after the service pod is gone. |
+| [fzf](https://junegunn.github.io/fzf/) | `fzf` | Interactive pod picker for `mise fuzzypods`. |
+| [bats-core](https://bats-core.readthedocs.io/) | `bats` | Runs the script and `status.py` tests with `mise test-bash`. |
+| [SeaweedFS CLI (`weed`)](https://github.com/seaweedfs/seaweedfs/wiki) | `mise.toml` pin, matching the chart `appVersion` | Needed by `mise teardown` when retaining SeaweedFS data so it can clean up S3 users after the service pod is gone. |
 | [Grafana LogCLI](https://grafana.com/docs/loki/latest/query/logcli/getting-started/) | `logcli` matching the deployed Loki version | Optional direct Loki queries. Grafana also provides log queries. |
-| [OVHcloud KMS CLI (`okms`)](https://github.com/ovh/okms-cli) | `src/bash/install-tools.sh` pin | Optional OVHcloud KMS key and access management. |
-| [K9s](https://k9scli.io/topics/install/) / [Headlamp](https://headlamp.dev/docs/latest/) | Optional workstation clients | Interactive Kubernetes browsing. The Justfile does not require them. |
+| [OVHcloud KMS CLI (`okms`)](https://github.com/ovh/okms-cli) | `mise.toml` pin | Optional OVHcloud KMS key and access management. |
+| [K9s](https://k9scli.io/topics/install/) / [Headlamp](https://headlamp.dev/docs/latest/) | Optional workstation clients | Interactive Kubernetes browsing. The mise tasks do not require them. |
 
-`just preflight` reports missing `fzf`, `bats`, `weed`, `logcli`, `k9s`, and `okms` as warnings.
+`mise preflight` reports missing `fzf`, `bats`, `weed`, `logcli`, `k9s`, and `okms` as warnings.
 
 #### In-cluster CLIs
 
-The Justfile runs these service-matched binaries in their owning pods, so they do not need host installations. Host `kubectl` remains the transport. `weed` is the exception when `just uninstall` must clean retained SeaweedFS storage after removing the cluster.
+These mise tasks use `kubectl` to run the CLI in its service pod. The host Cilium CLI checks cluster health. Teardown uses the host `weed` binary to clean up retained SeaweedFS storage after removing the cluster.
 
-| CLI | Just recipe |
+| CLI | mise task |
 | --- | --- |
-| `cilium`, `cilium-dbg`, `hubble` | `just cilium-agent`, `just cilium-dbg`, `just hubble` |
-| `tetra` | `just tetra` |
-| `promtool`, `amtool` | `just promtool`, `just amtool` |
-| `bao` | `just bao`, `just bao-shell` |
-| `pg_dump`, `pg_restore` | `just pg-dump`, `just pg-restore`, `just dump` |
-| `weed` | `just weed` while the SeaweedFS pod is running |
+| `cilium`, `cilium-dbg`, `hubble` | `mise cilium-agent`, `mise cilium-dbg`, `mise hubble` |
+| `tetra` | `mise tetra` |
+| `promtool`, `amtool` | `mise promtool`, `mise amtool` |
+| `bao` | `mise bao`, `mise bao-shell` |
+| `pg_dump`, `pg_restore` | `mise pg-dump`, `mise pg-restore`, `mise dump` |
+| `weed` | `mise weed` while the SeaweedFS pod is running |
 
 ## Official Documentation
 
