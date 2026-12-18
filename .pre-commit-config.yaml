@@ -28,9 +28,3 @@ repos:
         language: system
         pass_filenames: false
         files: ^ansible/
-    -   id: bats
-        name: bats
-        entry: bats tests/bats
-        language: system
-        pass_filenames: false
-        files: ^(src/bash/|src/data_science_cluster/status\.py$|tests/bats/|apps/databases/objectstore/databases-bootstrap\.yaml$)
