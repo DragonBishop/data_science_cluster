@@ -101,6 +101,13 @@ spec:
               password = auth_config.admin_password
               if not store.authenticate_user(username, password):
                   store.update_user(username, password=password)
+
+              reader = "model-reader"
+              password = os.environ.pop("MODEL_READER_PASSWORD")
+              if not store.has_user(reader):
+                  store.create_user(reader, password)
+              elif store.get_user(reader).is_admin or not store.authenticate_user(reader, password):
+                  store.update_user(reader, password=password, is_admin=False)
               os.execvp("mlflow", ["mlflow", "server", *sys.argv[1:]])
             - --host=0.0.0.0
             # Kubernetes sets MLFLOW_PORT to a Service URL
