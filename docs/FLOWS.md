@@ -1,22 +1,32 @@
-# ETL/ELT Data Flows
+# ETL/ELT Data Flows and Machine Learning
+
+To maintain efficiency in the use of compute, the cluster's ETL/ELT and Machine Learning modules run independently of each other, and can be easily stood up or torn down to suit developer needs.
+
+| Module | Purpose | Start | Test | Stop |
+| --- | --- | --- | --- | --- |
+| [ETL/ELT data flows](#etlelt-data-flows) | Schedule ETL/ELT data flows on Prefect and track their runs. | `mise flows on` | `mise flows test` | `mise flows off` |
+| [MLflow](#mlflow) | Track experiments, store artifacts and serve models. | `mise ml on` | `mise ml test` | `mise ml off` |
+
+## ETL/ELT data flows
 
 The flows module runs ETL/ELT data flows. Prefect schedules each flow and records its runs. Each project's repository holds its flow code.
 
 For ETL, transform the data before loading it into `data_science` with dlt. For ELT, load it with dlt first, then use dbt to transform it in PostgreSQL.
 
-## Turn on the flows module
+### Turn on the flows module
 
 ```bash
-just flows on
-just flows test
-just ui prefect
+mise image-build flux-system flows
+mise flows on
+mise flows test
+mise ui prefect
 ```
 
-`just flows test` loads one row into schema `flows_test` and prints how many rows the tests have loaded so far. `just flows off` removes the Prefect server and the pipelines. Their data and run history remain in PostgreSQL.
+`mise flows test` runs Pipeline `flows-test` in namespace `flows`. Its Prefect flow loads one row into schema `flows_test` and prints how many rows the tests have loaded so far. `mise flows off` removes the Prefect server and the pipelines. Their data and run history remain in PostgreSQL.
 
-Prefect asks for a login. Read it in OpenBao with `just bao-shell --login`, then `bao kv get -field=auth-string secret/prefect/auth`. It prints `<username>:<password>`.
+Prefect asks for a login. Read it in OpenBao with `mise bao-shell --login`, then `bao kv get -field=auth-string secret/prefect/auth`. It prints `<username>:<password>`.
 
-## Write a pipeline
+### Write a pipeline
 
 Write the flow in the [cluster devcontainer](INSTALLATION.md#use-the-cluster-devcontainer), which is already logged in to `data_science`. Call `example()` there to run it once without the Prefect server. In the cluster, `serve()` registers the schedule and runs the flow in the pipeline's own pod.
 
@@ -58,11 +68,11 @@ if __name__ == "__main__":
 
 The limit cancels a run that starts while another is running. Without it, runs missed while the cluster is off start together.
 
-## Add it to the cluster
+### Add it to the cluster
 
 1. In the project's repository, add `images/<name>/Containerfile`. It installs `dlt[postgres]` and `prefect`, sets a numeric `USER` such as `65532`, and runs the pipeline. [`images/flows/Containerfile`](../images/flows/Containerfile) is an example.
 
-2. Tag a release, and [add the repository to the cluster](INSTALLATION.md#build-and-use-images) as a GitRepository with `ref.tag`. `image-build` pushes the image to Zot as `images/<repository>/<name>:<tag>`.
+2. Tag a release, and [add the repository to the cluster](INSTALLATION.md#build-and-use-images) as a GitRepository with `ref.tag`. Run `mise image-build <repository> <name>` to push the image to Zot as `images/<repository>/<name>:<tag>`.
 
 3. In this repository, add `apps/flows/<name>.yaml` and list it in `apps/flows/kustomization.yaml`. The following manifest runs a pipeline named `example`.
 
@@ -206,6 +216,117 @@ The limit cancels a run that starts while another is running. Without it, runs m
              emptyDir: {}
    ```
 
-   Each pipeline gets its own SecretProviderClass and Secret because each pod has its own database login. The test defines its [credentials](../apps/flows/flows-credentials.yaml) and [CronJob](../apps/flows/flows-cronjob.yaml) in separate files. The pipeline uses the [Prefect server's credential watcher](../apps/prefect/prefect-deployment.yaml) with just the database login check.
+   Each pipeline gets its own SecretProviderClass and Secret because each pod has its own database login. The test keeps its [credentials](../apps/flows/flows-credentials.yaml) and [Pipeline](../apps/flows/flows-test-pipeline.yaml) in separate files. The pipeline uses the [Prefect server's credential watcher](../apps/prefect/prefect-deployment.yaml) with just the database login check.
 
 4. Add the pipeline's egress rule to `apps/flows/flows-networkpolicy.yaml`. For the first pipeline, create this file and list it in `apps/flows/kustomization.yaml`. Give each pipeline a CiliumNetworkPolicy that selects its pods and allows access to its source. [Network Policy](NETWORKPOLICY.md#a-pod-calls-an-internet-site) describes `toFQDNs` rules.
+
+## MLflow
+
+The ML module runs the MLflow server in namespace `mlflow`. The server records experiments and runs in PostgreSQL. It stores artifacts in SeaweedFS. The module serves each model you add in namespace `ml`.
+
+### Turn on the ML module
+
+```bash
+mise image-build flux-system mlflow
+mise ml on
+mise ml test
+mise ui mlflow
+```
+
+`mise ml test` runs Pipeline `ml-test` in namespace `ml`. It checks that MLflow refuses requests without a login. It logs a run with an artifact in the `ml-test` experiment. It reads the artifact back, checks its contents and prints the experiment's run count. The first run prints `runs: 1`.
+
+### Sign in to MLflow
+
+Run `mise bao-shell --login` on the workstation. In the OpenBao shell, read the admin username and password.
+
+```bash
+bao kv get -field=admin-user secret/mlflow/admin
+bao kv get -field=admin-password secret/mlflow/admin
+```
+
+Use these credentials at `https://mlflow.<INTERNAL_DOMAIN>`, the address that `mise ui mlflow` opens.
+
+### Log a run from the cluster devcontainer
+
+Each new Bash shell in the [cluster devcontainer](INSTALLATION.md#use-the-cluster-devcontainer) is already logged in to MLflow at `https://mlflow.mlflow.svc.cluster.local:5000`. While the module is on, run this in the devcontainer to log a metric in the default experiment.
+
+```bash
+uv run python - <<'PY'
+import mlflow
+
+with mlflow.start_run():
+    mlflow.log_metric("accuracy", 0.9)
+PY
+```
+
+### Serve a model
+
+Each served model is one Flux Kustomization in `clusters/modules/ml/`, named `model-<name>.yaml`. It applies the shared template in [`apps/ml/model/`](../apps/ml/model/) with three values:
+
+| Value | Meaning |
+| --- | --- |
+| `MODEL_NAME` | The Deployment, Service and certificate name. The model answers at `https://<MODEL_NAME>.ml.svc.cluster.local:5000/invocations`. |
+| `MODEL_URI` | The local directory or registered model URI. |
+| `MODEL_IMAGE` | The image in Zot that runs it, without the registry host. |
+
+Keep the Kustomization name and filename stem identical. Keep the `data-cluster/module: ml` label so `mise ml off` can remove the model even after its file is gone.
+
+Pods in `ml` and the cluster devcontainer can call a served model without an MLflow login. `mise ml on` turns on every model with the module, and `mise ml off` removes them.
+
+#### From the MLflow registry
+
+The [registry overlay](../apps/ml/registry/) downloads the model as `model-reader` before the server starts. The server receives read-only files and no MLflow credentials.
+
+Register the model in MLflow and give it the alias `serving`. Then add its Kustomization, here for a model named `churn`:
+
+```yaml
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: model-churn
+  namespace: flux-system
+  labels:
+    data-cluster/module: ml
+spec:
+  interval: 1h
+  retryInterval: 1m
+  dependsOn:
+    - name: ml
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  path: ./apps/ml/registry
+  prune: true
+  wait: true
+  timeout: 10m
+  postBuild:
+    substitute:
+      MODEL_NAME: churn
+      MODEL_URI: models:/churn@serving
+      MODEL_IMAGE: images/mlflow:latest
+    substituteFrom:
+      - kind: ConfigMap
+        name: cluster-config
+```
+
+The `mlflow` image holds the `mlflow` dependency group. A model that needs other packages comes from a git repository instead. Moving the `serving` alias to another version takes effect when the pod restarts: `kubectl rollout restart deployment/churn -n ml`.
+
+#### From a git repository
+
+The model's repository holds `images/<name>/Containerfile`. The image installs MLflow and the model's packages, and contains the MLflow model directory, for example at `/model`. Tag a release and [add the repository to the cluster](INSTALLATION.md#build-and-use-images) as a GitRepository with `ref.tag`. Run `mise image-build <repository> <name>` to push the image to Zot as `images/<repository>/<name>:<tag>`. Use `path: ./apps/ml/model` for this image. Set the following substitutions in its Kustomization.
+
+```yaml
+      MODEL_NAME: churn
+      MODEL_URI: /model
+      MODEL_IMAGE: images/<repository>/churn:<tag>
+```
+
+A new release is a new tag in `MODEL_IMAGE`.
+
+#### Resources
+
+Each model gets the `MODEL_*` requests and limits in `cpu-memory.yaml`. Set `MODEL_CPU_REQUEST`, `MODEL_CPU_LIMIT`, `MODEL_MEM_REQUEST` or `MODEL_MEM_LIMIT` under `substitute` to change them for one model.
+
+### Turn off the ML module
+
+`mise ml off` removes the tracking server, every served model and the test resources. It keeps the experiments, runs and artifacts.
