@@ -8,6 +8,14 @@ spec:
     - name: repository
       description: A GitRepository in flux-system
       type: string
+    - name: images
+      description: The images to build, or every image when empty
+      type: array
+      default: []
+    - name: existing-only
+      description: Whether to skip images Zot does not have yet
+      type: string
+      default: "false"
   workspaces:
     - name: source
   tasks:
@@ -28,6 +36,8 @@ spec:
           value: $(tasks.fetch-artifact.results.revision)
         - name: tag
           value: $(tasks.fetch-artifact.results.tag)
+        - name: images
+          value: ["$(params.images[*])"]
       workspaces:
         - name: source
           workspace: source
@@ -37,6 +47,8 @@ spec:
             type: string
           - name: tag
             type: string
+          - name: images
+            type: array
         workspaces:
           - name: source
         results:
@@ -97,7 +109,24 @@ spec:
                 echo "cluster-devcontainer|$tag|.devcontainer/cluster/Dockerfile|$repo_ref|$repo_sha" >> /plan/images
               fi
 
+          - name: select-images
+            args: ["$(params.images[*])"]
+            script: |
+              #!/usr/bin/env bash
+              set -eu
+              [[ $# -gt 0 ]] || exit 0
+              mv /plan/images /plan/available
+              for image in "$@"; do
+                if ! grep -E "^([^|]+/)?$image\|" /plan/available >> /plan/images; then
+                  echo "$GIT_REPOSITORY has no image named $image"
+                  exit 1
+                fi
+              done
+
           - name: skip-built
+            env:
+              - name: EXISTING_ONLY
+                value: $(params.existing-only)
             script: |
               #!/usr/bin/env bash
               set -eu
@@ -117,13 +146,13 @@ spec:
                 IFS='|' read -r name tag _ <<< "$image"
                 manifests="https://zot.zot.svc.cluster.local:5000/v2/images/$name/manifests"
                 digest=$(manifest_digest "$manifests/$tag")
-                if [[ -z $digest ]]; then
+                latest=$(manifest_digest "$manifests/latest")
+                if [[ $EXISTING_ONLY == true && -z $latest ]]; then
+                  echo "Skipping $name, which has not been built yet"
+                elif [[ -z $digest ]]; then
                   echo "$image|build" >> /plan/missing
-                else
-                  latest=$(manifest_digest "$manifests/latest")
-                  if [[ $latest != "$digest" ]]; then
-                    echo "$image|promote" >> /plan/missing
-                  fi
+                elif [[ $latest != "$digest" ]]; then
+                  echo "$image|promote" >> /plan/missing
                 fi
               done < /plan/images
 
