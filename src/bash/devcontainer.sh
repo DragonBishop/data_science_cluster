@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # devcontainer.sh: Starts or stops the in-cluster devcontainer Pod and PVC, or deletes its workspace.
-# Usage: devcontainer.sh [start|stop|workspace]
+# Usage: devcontainer.sh [start|stop|delete-workspace]
 #
 set -euo pipefail
 
@@ -11,10 +11,6 @@ is_running() {
 
 delete_pod() {
     kubectl delete pod devcontainer -n devcontainer --ignore-not-found --wait
-}
-
-delete_workspace() {
-    "$(dirname "${BASH_SOURCE[0]}")/devcontainer-workspace.sh"
 }
 
 # Apply leaves an existing PV and PVC in place
@@ -175,7 +171,7 @@ print_connect_commands() {
 }
 
 print_usage() {
-    echo "Usage: $0 [start|stop|workspace]" >&2
+    echo "Usage: $0 [start|stop|delete-workspace]" >&2
 }
 
 main() {
@@ -183,13 +179,11 @@ main() {
 
     if [[ $action == stop ]]; then
         delete_pod
-        delete_workspace
         return 0
     fi
 
-    if [[ $action == workspace ]]; then
-        delete_workspace
-        return 0
+    if [[ $action == delete-workspace ]]; then
+        exec "$(dirname "${BASH_SOURCE[0]}")/devcontainer-workspace.sh"
     fi
 
     if [[ $action != start ]]; then

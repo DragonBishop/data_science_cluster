@@ -23,7 +23,7 @@ select_persistent_storage() {
     local -a paths=() selected=()
     local store key path answer
 
-    echo "Deleting SeaweedFS removes all buckets, including database backups, Loki logs and Zot images." >&2
+    echo "Deleting SeaweedFS removes all buckets, including database backups, MLflow artifacts, Loki logs and Zot images." >&2
     for store in SEAWEEDFS PROMETHEUS ALERTMANAGER LOKI ALLOY DEVCONTAINER; do
         key="${store}_HOST_PATH"
         if ! path=$(get_cluster_config_value "$key") ||
@@ -38,20 +38,6 @@ select_persistent_storage() {
         selected+=("$path")
     done
     printf '%s\n' "${selected[@]}"
-}
-
-is_storage_path() {
-    local path="$1" other
-    shift
-
-    # Rejects top-level paths, symlinks and parent references
-    [[ $path == /*/*/* && $path != *[[:cntrl:]]* ]] || return 1
-    [[ $path == "$(sudo realpath -m -- "$path")" ]] || return 1
-
-    for other in "$@"; do
-        [[ $path == "$other" || $path == "$other/"* || $other == "$path/"* ]] && return 1
-    done
-    return 0
 }
 
 require_weed() {
