@@ -22,8 +22,14 @@ class Cluster:
             "other": "workstation",
             "old-2": "openbao-unseal-2026-12-01",
         }
-        self.seal = {"tls.crt": encode("old cert"), "tls.key": encode("old key")}
+        self.seal = {
+            "credential-id": encode("old-2"),
+            "tls.crt": encode("old cert"),
+            "tls.key": encode("old key"),
+        }
         self.pod_uid = 0
+        self.rollback_ready = True
+        self.patch_timeout = False
         self.signing_status = "READY"
         self.unseals_with_new_certificate = True
 
@@ -44,24 +50,23 @@ class Cluster:
             return None, {}
         if credential_id:
             return {"status": self.signing_status, "certificatePEM": "new cert"}, {}
-        return self.list_one_credential_per_page(headers)
-
-    def list_one_credential_per_page(self, headers):
-        page = int(headers.get("X-Pagination-Cursor", 0))
-        credential_id, name = list(self.credentials.items())[page]
-        is_last_page = page + 1 == len(self.credentials)
-        next_page = {} if is_last_page else {"X-Pagination-Cursor-Next": str(page + 1)}
-        return [{"id": credential_id, "name": name}], next_page
+        raise AssertionError(url)
 
     def answer_kubernetes(self, method, url, body):
         if url.endswith("secrets/openbao-seal"):
             if method == "PATCH":
                 self.seal |= json.loads(body)["data"]
+                if self.patch_timeout:
+                    raise TimeoutError
             return {"data": dict(self.seal)}
         if method == "DELETE":
             self.pod_uid += 1
         has_old_certificate = self.seal["tls.crt"] == encode("old cert")
-        is_ready = has_old_certificate or self.unseals_with_new_certificate
+        is_ready = (
+            self.rollback_ready
+            if has_old_certificate
+            else self.unseals_with_new_certificate
+        )
         condition = {"type": "Ready", "status": str(is_ready)}
         return {
             "metadata": {"uid": self.pod_uid},
@@ -93,11 +98,17 @@ def cluster(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Cluster:
     return cluster
 
 
-def test_a_rotation_replaces_the_certificate_and_deletes_the_old_ones(cluster: Cluster):
+def test_a_rotation_replaces_the_certificate_and_deletes_only_its_predecessor(
+    cluster: Cluster,
+):
     openbao_kmip_rotation.main()
 
-    assert cluster.seal == {"tls.crt": encode("new cert"), "tls.key": encode("new key")}
-    assert set(cluster.credentials) == {"other", "new"}
+    assert cluster.seal == {
+        "credential-id": encode("new"),
+        "tls.crt": encode("new cert"),
+        "tls.key": encode("new key"),
+    }
+    assert set(cluster.credentials) == {"other", "new", "old-1"}
 
 
 def test_a_sealed_openbao_gets_its_old_certificate_back(cluster: Cluster):
@@ -107,7 +118,11 @@ def test_a_sealed_openbao_gets_its_old_certificate_back(cluster: Cluster):
         openbao_kmip_rotation.main()
 
     assert exit_info.value.code == 1
-    assert cluster.seal == {"tls.crt": encode("old cert"), "tls.key": encode("old key")}
+    assert cluster.seal == {
+        "credential-id": encode("old-2"),
+        "tls.crt": encode("old cert"),
+        "tls.key": encode("old key"),
+    }
     assert set(cluster.credentials) == {"old-1", "other", "old-2"}
 
 
@@ -122,7 +137,11 @@ def test_an_unsigned_certificate_leaves_the_old_one_in_use(
 
     assert exit_info.value.code
     assert cluster.pod_uid == 0
-    assert cluster.seal == {"tls.crt": encode("old cert"), "tls.key": encode("old key")}
+    assert cluster.seal == {
+        "credential-id": encode("old-2"),
+        "tls.crt": encode("old cert"),
+        "tls.key": encode("old key"),
+    }
     assert {"old-1", "old-2"} <= set(cluster.credentials)
 
 
@@ -131,5 +150,29 @@ def test_a_static_seal_is_left_alone(cluster: Cluster, tmp_path: Path):
 
     openbao_kmip_rotation.main()
 
-    assert cluster.seal == {"tls.crt": encode("old cert"), "tls.key": encode("old key")}
+    assert cluster.seal == {
+        "credential-id": encode("old-2"),
+        "tls.crt": encode("old cert"),
+        "tls.key": encode("old key"),
+    }
     assert cluster.pod_uid == 0
+
+
+def test_failed_rollback_keeps_both_credentials(cluster: Cluster):
+    cluster.unseals_with_new_certificate = cluster.rollback_ready = False
+    with pytest.raises(SystemExit, match="Rollback failed"):
+        openbao_kmip_rotation.main()
+    assert {"old-2", "new"} <= set(cluster.credentials)
+
+
+def test_lost_patch_response_keeps_both_credentials(cluster: Cluster):
+    cluster.patch_timeout = True
+    with pytest.raises(TimeoutError):
+        openbao_kmip_rotation.main()
+    assert {"old-2", "new"} <= set(cluster.credentials)
+
+
+def test_legacy_seal_keeps_unidentified_credentials(cluster: Cluster):
+    del cluster.seal["credential-id"]
+    openbao_kmip_rotation.main()
+    assert {"old-1", "old-2", "new"} <= set(cluster.credentials)
