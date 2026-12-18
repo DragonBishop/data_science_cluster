@@ -47,6 +47,7 @@
 - name: Keep the new certificate and key for Secret openbao-seal
   ansible.builtin.set_fact:
     openbao_kmip_tls:
+      credential-id: "{{ openbao_kmip_credential.json.id }}"
       tls.crt: "{{ openbao_kmip_signed.json.certificatePEM }}"
       tls.key: "{{ openbao_kmip_credential.json.privateKeyPEM }}"
   no_log: true
