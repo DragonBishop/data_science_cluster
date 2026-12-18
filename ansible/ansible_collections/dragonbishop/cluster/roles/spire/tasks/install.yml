@@ -29,7 +29,7 @@
     chart_repo_url: https://spiffe.github.io/helm-charts-hardened/
     chart_version: "{{ spire_version }}"
     release_namespace: spire
-    values: "{{ spire_values_substituted.stdout | from_yaml }}"
+    values: "{{ spire_values }}"
     wait: true
     timeout: 5m
   when: spire_release.status is not defined

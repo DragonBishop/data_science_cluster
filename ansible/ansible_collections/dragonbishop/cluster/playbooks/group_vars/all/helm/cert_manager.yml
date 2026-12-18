@@ -1,0 +1,52 @@
+---
+cert_manager_values:
+  config:
+    metricsTLSConfig:
+      dynamic:
+        secretNamespace: cert-manager
+        secretName: cert-manager-metrics-ca
+        dnsNames:
+          - cert-manager-metrics
+  resources:
+    requests:
+      cpu: "{{ cert_manager_cpu_request }}"
+      memory: "{{ cert_manager_mem_request }}"
+    limits:
+      memory: "{{ cert_manager_mem_limit }}"
+  webhook:
+    config:
+      metricsTLSConfig:
+        dynamic:
+          secretNamespace: cert-manager
+          secretName: cert-manager-metrics-ca
+          dnsNames:
+            - cert-manager-metrics
+    resources:
+      requests:
+        cpu: "{{ cert_manager_webhook_cpu_request }}"
+        memory: "{{ cert_manager_webhook_mem_request }}"
+      limits:
+        memory: "{{ cert_manager_webhook_mem_limit }}"
+  cainjector:
+    config:
+      metricsTLSConfig:
+        dynamic:
+          secretNamespace: cert-manager
+          secretName: cert-manager-metrics-ca
+          dnsNames:
+            - cert-manager-metrics
+    resources:
+      requests:
+        cpu: "{{ cert_manager_cainjector_cpu_request }}"
+        memory: "{{ cert_manager_cainjector_mem_request }}"
+      limits:
+        memory: "{{ cert_manager_cainjector_mem_limit }}"
+  startupapicheck:
+    resources:
+      requests:
+        cpu: "{{ cert_manager_startupapicheck_cpu_request }}"
+        memory: "{{ cert_manager_startupapicheck_mem_request }}"
+      limits:
+        memory: "{{ cert_manager_startupapicheck_mem_limit }}"
+  crds:
+    enabled: true

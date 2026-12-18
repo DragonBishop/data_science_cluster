@@ -1,0 +1,24 @@
+---
+trust_manager_values:
+  crds:
+    enabled: true
+  defaultPackage:
+    enabled: false
+  secretTargets:
+    enabled: true
+    authorizedSecrets:
+      - openbao-issuer-ca
+      - openbao-root-ca
+      - postgres-client-ca
+  app:
+    trust:
+      namespace: cert-manager
+    metrics:
+      service:
+        enabled: false
+  resources:
+    requests:
+      cpu: "{{ trust_manager_cpu_request }}"
+      memory: "{{ trust_manager_mem_request }}"
+    limits:
+      memory: "{{ trust_manager_mem_limit }}"
