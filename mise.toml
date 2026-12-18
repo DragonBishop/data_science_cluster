@@ -18,7 +18,7 @@ lockfile_platforms = ["linux-x64"]
 # renovate: datasource=github-releases depName=ovh/okms-cli extractVersion=^v(?<version>.+)$
 "github:ovh/okms-cli" = "0.6.0"
 # renovate: datasource=github-releases depName=fluxcd/flux2 extractVersion=^v(?<version>.+)$
-"aqua:fluxcd/flux2" = "2.10.1"
+"aqua:fluxcd/flux2" = "2.10.2"
 # renovate: datasource=custom.cloudnative-pg-chart depName=cloudnative-pg/cloudnative-pg
 "github:cloudnative-pg/cloudnative-pg" = { version = "1.31.0", asset_pattern = "kubectl-cnpg_*_linux_x86_64.tar.gz" }
 # renovate: datasource=custom.seaweedfs-chart depName=seaweedfs/seaweedfs

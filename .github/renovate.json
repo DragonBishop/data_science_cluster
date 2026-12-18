@@ -76,7 +76,7 @@
     },
     {
       "description": "Flux",
-      "matchPackageNames": ["fluxcd/flux2", "ghcr.io/fluxcd/flux-cli"],
+      "matchPackageNames": ["fluxcd/flux2"],
       "groupName": "Flux"
     },
     {
