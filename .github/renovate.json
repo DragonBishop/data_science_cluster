@@ -70,7 +70,6 @@
         ".github/actions/cluster-*/action.yml",
         ".github/workflows/lint.yml",
         "infrastructure/cluster-config/versions.yaml",
-        "infrastructure/cluster-config/devcontainer-versions.yaml",
         "clusters/local/flux-system/kustomization.yaml",
         "README.md"
       ],
