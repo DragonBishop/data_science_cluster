@@ -1,0 +1,52 @@
+---
+- name: Wait for Flux to deploy Cilium
+  ansible.builtin.command:
+    argv:
+      - kubectl
+      - --kubeconfig={{ kubeconfig_path }}
+      - --namespace=flux-system
+      - wait
+      - kustomization/cilium
+      - --for=create
+      - --for=condition=Ready
+      - --timeout=20m
+  changed_when: false
+
+- name: Wait for Flux to deploy SPIRE
+  ansible.builtin.command:
+    argv:
+      - kubectl
+      - --kubeconfig={{ kubeconfig_path }}
+      - --namespace=flux-system
+      - wait
+      - kustomization/spire
+      - --for=create
+      - --for=condition=Ready
+      - --timeout=20m
+  changed_when: false
+
+- name: Wait for Flux to deploy OpenBao
+  ansible.builtin.command:
+    argv:
+      - kubectl
+      - --kubeconfig={{ kubeconfig_path }}
+      - --namespace=flux-system
+      - wait
+      - kustomization/openbao
+      - --for=create
+      - --for=condition=Ready
+      - --timeout=20m
+  changed_when: false
+
+- name: Wait for Flux to deploy Zot
+  ansible.builtin.command:
+    argv:
+      - kubectl
+      - --kubeconfig={{ kubeconfig_path }}
+      - --namespace=flux-system
+      - wait
+      - kustomization/zot
+      - --for=create
+      - --for=condition=Ready
+      - --timeout=20m
+  changed_when: false

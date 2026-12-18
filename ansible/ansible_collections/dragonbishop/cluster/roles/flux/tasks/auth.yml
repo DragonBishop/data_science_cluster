@@ -1,67 +1,65 @@
 ---
-- name: Render GitHub App authentication secret
-  ansible.builtin.command: >
-    flux create secret githubapp flux-system
-    --app-id="{{ lookup('env', 'GITHUB_APP_ID') }}"
-    --app-installation-id="{{ lookup('env', 'GITHUB_APP_INSTALLATION_ID') }}"
-    --app-private-key="{{ lookup('env', 'GITHUB_APP_PRIVATE_KEY_PATH') }}"
-    --namespace=flux-system
-    --export
-  register: flux_githubapp_secret
-  changed_when: false
+- name: Authenticate Flux with the GitHub App
   when: lookup('env', 'GITHUB_APP_ID') != ""
-  no_log: true
+  block:
+    - name: Render GitHub App authentication secret
+      ansible.builtin.command: >
+        flux create secret githubapp flux-system
+        --app-id="{{ lookup('env', 'GITHUB_APP_ID') }}"
+        --app-installation-id="{{ lookup('env', 'GITHUB_APP_INSTALLATION_ID') }}"
+        --app-private-key="{{ lookup('env', 'GITHUB_APP_PRIVATE_KEY_PATH') }}"
+        --namespace=flux-system
+        --export
+      register: flux_githubapp_secret
+      changed_when: false
+      no_log: true
 
-- name: Use the GitHub App secret
-  ansible.builtin.set_fact:
-    flux_auth_secret: "{{ flux_githubapp_secret.stdout }}"
-  when: lookup('env', 'GITHUB_APP_ID') != ""
-  no_log: true
+    - name: Use the GitHub App secret
+      ansible.builtin.set_fact:
+        flux_auth_secret: "{{ flux_githubapp_secret.stdout }}"
+      no_log: true
 
-- name: Obtain token for fallback github auth
-  ansible.builtin.command: gh auth token
-  delegate_to: localhost
-  register: flux_auth_token
-  changed_when: false
+- name: Authenticate Flux with the GitHub CLI's token
   when: lookup('env', 'GITHUB_APP_ID') == ""
+  block:
+    - name: Obtain token for fallback github auth
+      ansible.builtin.command: gh auth token
+      delegate_to: localhost
+      register: flux_auth_token
+      changed_when: false
 
-- name: Get git remote origin URL # noqa: command-instead-of-module
-  ansible.builtin.command:
-    cmd: git config --get remote.origin.url
-    chdir: "{{ repo_root }}"
-  delegate_to: localhost
-  register: flux_git_remote_url
-  changed_when: false
-  when: lookup('env', 'GITHUB_APP_ID') == ""
+    - name: Get git remote origin URL # noqa: command-instead-of-module
+      ansible.builtin.command:
+        cmd: git config --get remote.origin.url
+        chdir: "{{ repo_root }}"
+      delegate_to: localhost
+      register: flux_git_remote_url
+      changed_when: false
 
-- name: Convert an SSH remote URL to HTTPS
-  ansible.builtin.set_fact:
-    flux_git_https_remote_url: "{{ flux_git_remote_url.stdout | regex_replace('^git@github.com:', 'https://github.com/') }}"
-  when: lookup('env', 'GITHUB_APP_ID') == ""
+    - name: Convert an SSH remote URL to HTTPS
+      ansible.builtin.set_fact:
+        flux_git_https_remote_url: "{{ flux_git_remote_url.stdout | regex_replace('^git@github.com:', 'https://github.com/') }}"
 
-- name: Strip .git from the repository URL
-  ansible.builtin.set_fact:
-    flux_git_https_url: "{{ flux_git_https_remote_url | regex_replace('\\.git$', '') }}"
-  when: lookup('env', 'GITHUB_APP_ID') == ""
+    - name: Strip .git from the repository URL
+      ansible.builtin.set_fact:
+        flux_git_https_url: "{{ flux_git_https_remote_url | regex_replace('\\.git$', '') }}"
 
-- name: Render generic Git authentication secret (Fallback)
-  ansible.builtin.command: >
-    flux create secret git flux-system
-    --url="{{ flux_git_https_url }}"
-    --username=git
-    --password="{{ flux_auth_token.stdout }}"
-    --namespace=flux-system
-    --export
-  register: flux_git_secret
-  changed_when: false
-  when: lookup('env', 'GITHUB_APP_ID') == ""
-  no_log: true
+    - name: Render generic Git authentication secret (Fallback)
+      ansible.builtin.command: >
+        flux create secret git flux-system
+        --url="{{ flux_git_https_url }}"
+        --username=git
+        --password="{{ flux_auth_token.stdout }}"
+        --namespace=flux-system
+        --export
+      register: flux_git_secret
+      changed_when: false
+      no_log: true
 
-- name: Use the generic Git secret
-  ansible.builtin.set_fact:
-    flux_auth_secret: "{{ flux_git_secret.stdout }}"
-  when: lookup('env', 'GITHUB_APP_ID') == ""
-  no_log: true
+    - name: Use the generic Git secret
+      ansible.builtin.set_fact:
+        flux_auth_secret: "{{ flux_git_secret.stdout }}"
+      no_log: true
 
 - name: Apply the Flux Git authentication secret
   kubernetes.core.k8s:

@@ -1,6 +1,5 @@
 ---
-# The operator mounts database subdirectories. hostPath does not apply fsGroup
-# ownership, so prepare those directories before kubelet could create them as root.
+# kubelet would create missing hostPath directories as root
 - name: Prepare Prometheus and Alertmanager host storage
   ansible.builtin.file:
     path: "{{ item }}"
