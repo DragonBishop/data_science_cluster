@@ -132,7 +132,7 @@ Start with `mise snapshot` for cluster health. The [Cluster API Reference](CLUST
 
 * **Pods are running but completely unreachable (Stale Cilium Endpoints)**
   * **What's happening:** After a forced stop or an agent restart, pods can keep stale endpoints that have stopped routing.
-  * **How to fix it:** Run `kubectl exec -n kube-system ds/cilium -c cilium-agent -- cilium endpoint list` (or `mise cilium-agent endpoint list`) to view active endpoints. Delete the affected pods (`kubectl delete pod <pod_name>`). The controller recreates them with new network identities.
+  * **How to fix it:** Run `kubectl exec -n kube-system ds/cilium -c cilium-agent -- cilium-dbg endpoint list` (or `mise cilium-dbg endpoint list`) to view active endpoints. Delete the affected pods (`kubectl delete pod <pod_name>`). The controller recreates them with new network identities.
 
 * **Hubble Relay stays unready (`Startup probe failed: service unhealthy, responded with "NOT_SERVING"`)**
   * **What's happening:** Hubble Relay is a pod that reaches cilium-agent's Hubble gRPC port on the host's own IP, because cilium-agent runs `hostNetwork: true`. That connection is pod→host traffic. If `ufw` (Ubuntu/Debian) or `firewalld` (Fedora/RHEL) is active without the required forward/port rules from `INSTALLATION.md`'s Requirements, the host firewall drops it silently and Relay times out.
@@ -179,10 +179,8 @@ Start with `mise snapshot` for cluster health. The [Cluster API Reference](CLUST
     kubectl exec -i -n openbao openbao-0 -- bao operator generate-root -decode=<encoded_token> -otp=<otp>
     ```
 
-    If `-init`/`-status` itself returns `403 permission denied` with nothing explaining why in `kubectl logs -n openbao openbao-0`, and this is a fresh cluster with nothing of value stored in OpenBao yet, the fastest path is to wipe and reinitialize: `kubectl scale statefulset openbao -n openbao --replicas=0`, delete the `data-openbao-0` PVC, scale back to `1`, and re-run `mise provision`.
-
 > [!CAUTION]
-> Wiping and reinitializing OpenBao destroys everything stored in it. Keep that for an OpenBao that holds test data.
+> Wiping and reinitializing OpenBao destroys everything stored in it. Keep that for an OpenBao that holds test data or as a last resort.
 
 * **OpenBao throws a "permission denied" error**
   * **How to fix it:** Check the policies and roles applied from `terraform/openbao/`. `kubectl exec -n openbao openbao-0 -- bao policy read databases-policy` and `... bao policy read cert-manager-pki-policy` show the paths granted. `... bao read auth/kubernetes/role/databases-role` and `... bao read auth/kubernetes/role/cert-manager-pki-role` show the service accounts and namespaces they are bound to.
