@@ -5,8 +5,8 @@
 #
 set -euo pipefail
 
-# shellcheck source=src/bash/cluster-config.sh
-source "$(dirname "${BASH_SOURCE[0]}")/cluster-config.sh"
+# shellcheck source=src/bash/lib/cluster-config.sh
+source "$(dirname "${BASH_SOURCE[0]}")/lib/cluster-config.sh"
 
 get_firewall_family() {
     # shellcheck disable=SC1090
