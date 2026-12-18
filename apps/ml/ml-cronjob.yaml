@@ -1,0 +1,73 @@
+# Job template for mise ml test
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: ml-test
+  namespace: ml
+spec:
+  suspend: true
+  schedule: "0 0 1 1 *"
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 300
+      ttlSecondsAfterFinished: 3600
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: ml-test
+        spec:
+          serviceAccountName: ml
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+            runAsGroup: 65532
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: ml-test
+              image: zot.${INTERNAL_DOMAIN}/images/mlflow:latest
+              command: [python, mlflow_test.py]
+              env:
+                - name: MLFLOW_TRACKING_URI
+                  value: https://mlflow.mlflow.svc.cluster.local:5000
+                - name: MLFLOW_TRACKING_SERVER_CERT_PATH
+                  value: /etc/openbao-root-ca/ca.crt
+              envFrom:
+                - secretRef:
+                    name: ml-login
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: [ALL]
+              resources:
+                requests:
+                  cpu: ${ML_TEST_CPU_REQUEST}
+                  memory: ${ML_TEST_MEM_REQUEST}
+                limits:
+                  cpu: ${ML_TEST_CPU_LIMIT}
+                  memory: ${ML_TEST_MEM_LIMIT}
+              volumeMounts:
+                # Creates Secret ml-login
+                - name: credentials
+                  mountPath: /credentials
+                  readOnly: true
+                - name: openbao-root-ca
+                  mountPath: /etc/openbao-root-ca
+                  readOnly: true
+                - name: tmp
+                  mountPath: /tmp
+          volumes:
+            - name: credentials
+              csi:
+                driver: secrets-store.csi.k8s.io
+                readOnly: true
+                volumeAttributes:
+                  secretProviderClass: ml-login
+            - name: openbao-root-ca
+              configMap:
+                name: openbao-root-ca
+            - name: tmp
+              emptyDir: {}
