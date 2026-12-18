@@ -26,7 +26,34 @@ Everything else is opened by the component that needs it:
 * A service is reached from the LAN through a Gateway route.
 * CoreDNS accepts LAN DNS directly on 53/TCP and UDP.
 
-The rest of this page explains how these rules work and how to add to them.
+## The Baseline
+
+Each numbered comment in the [baseline manifest](../infrastructure/cilium/security/cilium-clusterwide-networkpolicy.yaml) marks the rule below with the same number.
+
+**1. Every pod starts closed.** The first entry selects every pod (`endpointSelector: {}`) and has both an `ingress` and an `egress` section.
+
+**2. The node reaches any pod.** The `host` entity is the node. It carries kubelet probes, and on k3s the apiserver's webhook calls also come from the host. Every pod needs those infrastructure calls. Gateway traffic has the separate `ingress` identity and needs a receiver rule on the backend's listening port.
+
+**3. Any pod may open a connection to any pod.** The receiving pod's ingress policy allows or drops it. Ownership stays in one place: the pod that listens on a port declares who may use it.
+
+**4. Any pod reaches the Kubernetes API.** Controllers and operators talk to the API on 6443. RBAC sets what they can do once connected.
+
+**5. Any pod reaches CoreDNS.** Name lookups go to CoreDNS on 53. The `dns` rule sends them through Cilium's DNS proxy. The proxy is how Cilium learns which IP belongs to which domain, and `toFQDNs` rules depend on it.
+
+**6. The LAN and the node reach the Gateway.** The second entry selects the Gateway's Envoy (`reserved:ingress`) and admits `LAN_CIDR` and the node's loopback. The Gateway's listeners and routes decide where that traffic goes next.
+
+## Conventions
+
+* The cluster has one policy file, `infrastructure/cilium/security/cilium-clusterwide-networkpolicy.yaml`.
+* Each namespace that needs more than the baseline has one policy file, `<component>-networkpolicy.yaml`, holding every policy object for that namespace.
+* A namespace has a policy file when it needs more than the baseline.
+* A policy is named after the workload it selects, and holds that workload's incoming and outgoing rules.
+* Each rule carries a one-line comment saying what the traffic is.
+* Callers are named by namespace and `app.kubernetes.io/name`, or by the labels their chart sets.
+* A Cilium policy port is a literal string, such as `"9445"`. Flux substitutes a quoted `"${VAR}"` number as an integer, and Cilium requires a string. A chart's Kubernetes NetworkPolicy takes the port from cluster-config as `${VAR}`, as SeaweedFS's does.
+* A chart's own policy is fine when the chart builds it from its own port values. SeaweedFS does this.
+* A listener that carries data, such as metrics or an API, serves TLS, and a metrics scrape is also authenticated. A listener a binary forces onto every interface in plaintext gets an `ingressDeny` from entity `all` on its port, as trust-manager's 9402 and the SPIRE controller-manager's 8082 do.
+* A health endpoint that returns only a status for the kubelet's probes may stay plain HTTP. The kubelet probes from the host without a client certificate, so a policy rule can't close the port without breaking the probe.
 
 ## Host and LAN Access
 
@@ -40,7 +67,7 @@ On Fedora/RHEL, the host firewall follows these rules:
 4. Pods in the trusted Cilium zone may reach the host. `k8s-containers-to-host` accepts `trusted -> HOST`. The pod's Cilium egress policy still names the host ports it needs, including API 6443, kubelet 10250, Hubble 4244, and the metrics ports Prometheus scrapes on the node (9445, 9446, 9963 and 9965).
 5. Keep Cilium interfaces and pod CIDR trusted, existing forwarding policies intact, and masquerading owned by Cilium.
 
-[`setup-firewall.sh`](../src/bash/setup-firewall.sh) applies these rules. `setup-firewall.sh --check`, which [`preflight.sh`](../src/bash/preflight.sh) runs, checks the LAN zone, port ranges and policy directions. Both leave k3s's listen addresses as they are. These perimeter rules apply to firewalld on Fedora. On Ubuntu/Debian, the script keeps its existing UFW setup for Cilium.
+[`setup-firewall.sh`](../src/bash/setup-firewall.sh) applies these rules. `setup-firewall.sh --check`, which [`preflight.sh`](../src/bash/preflight.sh) runs, checks the LAN zone, port ranges and policy directions. These perimeter rules apply to firewalld on Fedora. On Ubuntu/Debian, the script keeps its existing UFW setup for Cilium.
 
 A local firewall configuration check does not prove LAN isolation. Cilium's eBPF service and NodePort paths can bypass ordinary host input filtering. Check service continuity and unwanted exposure from a separate LAN client as described in [Verification](VERIFICATION.md#host-firewall-network-checks). Adding a listener requires reviewing both the host firewall and the receiving Cilium policy.
 
@@ -51,24 +78,6 @@ Cilium treats each pod as open until a policy selects it. Once a policy with an 
 Policies add up. A pod selected by three policies accepts the traffic any of them allow. Every rule in this cluster allows traffic. Each rule you write opens one more path.
 
 `cluster-default` selects every pod and has both sections. That one policy closes the whole cluster. Every other policy reopens a single path for a single workload.
-
-## The Baseline
-
-Each numbered comment in the [baseline manifest](../infrastructure/cilium/security/cilium-clusterwide-networkpolicy.yaml) marks the rule below with the same number.
-
-**1. Every pod starts closed.** The first entry selects every pod (`endpointSelector: {}`) and has both an `ingress` and an `egress` section. Rules 2 to 5 are the traffic it lets through.
-
-**2. The node reaches any pod.** The `host` entity is the node. It carries kubelet probes, and on k3s the apiserver's webhook calls also come from the host. Every pod needs those infrastructure calls. Gateway traffic has the separate `ingress` identity and needs a receiver rule on the backend's listening port.
-
-**3. Any pod may open a connection to any pod.** The receiving pod's ingress policy allows or drops it. Ownership stays in one place: the pod that listens on a port declares who may use it.
-
-**4. Any pod reaches the Kubernetes API.** Controllers and operators talk to the API on 6443. RBAC sets what they can do once connected.
-
-**5. Any pod reaches CoreDNS.** Name lookups go to CoreDNS on 53. The `dns` rule sends them through Cilium's DNS proxy. The proxy is how Cilium learns which IP belongs to which domain, and `toFQDNs` rules depend on it.
-
-**6. The LAN and the node reach the Gateway.** The second entry selects the Gateway's Envoy (`reserved:ingress`) and admits `LAN_CIDR` and the node's loopback. The Gateway's listeners and routes decide where that traffic goes next.
-
-Rule 6 covers traffic arriving from outside the pod network. Pod connections to the Gateway take a different path. For HTTPS, Cilium redirects pod egress into Envoy, which forwards to the backend with the `ingress` identity. For raw TCP, Cilium's load balancer routes directly to the backend, which sees the caller's identity.
 
 ```mermaid
 flowchart LR
@@ -234,19 +243,6 @@ The route names the **Service port** (80). The receiver rule names the **pod por
 
 Reuse `databases-route.yaml` as the TCPRoute pattern. A different raw TCP service needs its own Gateway listener and port, because raw TCP selects backends by port. Add that port to the explicit allowances and the matching `--check` checks in `setup-firewall.sh`. Then add the route and receiver permission as above. Adding another HTTPS application uses the existing 443 listener.
 
-## Conventions
-
-* The cluster has one policy file, `infrastructure/cilium/security/cilium-clusterwide-networkpolicy.yaml`.
-* Each namespace that needs more than the baseline has one policy file, `<component>-networkpolicy.yaml`, holding every policy object for that namespace.
-* A namespace has a policy file when it needs more than the baseline.
-* A policy is named after the workload it selects, and holds that workload's incoming and outgoing rules.
-* Each rule carries a one-line comment saying what the traffic is.
-* Callers are named by namespace and `app.kubernetes.io/name`, or by the labels their chart sets.
-* A Cilium policy port is a literal string, such as `"9445"`. Flux substitutes a quoted `"${VAR}"` number as an integer, and Cilium requires a string. A chart's Kubernetes NetworkPolicy takes the port from cluster-config as `${VAR}`, as SeaweedFS's does.
-* A chart's own policy is fine when the chart builds it from its own port values. SeaweedFS does this.
-* A listener that carries data, such as metrics or an API, serves TLS, and a metrics scrape is also authenticated. A listener a binary forces onto every interface in plaintext gets an `ingressDeny` from entity `all` on its port, as trust-manager's 9402 and the SPIRE controller-manager's 8082 do.
-* A health endpoint that returns only a status for the kubelet's probes may stay plain HTTP. The kubelet probes from the host without a client certificate, so a policy rule can't close the port without breaking the probe.
-
 ## Finding a Missing Rule
 
 ```bash
@@ -276,6 +272,8 @@ Flux needs network access before it can deliver any policy, and so do the worklo
 | `openbao` | [`infrastructure/openbao/security/openbao-networkpolicy.yaml`](../infrastructure/openbao/security/openbao-networkpolicy.yaml) | cert-manager, the OpenBao CSI Provider, the SPIRE server, `core-test` and `image-build`'s build pod to OpenBao on 8200. Prometheus to the metrics-only listener on 8204. The workstation reaches it as the host through redirect `openbao-localhost` (baseline rule 2). OpenBao to the secrets-aws plugin's registry on 443, and to OVHcloud KMS on 5696 for the KMIP seal. CronJob `openbao-kmip-rotation` to OVHcloud's API on 443 |
 | `devcontainer` | [`apps/devcontainer/devcontainer-networkpolicy.yaml`](../apps/devcontainer/devcontainer-networkpolicy.yaml) | Pods labelled `app.kubernetes.io/name: devcontainer` to GitHub, PyPI and the VS Code tunnel and extension hosts on HTTPS (443) |
 | `prefect-server` | [`apps/prefect/prefect-networkpolicy.yaml`](../apps/prefect/prefect-networkpolicy.yaml) | The Gateway (`ingress`) and pods in the `flows` namespace reach Prefect on port 4200 for [ETL/ELT data flows](FLOWS.md#etlelt-data-flows). |
+| `model` | [`apps/ml/ml-networkpolicy.yaml`](../apps/ml/ml-networkpolicy.yaml) | Pods in `ml` and the cluster devcontainer to every served model over HTTPS on 5000 |
+| `mlflow` | [`apps/mlflow/mlflow-networkpolicy.yaml`](../apps/mlflow/mlflow-networkpolicy.yaml) | The Gateway (`ingress`), pods in `ml` and the devcontainer to MLflow in namespace `mlflow` on 5000 |
 | `plugin-barman-cloud` | [`apps/databases/plugin/cnpg-system-networkpolicy.yaml`](../apps/databases/plugin/cnpg-system-networkpolicy.yaml) | The CNPG operator to the plugin on 9090 |
 | `cnpg-operator` | [`apps/databases/plugin/cnpg-system-networkpolicy.yaml`](../apps/databases/plugin/cnpg-system-networkpolicy.yaml) | Prometheus to the CNPG operator's Ghostunnel sidecar on 9445 |
 | `postgres-cluster` | [`apps/databases/security/databases-networkpolicy.yaml`](../apps/databases/security/databases-networkpolicy.yaml) | Gateway, instances, OpenBao, Grafana, both poolers, pods labelled `data-cluster/postgres-client: "true"` and `core-test` on 5432. The CNPG operator and the other instances on 8000. Prometheus to the instance metrics on 9187 |
