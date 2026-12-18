@@ -17,7 +17,7 @@ get_package_manager() {
 get_pinned_version() {
     local version_key="$1"
     awk -F'"' -v key="  $version_key:" 'index($0, key) == 1 {print $2}' \
-        "$(dirname "${BASH_SOURCE[0]}")/../../infrastructure/cluster-config/versions.yaml"
+        "$(dirname "${BASH_SOURCE[0]}")/../../../infrastructure/cluster-config/versions.yaml"
 }
 
 get_major_minor_version() {

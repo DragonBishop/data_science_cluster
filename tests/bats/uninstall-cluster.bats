@@ -8,8 +8,9 @@ setup() {
     export REAL_WEED REAL_KUBECTL
     # The script clears files in its own repo
     local repo="$BATS_TEST_TMPDIR/repo"
-    mkdir -p "$repo/src/bash" "$repo/terraform/openbao" "$repo/infrastructure/cluster-config"
-    cp "$BATS_TEST_DIRNAME/../../src/bash/"{uninstall-cluster,cluster-config,delete-openbao-s3-users}.sh "$repo/src/bash/"
+    mkdir -p "$repo/src/bash/lib" "$repo/terraform/openbao" "$repo/infrastructure/cluster-config"
+    cp "$BATS_TEST_DIRNAME/../../src/bash/"{uninstall-cluster,delete-openbao-s3-users}.sh "$repo/src/bash/"
+    cp "$BATS_TEST_DIRNAME/../../src/bash/lib/cluster-config.sh" "$repo/src/bash/lib/"
     echo 'resources: [storage.yaml]' > "$repo/infrastructure/cluster-config/kustomization.yaml"
     printf 'apiVersion: v1\nkind: ConfigMap\nmetadata: {name: cluster-config}\ndata: {SEAWEEDFS_HOST_PATH: "%s"}\n' \
         "$BATS_TEST_TMPDIR/seaweedfs" > "$repo/infrastructure/cluster-config/storage.yaml"

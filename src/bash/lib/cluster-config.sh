@@ -5,7 +5,7 @@
 
 get_cluster_config_value() {
     local config_key="$1" config_directory config_value
-    config_directory="$(dirname "${BASH_SOURCE[0]}")/../../infrastructure/cluster-config"
+    config_directory="$(dirname "${BASH_SOURCE[0]}")/../../../infrastructure/cluster-config"
     config_value=$(kubectl kustomize "$config_directory" \
         | kubectl patch --local -f - --type=merge -p '{}' -o "jsonpath={.data.$config_key}") || return 1
 
