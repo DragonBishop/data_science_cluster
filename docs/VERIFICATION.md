@@ -18,6 +18,7 @@
 * [Host Firewall Network Checks](#host-firewall-network-checks)
 * [Verify Certificate Issuance](#verify-certificate-issuance)
 * [Verify Cluster Health](#verify-cluster-health)
+* [Trivy Scans](#trivy-scans)
 * [Verify Database Backups](#verify-database-backups)
   * [Verify Scheduled Backups](#verify-scheduled-backups)
   * [Trigger Manual Test Backup](#trigger-manual-test-backup)
@@ -270,6 +271,38 @@ Check the overall operational status and reconciliation health of all cluster co
 > ```bash
 > flux get kustomizations
 > ```
+
+---
+
+## Trivy Scans
+
+GitHub Actions scans the repository's configuration files. Tekton scans the rendered manifests and each image it builds.
+
+| Finding | Result |
+|---|---|
+| Secret in an image | Fails the build |
+| CRITICAL vulnerability with a fix, in an image | Fails the build |
+| HIGH vulnerability with a fix, in an image | Listed in the build log |
+| Configuration finding | Fails the check unless `.trivyignore.yaml` accepts it |
+
+Read the latest image build's log:
+
+```bash
+tkn pipeline logs image-build --last -n tekton-ci
+```
+
+[`infrastructure/tekton/tasks/.trivyignore.yaml`](../infrastructure/tekton/tasks/.trivyignore.yaml) lists the configuration findings this cluster accepts and the reason for each. Review these entries when you adapt the cluster, and commit your changes. GitHub Actions and Tekton read the file from Git.
+
+Update the affected tool to clear a CRITICAL vulnerability. To accept one for now, add an entry with an expiry date:
+
+```yaml
+vulnerabilities:
+  - id: CVE-2026-00000
+    paths:
+      - usr/local/bin/example
+    statement: The newest release does not include the fix
+    expired_at: 2027-01-31
+```
 
 ---
 
