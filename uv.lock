@@ -3,10 +3,10 @@ revision = 5
 requires-python = ">=3.14.11"
 resolution-markers = [
     "python_full_version >= '3.15' and sys_platform == 'win32'",
-    "python_full_version < '3.15' and sys_platform == 'win32'",
     "python_full_version >= '3.15' and sys_platform == 'emscripten'",
-    "python_full_version < '3.15' and sys_platform == 'emscripten'",
     "python_full_version >= '3.15' and sys_platform != 'emscripten' and sys_platform != 'win32'",
+    "python_full_version < '3.15' and sys_platform == 'win32'",
+    "python_full_version < '3.15' and sys_platform == 'emscripten'",
     "python_full_version < '3.15' and sys_platform != 'emscripten' and sys_platform != 'win32'",
 ]
 
@@ -1030,7 +1030,7 @@ dev = [
     { name = "ansible-lint", specifier = ">=26.9.0" },
     { name = "jsonpatch", specifier = ">=1.33" },
     { name = "molecule", specifier = ">=26.8.0" },
-    { name = "prek", specifier = ">=0.6.0" },
+    { name = "prek", specifier = ">=0.6.1" },
     { name = "pytest", specifier = ">=9.2.0" },
     { name = "pytest-cov", specifier = ">=7.1.0" },
 ]
@@ -1038,7 +1038,7 @@ flows = [
     { name = "dlt", extras = ["postgres"], specifier = ">=1.33.0" },
     { name = "prefect", specifier = ">=3.9.8" },
 ]
-lint = [{ name = "ruff", specifier = ">=0.17.6" }]
+lint = [{ name = "ruff", specifier = ">=0.17.7" }]
 mlflow = [
     { name = "boto3", specifier = ">=1.44.22" },
     { name = "mlflow", extras = ["auth"], specifier = ">=3.18.1" },
