@@ -3,6 +3,9 @@
 # start-cluster.sh: Starts k3s, checks OpenBao and resumes PostgreSQL and its backups.
 #
 set -eu
+# shellcheck source=src/bash/scheduled-backups.sh
+source "$(dirname "${BASH_SOURCE[0]}")/scheduled-backups.sh"
+
 start_script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 use_k3s_kubeconfig() {
@@ -209,10 +212,9 @@ resume_databases() {
 }
 
 resume_scheduled_backups() {
-    local scheduled_backups
-    scheduled_backups=$(kubectl get scheduledbackup -n databases -o name) || scheduled_backups=""
-    [ -n "$scheduled_backups" ] || return 0
-
+    local paused
+    paused=$(kubectl get scheduledbackup -n databases -l data-cluster/paused-by=shutdown -o name) || return 1
+    [[ -n $paused ]] || return 0
     echo "⏳ Waiting for postgres-cluster to be Ready before resuming backups..."
     if ! kubectl wait cluster.postgresql.cnpg.io/postgres-cluster -n databases \
         --for=condition=Ready --timeout=20m > /dev/null; then
@@ -225,14 +227,7 @@ resume_scheduled_backups() {
     wait_for_cnpg_webhook || return 1
 
     echo "▶️  Resuming scheduled backups..."
-    local backup failed=false
-    for backup in $scheduled_backups; do
-        kubectl patch "$backup" -n databases --type merge -p '{"spec":{"suspend":false}}' && continue
-        echo "⚠️  Failed to resume $backup."
-        failed=true
-    done
-    echo ""
-    [ "$failed" = false ]
+    set_backup_pause resume
 }
 
 check_host_tools() {

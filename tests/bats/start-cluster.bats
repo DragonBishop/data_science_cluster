@@ -50,7 +50,11 @@ case "$*" in
         [ "${CNPG_READY:-yes}" = yes ]
         ;;
     'cnpg hibernate off postgres-cluster -n databases') exit 0 ;;
-    'get scheduledbackup -n databases -o name') printf 'scheduledbackup/nightly\n' ;;
+    get\ scheduledbackup*)
+        [[ -z ${BACKUP_READ_ERROR:-} ]] || exit 1
+        echo 'manual|11|true'
+        echo 'nightly|12|true|shutdown'
+        ;;
     patch\ scheduledbackup/*)
         if [ ! -e "$BATS_TEST_TMPDIR/cnpg-operator-serving" ]; then
             printf 'Error from server (InternalError): failed calling webhook "vscheduledbackup.cnpg.io": no endpoints available\n' >&2
@@ -107,11 +111,12 @@ workstation_value() {
     assert_call 'kubectl uncordon node-1'
     assert_call 'kubectl cnpg hibernate off postgres-cluster -n databases'
     assert_call 'kubectl wait cluster.postgresql.cnpg.io/postgres-cluster -n databases --for=condition=Ready --timeout=20m'
-    assert_call 'kubectl patch scheduledbackup/nightly -n databases --type merge -p {"spec":{"suspend":false}}'
+    assert_call 'kubectl patch scheduledbackup/nightly -n databases --type merge'
+    assert_no_call 'kubectl patch scheduledbackup/manual'
 
     ready_line=$(grep -nF 'kubectl wait cluster.postgresql.cnpg.io/postgres-cluster -n databases --for=condition=Ready --timeout=20m' \
         "$BATS_TEST_TMPDIR/calls" | cut -d: -f1)
-    resume_line=$(grep -nF 'kubectl patch scheduledbackup/nightly -n databases --type merge -p {"spec":{"suspend":false}}' \
+    resume_line=$(grep -nF 'kubectl patch scheduledbackup/nightly' \
         "$BATS_TEST_TMPDIR/calls" | cut -d: -f1)
     [ "$ready_line" -lt "$resume_line" ]
 }
