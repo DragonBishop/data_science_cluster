@@ -37,6 +37,8 @@ case "$*" in
     config\ set-*) [ "${WORKSTATION_KUBECONFIG_WRITABLE:-yes}" = yes ] ;;
     'get nodes -o jsonpath={.items[*].metadata.name}') printf 'node-1\n' ;;
     'get pods -A --field-selector=status.phase=Failed -o jsonpath='*) printf '%s' "${REJECTED_PODS:-}" ;;
+    'get pods -A --field-selector=status.phase!=Succeeded,status.phase!=Failed -o jsonpath='*) printf '%s' "${CREDENTIAL_PODS:-}" ;;
+    'delete pod stuck -n zot --timeout=120s') exit 1 ;;
     'exec -n openbao openbao-0 -- bao status -format=json')
         if [ "$BAO_STATE" = sealed ]; then exit 2; fi
         exit 0
@@ -65,6 +67,10 @@ case "$*" in
     *) exit 0 ;;
 esac
 EOF
+    fake uptime <<'EOF'
+echo '2026-01-02 12:00:00'
+EOF
+    export TZ=EST5
     fake helm <<'EOF'
 printf 'appVersion: 1.0.0\n'
 EOF
@@ -147,6 +153,35 @@ workstation_value() {
     [ "$status" -eq 0 ]
     assert_call 'kubectl delete pod cilium-operator-1 -n kube-system'
     assert_call 'kubectl delete pod cilium-operator-2 -n kube-system'
+}
+
+@test "start recreates only the pods that lost their credentials in the reboot" {
+    export CREDENTIAL_PODS=$'zot before-boot 2026-01-02T16:55:00Z secrets-store.csi.k8s.io\nzot after-boot 2026-01-02T17:05:00Z secrets-store.csi.k8s.io\nzot other-volume 2026-01-01T20:00:00Z csi.spiffe.io\n'
+
+    run "$REPO_ROOT/src/bash/start-cluster.sh"
+
+    [ "$status" -eq 0 ]
+    assert_call 'kubectl delete pod before-boot -n zot'
+    assert_no_call 'kubectl delete pod after-boot'
+    assert_no_call 'kubectl delete pod other-volume'
+}
+
+@test "start keeps pods running while OpenBao cannot issue new credentials" {
+    export BAO_STATE=sealed
+    export CREDENTIAL_PODS=$'zot before-boot 2026-01-01T20:00:00Z secrets-store.csi.k8s.io\n'
+
+    run "$REPO_ROOT/src/bash/start-cluster.sh"
+
+    [ "$status" -eq 1 ]
+    assert_no_call 'kubectl delete pod before-boot'
+}
+
+@test "a pod that cannot be recreated makes start report failure" {
+    export CREDENTIAL_PODS=$'zot stuck 2026-01-01T20:00:00Z secrets-store.csi.k8s.io\n'
+
+    run "$REPO_ROOT/src/bash/start-cluster.sh"
+
+    [ "$status" -eq 1 ]
 }
 
 @test "a sealed OpenBao makes start report failure" {
