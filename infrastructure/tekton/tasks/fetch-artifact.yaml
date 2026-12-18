@@ -8,6 +8,11 @@ spec:
     - name: repository
       description: A GitRepository in flux-system
       type: string
+  results:
+    - name: revision
+      type: string
+    - name: tag
+      type: string
   workspaces:
     - name: source
   volumes:
@@ -53,7 +58,12 @@ spec:
       script: |
         #!/usr/bin/env bash
         set -eu
-        path=$(kubectl -n flux-system get gitrepository "$REPOSITORY" -o jsonpath='{.status.artifact.url}' | cut -d/ -f4-)
+        repository=$(kubectl -n flux-system get gitrepository "$REPOSITORY" -o json)
+        url=$(jq -er '.status.artifact.url' <<< "$repository")
+        path=$(cut -d/ -f4- <<< "$url")
+        jq -ej '.status.artifact.digest' <<< "$repository" > /svid/digest
+        jq -ej '.status.artifact.revision' <<< "$repository" > "$(results.revision.path)"
+        jq -j '.spec.ref.tag // "-"' <<< "$repository" > "$(results.tag.path)"
         curl --silent --show-error --fail \
           --cert /svid/svid.pem --key /svid/svid_key.pem --cacert /svid/bundle.pem \
           --connect-to flux-system.metrics.spiffe:443:source-controller.flux-system.svc.cluster.local:443 \
@@ -63,7 +73,7 @@ spec:
       script: |
         #!/usr/bin/env bash
         set -eu
-        expected=$(kubectl -n flux-system get gitrepository "$REPOSITORY" -o jsonpath='{.status.artifact.digest}')
+        expected=$(< /svid/digest)
         actual="sha256:$(sha256sum /svid/artifact.tar.gz | cut -d' ' -f1)"
         if [[ $actual != "$expected" ]]; then
           echo "Downloaded $actual, expected $expected"
