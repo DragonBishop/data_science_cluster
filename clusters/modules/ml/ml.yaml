@@ -13,6 +13,7 @@ spec:
     - name: mlflow
     - name: openbao
     - name: secrets-store-csi-driver
+    - name: tekton-config
     - name: zot
   sourceRef:
     kind: GitRepository

@@ -11,6 +11,8 @@ case "$*" in
         cat > "$BATS_TEST_TMPDIR/pipelinerun.yaml"
         printf 'core-test-abc12'
         ;;
+    *TEKTON_SOURCE_WORKSPACE_SIZE}) printf '1Gi' ;;
+    *kustomization/ml\ *) printf 'kustomization/ml' ;;
     *'.status}') printf '%s' "${SUCCEEDED:-True}" ;;
     *'.message}') printf 'Tasks Completed: 3 (Failed: 1)' ;;
 esac
@@ -57,4 +59,20 @@ EOF
 
     [ "$status" -eq 2 ]
     [ ! -e "$PIPELINERUN" ]
+}
+
+@test "a module's test runs with the module's own access" {
+    run python3 "$REPO_ROOT/src/data_science_cluster/modules.py" ml test
+
+    [ "$status" -eq 0 ]
+    grep -qF '  namespace: ml' "$PIPELINERUN"
+    grep -qF 'serviceAccountName: ml' "$PIPELINERUN"
+}
+
+@test "a module's failed test makes its command fail" {
+    export SUCCEEDED=False
+
+    run python3 "$REPO_ROOT/src/data_science_cluster/modules.py" ml test
+
+    [ "$status" -eq 1 ]
 }

@@ -138,41 +138,13 @@ def turn_off(module):
     )
 
 
-def create_test_job(module):
-    """Create a Job from the module's test CronJob and return its name."""
-    job = f"job/{module}-test-{int(time.time())}"
-    source = f"--from=cronjob/{module}-test"
-    read_kubectl("create", "job", job.removeprefix("job/"), source, "-n", module)
-    return job
-
-
-def wait_for_job(job, namespace):
-    """Return whether the Job completed. Allow a minute beyond its five-minute deadline."""
-    conditions = 'jsonpath={.status.conditions[?(@.status=="True")].type}'
-    deadline = time.monotonic() + 360
-    while time.monotonic() < deadline:
-        finished = read_kubectl("get", job, "-n", namespace, "-o", conditions).split()
-        if "Complete" in finished:
-            return True
-        if "Failed" in finished:
-            return False
-        time.sleep(5)
-    print(f"Timed out waiting for {job}", file=sys.stderr)
-    return False
-
-
 def run_test(module):
-    """Run the module's test Job, print its log and return whether it passed."""
+    """Run the module's test Pipeline and return whether it passed."""
     if not is_on(module):
         print(f"❌ {module} is off. Turn it on with 'mise {module} on'.")
         return False
-
-    job = create_test_job(module)
-    passed = wait_for_job(job, module)
-    if not run_kubectl("logs", job, "-n", module, "--request-timeout=30s"):
-        return False
-    print(f"✅ {job} passed." if passed else f"❌ {job} failed.")
-    return passed
+    command = [REPO_ROOT / "src/bash/tekton-run.sh", f"{module}-test"]
+    return subprocess.run(command, check=False).returncode == 0
 
 
 def read_arguments(actions):
