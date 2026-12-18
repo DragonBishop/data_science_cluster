@@ -9,14 +9,14 @@ repos:
     -   id: check-merge-conflict
 -   repo: https://github.com/astral-sh/ruff-pre-commit
     # Ruff version.
-    rev: v0.17.6
+    rev: v0.17.7
     hooks:
     -   id: ruff-check
         types_or: [python, pyi]
     -   id: ruff-format
         types_or: [python, pyi]
 -   repo: https://github.com/rvben/rumdl-pre-commit
-    rev: v0.4.1
+    rev: v0.4.2
     hooks:
       - id: rumdl      # Lint only (fails on issues)
       - id: rumdl-fmt  # Auto-format and fail if issues remain
