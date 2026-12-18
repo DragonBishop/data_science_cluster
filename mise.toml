@@ -115,7 +115,7 @@ run = 'python3 src/data_science_cluster/modules.py ml "$usage_action"'
 
 [tasks.devcontainer]
 description = "Start or stop the in-cluster devcontainer, or delete its workspace"
-usage = 'arg "[action]" default="start"'
+usage = 'arg "[action]" default="start" { choices "start" "stop" "delete-workspace" }'
 run = './src/bash/devcontainer.sh "$usage_action"'
 
 [tasks.fuzzypods]
