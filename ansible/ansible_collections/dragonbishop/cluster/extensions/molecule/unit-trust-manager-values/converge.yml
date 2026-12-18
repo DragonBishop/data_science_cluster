@@ -1,9 +1,10 @@
 ---
 - name: The trust-manager values against the pinned chart
   hosts: molecule
-  gather_facts: true
+  gather_facts: false
   tasks:
-    - name: Render the trust-manager Helm values
-      ansible.builtin.import_role:
-        name: dragonbishop.cluster.trust_manager
-        tasks_from: render
+    - name: Compare the bootstrap and Flux values
+      ansible.builtin.import_tasks: ../tasks/compare_helm_values.yml
+      vars:
+        flux_values_file: trust-manager/trust-manager-values.yaml
+        chart_values: "{{ trust_manager_values }}"

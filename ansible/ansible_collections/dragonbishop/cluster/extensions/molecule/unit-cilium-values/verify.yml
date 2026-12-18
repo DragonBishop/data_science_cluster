@@ -3,15 +3,6 @@
   hosts: molecule
   gather_facts: true
   tasks:
-    - name: Render the cilium Helm values
-      ansible.builtin.import_role:
-        name: dragonbishop.cluster.cilium
-        tasks_from: render
-
-    - name: Parse the rendered values
-      ansible.builtin.set_fact:
-        cilium_values: "{{ cilium_values_substituted.stdout | from_yaml }}"
-
     - name: It should render the cilium chart with the role's values
       kubernetes.core.helm_template:
         chart_ref: oci://quay.io/cilium/charts/cilium
