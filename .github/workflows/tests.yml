@@ -43,7 +43,10 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          install_args: aqua:astral-sh/uv github:seaweedfs/seaweedfs aqua:opentofu/opentofu
+          add_shims_to_path: false
 
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
@@ -60,12 +63,6 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends bats promtool
 
-      - name: Install the weed release the cluster runs
-        run: |
-          chart_version=$(yq '.data.SEAWEEDFS_VERSION' infrastructure/cluster-config/versions.yaml)
-          weed_version=$(helm show chart seaweedfs --repo https://seaweedfs.github.io/seaweedfs/helm --version "$chart_version" | yq '.appVersion')
-          curl -fsSL "https://github.com/seaweedfs/seaweedfs/releases/download/$weed_version/linux_amd64.tar.gz" | sudo tar -xz -C /usr/local/bin weed
-
       - name: Run Bats
         run: bats tests/bats
 
@@ -73,15 +70,6 @@ jobs:
         run: |
           yq '.spec' infrastructure/tetragon/policies/tetragon-monitors.yaml > tests/prometheus/rules.yaml
           promtool test rules tests/prometheus/tetragon.yaml
-
-      - name: Read the OpenTofu version the devcontainers pin
-        id: opentofu
-        run: echo "version=$(yq '.data.OPENTOFU_VERSION' infrastructure/cluster-config/devcontainer-versions.yaml)" >> "$GITHUB_OUTPUT"
-
-      - uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
-        with:
-          tofu_version: ${{ steps.opentofu.outputs.version }}
-          tofu_wrapper: false
 
       - name: Run tofu test
         working-directory: terraform/openbao
@@ -100,7 +88,10 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          install_args: aqua:astral-sh/uv
+          add_shims_to_path: false
 
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:

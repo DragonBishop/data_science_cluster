@@ -119,7 +119,7 @@ check_flux_version() {
         return 0
     fi
     echo "⚠️  flux ${cli_version:-unknown} differs from gotk-components.yaml's $pinned_version"
-    print_install_commands flux
+    echo "   Match it with: mise use aqua:fluxcd/flux2@${pinned_version#v}"
     return 1
 }
 

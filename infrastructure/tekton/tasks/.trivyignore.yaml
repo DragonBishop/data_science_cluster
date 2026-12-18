@@ -95,51 +95,51 @@ misconfigurations:
 vulnerabilities:
   - id: CVE-2026-116591
     paths:
-      - usr/local/bin/flux
+      - usr/local/share/mise/installs/**/flux
     statement: Flux v2.10.2, its newest release, still builds on klauspost/compress v1.20.1
     expired_at: 2027-01-15
   - id: CVE-2026-78661
     paths:
-      - usr/local/bin/flux
+      - usr/local/share/mise/installs/**/flux
     statement: Flux v2.10.2, its newest release, still builds on golang.org/x/net v0.61.0
     expired_at: 2027-01-15
   - id: CVE-2026-97044
     paths:
-      - usr/local/bin/flux
-      - usr/local/bin/gh
-      - usr/local/bin/helm
+      - usr/local/share/mise/installs/**/flux
+      - usr/local/share/mise/installs/**/gh
+      - usr/local/share/mise/installs/**/helm
       - usr/local/bin/kubectl
     statement: The pinned releases build on Go and golang.org/x/net versions without the fix
     expired_at: 2027-01-15
   - id: CVE-2026-97047
     paths:
-      - usr/local/bin/flux
-      - usr/local/bin/gh
-      - usr/local/bin/helm
+      - usr/local/share/mise/installs/**/flux
+      - usr/local/share/mise/installs/**/gh
+      - usr/local/share/mise/installs/**/helm
       - usr/local/bin/kubectl
     statement: The pinned releases build on Go and golang.org/x/net versions without the fix
     expired_at: 2027-01-15
   - id: CVE-2026-97048
     paths:
-      - usr/local/bin/flux
-      - usr/local/bin/gh
-      - usr/local/bin/helm
+      - usr/local/share/mise/installs/**/flux
+      - usr/local/share/mise/installs/**/gh
+      - usr/local/share/mise/installs/**/helm
       - usr/local/bin/kubectl
     statement: The pinned releases build on Go and golang.org/x/net versions without the fix
     expired_at: 2027-01-15
   - id: CVE-2026-97049
     paths:
-      - usr/local/bin/flux
-      - usr/local/bin/gh
-      - usr/local/bin/helm
+      - usr/local/share/mise/installs/**/flux
+      - usr/local/share/mise/installs/**/gh
+      - usr/local/share/mise/installs/**/helm
       - usr/local/bin/kubectl
     statement: The pinned releases build on Go and golang.org/x/net versions without the fix
     expired_at: 2027-01-15
   - id: CVE-2026-97053
     paths:
-      - usr/local/bin/flux
-      - usr/local/bin/gh
-      - usr/local/bin/helm
+      - usr/local/share/mise/installs/**/flux
+      - usr/local/share/mise/installs/**/gh
+      - usr/local/share/mise/installs/**/helm
       - usr/local/bin/kubectl
     statement: The pinned releases build on Go and golang.org/x/net versions without the fix
     expired_at: 2027-01-15

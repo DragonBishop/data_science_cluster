@@ -53,7 +53,7 @@ EOF
 
     [ "$status" -eq 1 ]
     [[ $output == *"tofu not found"* ]]
-    [[ $output == *"install-opentofu.sh"* ]]
+    [[ $output == *"mise install"* ]]
 }
 
 @test "matching tools and cluster versions pass preflight" {
