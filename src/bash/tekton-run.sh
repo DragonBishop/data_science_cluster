@@ -115,21 +115,23 @@ EOF
 }
 
 wait_for_pipeline() {
-  local run_name=$1 result
-  while :; do
-    result=$(kubectl get pipelinerun "$run_name" -n "$namespace" -o jsonpath='{.status.conditions[?(@.type=="Succeeded")].status}')
+  local run_name=$1 result deadline=$((SECONDS + 7200))
+  while (( SECONDS < deadline )); do
+    result=$(kubectl get pipelinerun "$run_name" -n "$namespace" --request-timeout=30s -o jsonpath='{.status.conditions[?(@.type=="Succeeded")].status}') || return 1
     case "$result" in
       True|False) printf '%s' "$result"; return ;;
     esac
     sleep 5
   done
+  echo "Timed out waiting for $run_name (last status: ${result:-unknown})" >&2
+  return 1
 }
 
 print_pipeline_logs() {
   local run_name=$1 pods
-  pods=$(kubectl get pods -n "$namespace" -l "tekton.dev/pipelineRun=$run_name" -o name)
+  pods=$(kubectl get pods -n "$namespace" --request-timeout=30s -l "tekton.dev/pipelineRun=$run_name" -o name)
   [[ -n "$pods" ]] || return 0
-  kubectl logs -n "$namespace" -l "tekton.dev/pipelineRun=$run_name" \
+  kubectl logs -n "$namespace" --request-timeout=30s -l "tekton.dev/pipelineRun=$run_name" \
     --all-containers --prefix --max-log-requests=50 || true
 }
 
@@ -140,7 +142,7 @@ report_pipeline_result() {
       printf 'PipelineRun %s succeeded\n' "$run_name"
       ;;
     False)
-      message=$(kubectl get pipelinerun "$run_name" -n "$namespace" -o jsonpath='{.status.conditions[?(@.type=="Succeeded")].message}')
+      message=$(kubectl get pipelinerun "$run_name" -n "$namespace" --request-timeout=30s -o jsonpath='{.status.conditions[?(@.type=="Succeeded")].message}')
       printf 'PipelineRun %s failed: %s\n' "$run_name" "$message" >&2
       return 1
       ;;
