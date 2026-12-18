@@ -4,8 +4,8 @@
 # Usage: stop-cluster.sh [--force]
 #
 set -uo pipefail
-# shellcheck source=src/bash/scheduled-backups.sh
-source "$(dirname "${BASH_SOURCE[0]}")/scheduled-backups.sh"
+# shellcheck source=src/bash/lib/scheduled-backups.sh
+source "$(dirname "${BASH_SOURCE[0]}")/lib/scheduled-backups.sh"
 
 CLUSTER_NAME=postgres-cluster
 CLUSTER_NS=databases

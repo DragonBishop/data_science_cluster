@@ -130,10 +130,6 @@ run = '''
 exec kubectl exec -n kube-system ds/cilium -c cilium-agent -- hubble "$@"
 '''
 
-[tasks.cilium-agent]
-description = "Run the Cilium agent CLI inside its DaemonSet pod"
-run = "kubectl exec -n kube-system ds/cilium -c cilium-agent -- cilium"
-
 [tasks.cilium-dbg]
 description = "Run the Cilium debug CLI inside its DaemonSet pod"
 run = "kubectl exec -n kube-system ds/cilium -c cilium-agent -- cilium-dbg"

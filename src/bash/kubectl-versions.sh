@@ -4,10 +4,10 @@
 #
 set -euo pipefail
 
-# shellcheck source=src/bash/cluster-config.sh
-source "$(dirname "${BASH_SOURCE[0]}")/cluster-config.sh"
-# shellcheck source=src/bash/install-commands.sh
-source "$(dirname "${BASH_SOURCE[0]}")/install-commands.sh"
+# shellcheck source=src/bash/lib/cluster-config.sh
+source "$(dirname "${BASH_SOURCE[0]}")/lib/cluster-config.sh"
+# shellcheck source=src/bash/lib/install-commands.sh
+source "$(dirname "${BASH_SOURCE[0]}")/lib/install-commands.sh"
 
 get_minor_version() {
     local version="${1#v}"

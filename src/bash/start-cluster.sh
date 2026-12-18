@@ -3,8 +3,8 @@
 # start-cluster.sh: Starts k3s, checks OpenBao and resumes PostgreSQL and its backups.
 #
 set -eu
-# shellcheck source=src/bash/scheduled-backups.sh
-source "$(dirname "${BASH_SOURCE[0]}")/scheduled-backups.sh"
+# shellcheck source=src/bash/lib/scheduled-backups.sh
+source "$(dirname "${BASH_SOURCE[0]}")/lib/scheduled-backups.sh"
 
 start_script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
@@ -53,24 +53,13 @@ wait_for_api() {
 }
 
 wait_for_node_ready() {
-    local retries=0
-    while ! grep -q " Ready" < <(kubectl get nodes); do
-        if ! k3s_alive; then
-            echo "❌ ERROR: k3s died while waiting for node Ready."
-            return 1
-        fi
-        sleep 5
-        retries=$((retries+1))
-        if [ $retries -ge 60 ]; then
-            echo "❌ ERROR: Node not Ready within 5 minutes."
-            echo "💡 TROUBLESHOOTING: the node reports Ready once Cilium, its CNI, runs."
-            echo "   Check the agent:  kubectl get pods -n kube-system -l k8s-app=cilium"
-            echo "   If Cilium was never installed, install it the way the bootstrap does:  mise provision --tags cilium"
-            return 1
-        fi
-        echo "   ...still waiting for node... ($((retries * 5))s elapsed)"
-    done
-    echo "✅ Node is Ready."
+    if ! kubectl wait node --all --for=condition=Ready --timeout=5m; then
+        echo "❌ ERROR: Node not Ready within 5 minutes."
+        echo "💡 TROUBLESHOOTING: the node reports Ready once Cilium, its CNI, runs."
+        echo "   Check the agent:  kubectl get pods -n kube-system -l k8s-app=cilium"
+        echo "   If Cilium was never installed, install it the way the bootstrap does:  mise provision --tags cilium"
+        return 1
+    fi
     echo ""
 }
 

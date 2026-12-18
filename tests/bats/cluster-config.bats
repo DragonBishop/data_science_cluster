@@ -4,8 +4,8 @@ load test_helper
 
 setup() {
     local repo="$BATS_TEST_TMPDIR/repo"
-    mkdir -p "$repo/src/bash" "$repo/infrastructure/cluster-config"
-    cp "$BATS_TEST_DIRNAME/../../src/bash/cluster-config.sh" "$repo/src/bash/"
+    mkdir -p "$repo/src/bash/lib" "$repo/infrastructure/cluster-config"
+    cp "$BATS_TEST_DIRNAME/../../src/bash/lib/cluster-config.sh" "$repo/src/bash/lib/"
     cat > "$repo/infrastructure/cluster-config/kustomization.yaml" <<'EOF'
 resources: [cluster-config.yaml]
 patches: [{path: networking.yaml}]
@@ -22,7 +22,7 @@ metadata: {name: cluster-config}
 data: {POD_CIDR: "10.42.0.0/16"}
 EOF
     export KUBECONFIG="$BATS_TEST_TMPDIR/no-cluster"
-    source "$repo/src/bash/cluster-config.sh"
+    source "$repo/src/bash/lib/cluster-config.sh"
 }
 
 @test "a patched value is read without a cluster" {
