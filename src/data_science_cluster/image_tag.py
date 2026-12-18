@@ -6,10 +6,10 @@ from pathlib import Path
 
 
 def list_copied_files(containerfile):
-    """Return the files the Containerfile's COPY lines name."""
+    """Return the repository files the Containerfile's COPY lines name."""
     files = []
     for line in containerfile.read_text().splitlines():
-        if line.startswith("COPY "):
+        if line.startswith("COPY ") and "--from=" not in line:
             _, *arguments, _destination = line.split()
             files += [Path(word) for word in arguments if not word.startswith("--")]
     return files
