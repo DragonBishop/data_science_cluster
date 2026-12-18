@@ -44,3 +44,17 @@ EOF
     [ "$status" -eq 2 ]
     [ ! -e "$PIPELINERUN" ]
 }
+
+@test "an image build builds only the named images" {
+    run "$REPO_ROOT/src/bash/tekton-run.sh" image-build flux-system flows mlflow
+
+    [ "$status" -eq 0 ]
+    grep -A1 'name: images' "$PIPELINERUN" | grep -qF 'value: ["flows", "mlflow"]'
+}
+
+@test "an image name that would add YAML to the PipelineRun is refused" {
+    run "$REPO_ROOT/src/bash/tekton-run.sh" image-build flux-system $'flows"]\n  timeouts: {}'
+
+    [ "$status" -eq 2 ]
+    [ ! -e "$PIPELINERUN" ]
+}

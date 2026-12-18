@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 #
 # tekton-run.sh: Starts a PipelineRun, prints its logs and returns its result.
-# Usage: tekton-run.sh core-test [revision] | code-quality <revision> | image-build <repository>
+# Usage: tekton-run.sh core-test [revision] | code-quality <revision> | image-build <repository> [image...]
 #
 set -euo pipefail
 
 namespace=tekton-ci
 
 usage() {
-  echo 'Usage: tekton-run.sh core-test [revision] | code-quality <revision> | image-build <repository>' >&2
+  echo 'Usage: tekton-run.sh core-test [revision] | code-quality <revision> | image-build <repository> [image...]' >&2
   exit 2
 }
 
@@ -78,12 +78,19 @@ EOF
 }
 
 create_image_build() {
-  [[ $# -eq 1 ]] || usage
-  local repository=$1
+  [[ $# -ge 1 ]] || usage
+  local repository=$1 image images=''
   if [[ ! "$repository" =~ ^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$ ]]; then
     printf 'Invalid GitRepository name: %s\n' "$repository" >&2
     return 2
   fi
+  for image in "${@:2}"; do
+    if [[ ! "$image" =~ ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$ ]]; then
+      printf 'Invalid image name: %s\n' "$image" >&2
+      return 2
+    fi
+    images+="\"$image\", "
+  done
 
   kubectl create -f - -o jsonpath='{.metadata.name}' <<EOF
 apiVersion: tekton.dev/v1
@@ -97,10 +104,20 @@ spec:
   params:
     - name: repository
       value: "${repository}"
+    - name: images
+      value: [${images%, }]
   taskRunTemplate:
     serviceAccountName: image-build
     podTemplate:
       hostUsers: false
+      affinity:
+        # Images build one at a time
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - topologyKey: kubernetes.io/hostname
+              labelSelector:
+                matchLabels:
+                  tekton.dev/pipeline: image-build
       securityContext:
         fsGroup: 1000
   workspaces:

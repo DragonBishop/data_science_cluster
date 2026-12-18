@@ -95,9 +95,8 @@ description = "Start core-test through the Kubernetes API and return its result"
 run = "./src/bash/tekton-run.sh core-test"
 
 [tasks.image-build]
-description = "Build a repository's images with image-build and return the result"
-usage = 'arg "<repository>" help="GitRepository in flux-system"'
-run = './src/bash/tekton-run.sh image-build "$usage_repository"'
+description = "Build a repository's images, or only the images named after it, and return the result"
+run = "./src/bash/tekton-run.sh image-build"
 
 # --- Modules --------------------------------------------------------------
 
