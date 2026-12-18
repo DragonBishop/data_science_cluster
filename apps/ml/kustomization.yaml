@@ -3,3 +3,4 @@ kind: Kustomization
 resources:
   - ml-credentials.yaml
   - ml-networkpolicy.yaml
+  - ml-test-pipeline.yaml

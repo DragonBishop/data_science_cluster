@@ -1,15 +1,25 @@
 #!/usr/bin/env bash
 #
 # tekton-run.sh: Starts a PipelineRun, prints its logs and returns its result.
-# Usage: tekton-run.sh core-test [revision] | code-quality <revision> | image-build <repository> [image...]
+# Usage: tekton-run.sh core-test [revision] | code-quality <revision> | image-build <repository> [image...] | flows-test | ml-test
 #
 set -euo pipefail
 
 namespace=tekton-ci
 
 usage() {
-  echo 'Usage: tekton-run.sh core-test [revision] | code-quality <revision> | image-build <repository> [image...]' >&2
+  echo 'Usage: tekton-run.sh core-test [revision] | code-quality <revision> | image-build <repository> [image...] | flows-test | ml-test' >&2
   exit 2
+}
+
+read_workspace_size() {
+  local size
+  size=$(kubectl get configmap cluster-config -n flux-system -o jsonpath='{.data.TEKTON_SOURCE_WORKSPACE_SIZE}')
+  if [[ ! "$size" =~ ^[0-9]+(Ki|Mi|Gi|Ti|Pi|Ei)?$ ]]; then
+    echo 'cluster-config has an invalid TEKTON_SOURCE_WORKSPACE_SIZE' >&2
+    return 1
+  fi
+  printf '%s' "$size"
 }
 
 create_core_test() {
@@ -46,11 +56,7 @@ create_code_quality() {
   fi
 
   local workspace_size
-  workspace_size=$(kubectl get configmap cluster-config -n flux-system -o jsonpath='{.data.TEKTON_SOURCE_WORKSPACE_SIZE}')
-  if [[ ! "$workspace_size" =~ ^[0-9]+(Ki|Mi|Gi|Ti|Pi|Ei)?$ ]]; then
-    echo 'cluster-config has an invalid TEKTON_SOURCE_WORKSPACE_SIZE' >&2
-    return 1
-  fi
+  workspace_size=$(read_workspace_size) || return 1
 
   kubectl create -f - -o jsonpath='{.metadata.name}' <<EOF
 apiVersion: tekton.dev/v1
@@ -91,6 +97,8 @@ create_image_build() {
     fi
     images+="\"$image\", "
   done
+  local workspace_size
+  workspace_size=$(read_workspace_size) || return 1
 
   kubectl create -f - -o jsonpath='{.metadata.name}' <<EOF
 apiVersion: tekton.dev/v1
@@ -127,7 +135,24 @@ spec:
           accessModes: [ReadWriteOnce]
           resources:
             requests:
-              storage: 1Gi
+              storage: "${workspace_size}"
+EOF
+}
+
+# Runs in the module's namespace as its ServiceAccount
+create_module_test() {
+  [[ $# -eq 0 ]] || usage
+  kubectl create -f - -o jsonpath='{.metadata.name}' <<EOF
+apiVersion: tekton.dev/v1
+kind: PipelineRun
+metadata:
+  generateName: ${namespace}-test-
+  namespace: ${namespace}
+spec:
+  pipelineRef:
+    name: ${namespace}-test
+  taskRunTemplate:
+    serviceAccountName: ${namespace}
 EOF
 }
 
@@ -177,6 +202,10 @@ main() {
     core-test) run_name=$(create_core_test "${@:2}") ;;
     code-quality) run_name=$(create_code_quality "${@:2}") ;;
     image-build) run_name=$(create_image_build "${@:2}") ;;
+    flows-test | ml-test)
+      namespace=${1%-test}
+      run_name=$(create_module_test "${@:2}")
+      ;;
     *) usage ;;
   esac
 
