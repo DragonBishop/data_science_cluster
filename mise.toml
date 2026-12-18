@@ -98,11 +98,11 @@ run = 'flux reconcile kustomization "$usage_name" -n flux-system --with-source'
 
 [tasks.core-test]
 description = "Start core-test through the Kubernetes API and return its result"
-run = "./src/bash/tekton-run.sh core-test"
+run = "python3 src/data_science_cluster/tekton_run.py core-test"
 
 [tasks.image-build]
 description = "Build a repository's images, or only the images named after it, and return the result"
-run = "./src/bash/tekton-run.sh image-build"
+run = "python3 src/data_science_cluster/tekton_run.py image-build"
 
 # --- Modules --------------------------------------------------------------
 
