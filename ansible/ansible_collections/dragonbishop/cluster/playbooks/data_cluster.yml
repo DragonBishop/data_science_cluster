@@ -28,4 +28,5 @@
     - { role: dragonbishop.cluster.spire, tags: [spire] }
     - { role: dragonbishop.cluster.flux, tags: [flux] }
     - { role: dragonbishop.cluster.zot_mirror, tags: [flux] }
+    - { role: dragonbishop.cluster.module_hostnames, tags: [flux] }
     - { role: dragonbishop.cluster.core_test, tags: [flux], when: not flux_ci_managed_tests }

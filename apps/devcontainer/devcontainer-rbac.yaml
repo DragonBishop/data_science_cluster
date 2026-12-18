@@ -56,9 +56,10 @@ rules:
   - apiGroups: [barmancloud.cnpg.io]
     resources: [objectstores]
     verbs: [get]
+  # kubectl cnpg status reads each instance through the proxy
   - apiGroups: [""]
-    resources: [pods/exec, pods/proxy]
-    verbs: [create]
+    resources: [pods/proxy]
+    verbs: [get]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding

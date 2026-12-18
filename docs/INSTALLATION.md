@@ -376,7 +376,7 @@ Your copy's GitHub Actions workflows use GitHub Apps too. Each workflow reads it
 
 | Workflow | App | Repository permissions | Repository secrets |
 | --- | --- | --- | --- |
-| `e2e-ubuntu.yml`, `e2e-fedora.yml` and `e2e-arch.yml` bootstrap a cluster on a runner | Your Flux App | Contents: Read-only | `FLUX_GITHUB_APP_ID`, `FLUX_GITHUB_APP_INSTALLATION_ID`, `FLUX_GITHUB_APP_PRIVATE_KEY` (the `.pem` contents) |
+| `tests.yml`'s `e2e` jobs bootstrap a cluster on a runner | Your Flux App | Contents: Read-only | `FLUX_GITHUB_APP_ID`, `FLUX_GITHUB_APP_INSTALLATION_ID`, `FLUX_GITHUB_APP_PRIVATE_KEY` (the `.pem` contents) |
 | `release.yml` opens release-please's release pull requests | A second App you create the same way as the Flux App | Contents: Read and write, Issues: Read and write, Pull requests: Read and write | `RELEASE_PLEASE_APP_CLIENT_ID` (the **Client ID** on the App's page), `RELEASE_PLEASE_APP_PRIVATE_KEY` (the `.pem` contents) |
 | `semgrep.yml` runs `semgrep ci` | Semgrep's hosted App, installed when you add your copy at semgrep.dev | Set by Semgrep's onboarding | `SEMGREP_APP_TOKEN` (an API token from semgrep.dev) |
 
@@ -561,6 +561,8 @@ spec:
 The GitHub Actions `devcontainer` workflow separately publishes the cluster devcontainer to `ghcr.io/dragonbishop/data-science-cluster-devcontainer` with a content-hash tag and `latest`. Workstations pull that image from GHCR. Both builds use `.devcontainer/cluster/Dockerfile`.
 
 ### Use the cluster devcontainer
+
+Use the cluster devcontainer to write and test [ETL/ELT data flows](FLOWS.md#etlelt-data-flows). The flows module schedules them on Prefect.
 
 `just devcontainer start` creates a persistent workspace at `DEVCONTAINER_HOST_PATH` and starts Pod `devcontainer`. Use `kubectl logs -n devcontainer devcontainer -f` to get the VS Code tunnel login code. Its shells are logged in to `data_science`, and the `.venv` holds dlt, Prefect and dbt. `just devcontainer stop` removes the Pod and asks whether to delete the workspace. Deleting it removes the PV, PVC, and files. The kubelet removes old images according to `KUBELET_IMAGE_MAXIMUM_GC_AGE`. The [Cluster API Reference](CLUSTER_API.md#tekton-commands-and-permissions) documents the devcontainer's Tekton CLI and permissions.
 

@@ -11,6 +11,8 @@ data:
   ALLOY_STORAGE_SIZE: "1Gi"
   CNPG_BACKUP_BUCKET: "cnpg-backups"
   DEVCONTAINER_HOST_PATH: "/var/lib/data-cluster/devcontainer"
+  # The devcontainer's own filesystem and /tmp, outside its workspace
+  DEVCONTAINER_EPHEMERAL_STORAGE_LIMIT: "20Gi"
   DEVCONTAINER_STORAGE_SIZE: "20Gi"
   IMAGE_BUILD_STORAGE_SIZE: "20Gi"
   LOKI_BUCKET: "loki"

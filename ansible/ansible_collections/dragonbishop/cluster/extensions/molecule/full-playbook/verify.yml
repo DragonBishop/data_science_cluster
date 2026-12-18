@@ -295,3 +295,13 @@
       vars:
         spire_bundle_roots: >-
           {{ spire_bundle.stdout | regex_findall(certificate_pattern) | map('trim') | sort }}
+
+    - name: Resolve Prefect's hostname
+      ansible.builtin.command: "getent hosts prefect.{{ live_cluster_config.resources[0].data.INTERNAL_DOMAIN }}"
+      register: prefect_hostname
+      changed_when: false
+
+    - name: It should point Prefect at the Gateway
+      ansible.builtin.assert:
+        that: prefect_hostname.stdout.split()[0] == live_cluster_config.resources[0].data.GATEWAY_IP
+        fail_msg: Prefect does not resolve to the Gateway

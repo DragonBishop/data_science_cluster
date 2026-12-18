@@ -137,7 +137,7 @@ remove_application_trust() {
 
 remove_gateway_hosts() {
     echo "🧹 Removing the Gateway hostnames from /etc/hosts..."
-    sudo sed -i '/^# BEGIN data-science-cluster Gateway hostnames$/,/^# END data-science-cluster Gateway hostnames$/d; / # data-science-cluster-zot$/d' /etc/hosts
+    sudo sed -i '/^# BEGIN data-science-cluster Gateway hostnames$/,/^# END data-science-cluster Gateway hostnames$/d; / # data-science-cluster-zot$/d; / # data-science-cluster-modules$/d' /etc/hosts
 }
 
 remove_inotify_limits() {

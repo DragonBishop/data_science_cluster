@@ -88,7 +88,7 @@ Both modules are off until you turn them on.
 
 | Signature | Effect and execution context | Required dependencies | Optional dependencies / alternatives |
 | --- | --- | --- | --- |
-| `just flows <on\|off\|test>` | Turn the flows module on or off, or run its test. It runs ETL/ELT data flows on Prefect. Turning it off keeps its database. | `python3`, `kubectl`, authorized Kubernetes credentials | — |
+| `just flows <on\|off\|test>` | Turn the [flows module](FLOWS.md#etlelt-data-flows) on or off, or run its test. It runs ETL/ELT data flows. Turning it off keeps its database. | `python3`, `kubectl`, authorized Kubernetes credentials | — |
 | `just ml <on\|off\|test>` | Turn the ML module on or off, or run its test. Turning it off keeps its database and bucket. | `python3`, `kubectl`, authorized Kubernetes credentials | — |
 
 ### In-cluster commands and UI links
@@ -319,6 +319,7 @@ The CNPG plugin exposes interactive status, psql, and backup commands:
 | `seaweedfs` | `https://localhost:12003/` | SeaweedFS admin UI. Requires the bootstrap admin password. |
 | `grafana` | `https://grafana.<INTERNAL_DOMAIN>/` | Grafana dashboards, alerts, and Loki log queries. Requires Grafana login. |
 | `zot` | `https://zot.<INTERNAL_DOMAIN>/` | Zot registry UI. Read access is unauthenticated. |
+| `prefect` | `https://prefect.<INTERNAL_DOMAIN>/` | Prefect UI while the flows module is on. Requires the [Prefect login](FLOWS.md#turn-on-the-flows-module). |
 | PostgreSQL | `127.0.0.1:5432` | Database connection through the workstation redirect. Client CA: `.local/postgres/ca.crt`. |
 
 In-cluster applications connect through Service DNS and mounted CAs. [Access Policy](ACCESSPOLICY.md#connecting-through-pgbouncer) provides database connection details and credentials. [Network Policy](NETWORKPOLICY.md) documents service and network-policy endpoints.

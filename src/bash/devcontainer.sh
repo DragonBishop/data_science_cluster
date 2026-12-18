@@ -36,6 +36,9 @@ spec:
   accessModes:
     - ReadWriteOnce
   persistentVolumeReclaimPolicy: Retain
+  claimRef:
+    name: devcontainer-workspace
+    namespace: devcontainer
   storageClassName: ""
   hostPath:
     path: ${host_path}
@@ -60,10 +63,10 @@ EOF
 }
 
 create_pod() {
-    local settings internal_domain database cpu_request memory_request memory_limit image
+    local settings internal_domain database cpu_request memory_request memory_limit storage_limit image
     settings=$(kubectl get configmap cluster-config -n flux-system \
-        -o 'jsonpath={.data.INTERNAL_DOMAIN} {.data.DATA_SCIENCE_DB_NAME} {.data.DEVCONTAINER_CPU_REQUEST} {.data.DEVCONTAINER_MEM_REQUEST} {.data.DEVCONTAINER_MEM_LIMIT}')
-    read -r internal_domain database cpu_request memory_request memory_limit <<< "$settings"
+        -o 'jsonpath={.data.INTERNAL_DOMAIN} {.data.DATA_SCIENCE_DB_NAME} {.data.DEVCONTAINER_CPU_REQUEST} {.data.DEVCONTAINER_MEM_REQUEST} {.data.DEVCONTAINER_MEM_LIMIT} {.data.DEVCONTAINER_EPHEMERAL_STORAGE_LIMIT}')
+    read -r internal_domain database cpu_request memory_request memory_limit storage_limit <<< "$settings"
     image="zot.${internal_domain}/images/cluster-devcontainer:latest"
     kubectl create -f - <<EOF
 apiVersion: v1
@@ -118,6 +121,7 @@ spec:
           memory: ${memory_request}
         limits:
           memory: ${memory_limit}
+          ephemeral-storage: ${storage_limit}
       securityContext:
         allowPrivilegeEscalation: false
         capabilities:

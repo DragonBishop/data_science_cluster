@@ -35,9 +35,12 @@ RUN awk '/^  [A-Z0-9_]+: / { key = $1; sub(/:$/, "", key); value = $2; gsub(/"/,
 COPY src/bash/install-tools.sh /tmp/install-tools.sh
 RUN chmod 0755 /tmp/install-tools.sh && /tmp/install-tools.sh cluster
 
-# VS Code CLI, for `code tunnel`.
+# VS Code CLI 1.151.0, for `code tunnel`
+ARG VSCODE_CLI_COMMIT=b0a88f1ae0e77a6c2f8c67a67ff4f514ab307a97
+ARG VSCODE_CLI_SHA256=94b815721046f50652243949b6df7b2236ac721bdbcece093f83c2c7122a9456
 RUN curl -LsSfo /tmp/vscode_cli.tar.gz \
-      "https://code.visualstudio.com/sha/download?build=stable&os=cli-alpine-x64" \
+      "https://vscode.download.prss.microsoft.com/dbazure/download/stable/${VSCODE_CLI_COMMIT}/vscode_cli_alpine_x64_cli.tar.gz" \
+ && echo "${VSCODE_CLI_SHA256}  /tmp/vscode_cli.tar.gz" | sha256sum -c - \
  && tar -xzf /tmp/vscode_cli.tar.gz -C /usr/local/bin \
  && rm /tmp/vscode_cli.tar.gz \
  && code --version

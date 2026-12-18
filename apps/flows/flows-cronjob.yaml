@@ -1,0 +1,77 @@
+# just flows test starts a Job from this
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: flows-test
+  namespace: flows
+spec:
+  suspend: true
+  schedule: "0 0 1 1 *"
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 300
+      ttlSecondsAfterFinished: 3600
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: flows-test
+            data-cluster/postgres-client: "true"
+        spec:
+          serviceAccountName: flows
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+            runAsGroup: 65532
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: flows-test
+              image: zot.${INTERNAL_DOMAIN}/images/flows:latest
+              command: [python, flows_test.py]
+              envFrom:
+                - configMapRef:
+                    name: flows-env
+                - secretRef:
+                    name: flows-test
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: [ALL]
+              resources:
+                requests:
+                  cpu: ${FLOWS_TEST_CPU_REQUEST}
+                  memory: ${FLOWS_TEST_MEM_REQUEST}
+                limits:
+                  cpu: ${FLOWS_TEST_CPU_LIMIT}
+                  memory: ${FLOWS_TEST_MEM_LIMIT}
+              volumeMounts:
+                # Creates Secret flows-test
+                - name: credentials
+                  mountPath: /credentials
+                  readOnly: true
+                - name: postgres-ca
+                  mountPath: /etc/postgres-ca
+                  readOnly: true
+                - name: openbao-root-ca
+                  mountPath: /etc/openbao-root-ca
+                  readOnly: true
+                - name: tmp
+                  mountPath: /tmp
+          volumes:
+            - name: credentials
+              csi:
+                driver: secrets-store.csi.k8s.io
+                readOnly: true
+                volumeAttributes:
+                  secretProviderClass: flows-test
+            - name: postgres-ca
+              configMap:
+                name: postgres-ca
+            - name: openbao-root-ca
+              configMap:
+                name: openbao-root-ca
+            - name: tmp
+              emptyDir: {}

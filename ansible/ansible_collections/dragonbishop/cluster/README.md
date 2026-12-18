@@ -30,6 +30,7 @@ The playbook runs them in this order.
 | `spire` | Installs SPIRE, whose CA OpenBao's PKI root signs. The Flux controllers then have identities when they start. |
 | `flux` | Installs Flux, its Git credentials and the network policy Flux needs to fetch its first source. |
 | `zot_mirror` | Tagged `flux`. Waits for Flux to deploy Zot, then configures k3s's containerd to mirror docker.io, ghcr.io, quay.io and registry.k8s.io through `zot.${INTERNAL_DOMAIN}`. |
+| `module_hostnames` | Tagged `flux`. Points `prefect.${INTERNAL_DOMAIN}` at the Gateway in `/etc/hosts`. |
 | `core_test` | Tagged `flux`. Runs a `core-test` PipelineRun on what Flux applied and fails when the run fails. Skipped when `FLUX_CI_MANAGED_TESTS` is true. |
 | `trust_rotation` | Moves the cluster onto the PKI generations `terraform/openbao` declares. With two live roots it activates a SPIRE CA from the newest, reissues every certificate an OpenBao issuer signed, and restarts every workload and PostgreSQL. With one live root it revokes the old root in SPIRE's bundle and restarts them again. |
 
@@ -76,7 +77,7 @@ uv run ansible-playbook dragonbishop.cluster.trust_rotation --ask-become-pass
 
 `just trust-rotate` applies `terraform/openbao` with the `opentofu` role, then runs the `trust_rotation` and `core_test` roles. The `zot_mirror` and `workstation_trust` roles run only when a new generation rolls out ([Access Policy: Rotate PKI generations](https://github.com/DragonBishop/data_science_cluster/blob/main/docs/ACCESSPOLICY.md#rotate-pki-generations)).
 
-Each role has its own tag, except `zot_mirror` and `core_test`, which carry `flux`. `opentofu` also carries `openbao`:
+Each role has its own tag, except `zot_mirror`, `module_hostnames` and `core_test`, which carry `flux`. `opentofu` also carries `openbao`:
 
 ```bash
 just bootstrap --tags opentofu
@@ -124,6 +125,7 @@ The role defaults:
 * `PROMETHEUS_HOST_PATH` and `ALERTMANAGER_HOST_PATH` default to `/var/lib/data-cluster/prometheus` and `/var/lib/data-cluster/alertmanager`. The playbook prepares both paths and the database subdirectories with ownership `1000:2000`.
 * `/etc/rancher/k3s/zot-ca.crt`: the `pki_desktop` CA, written by the `zot_mirror` role for containerd to verify the Zot Gateway hostname.
 * `/etc/hosts` entry for `zot.${INTERNAL_DOMAIN}` → `GATEWAY_IP`, written by the `zot_mirror` role.
+* `/etc/hosts` entry for `prefect.${INTERNAL_DOMAIN}` → `GATEWAY_IP`, written by the `module_hostnames` role.
 * `/etc/sysctl.d/99-zz-data-science-cluster-inotify.conf`: the inotify limits k3s and its pods share.
 * From `workstation_trust`: the `data-science-cluster-*.crt` system anchors, both CAs in the user's NSS database, the Flatpak Firefox `policies.json`, the `/etc/hosts` block of Gateway hostnames, and `.local/postgres/ca.crt`.
 * `/etc/rancher/k3s/certs.d/<registry>/hosts.toml` for docker.io, ghcr.io, quay.io and registry.k8s.io: containerd mirror config pointing each at `zot.${INTERNAL_DOMAIN}`, written by the `zot_mirror` role.
@@ -161,7 +163,7 @@ The unit scenarios share one podman container, which `default` creates and destr
 molecule test --all --exclude full-playbook
 ```
 
-`full-playbook` provisions the machine it runs on, and the repository's `e2e-ubuntu.yml`, `e2e-fedora.yml` and `e2e-arch.yml` workflows run it on throwaway GitHub runners after `tests.yml` passes. Lint the collection from the repository root:
+`full-playbook` provisions the machine it runs on, and the repository's `tests.yml` runs it in its `e2e` jobs on throwaway GitHub runners on Ubuntu, Fedora and Arch after the unit and integration tests pass. Lint the collection from the repository root:
 
 ```bash
 uv run ansible-lint --offline ansible/ansible_collections/dragonbishop/cluster
@@ -208,6 +210,7 @@ uv run ansible-lint --offline ansible/ansible_collections/dragonbishop/cluster
     ├── core_test/
     ├── flux/
     ├── k3s/
+    ├── module_hostnames/
     ├── openbao/
     ├── opentofu/
     ├── spire/
@@ -220,11 +223,11 @@ uv run ansible-lint --offline ansible/ansible_collections/dragonbishop/cluster
 ## File Descriptions
 
 * **`galaxy.yml`**: Collection metadata. Declares `ansible.posix`, `kubernetes.core` and `cloud.terraform` as Galaxy dependencies and links `README.md`, `.ansible-lint`, `LICENSE` and `CHANGELOG.md` as collection-level files.
-* **`playbooks/data_cluster.yml`**: The bootstrap playbook, run as `ansible-playbook dragonbishop.cluster.data_cluster` on the implicit localhost. Runs roles in order: `k3s` → `cilium` → `cert_manager` → `trust_manager` → `openbao` → `opentofu` → `spire` → `flux` → `zot_mirror` → `core_test`. Each role installs a release before Flux exists; Flux adopts it on first reconcile. The credentials print last, even after a failure. On a pull request branch, Ansible waits for the Trigger's `core-test-<sha>` run when it started first.
+* **`playbooks/data_cluster.yml`**: The bootstrap playbook, run as `ansible-playbook dragonbishop.cluster.data_cluster` on the implicit localhost. Runs roles in order: `k3s` → `cilium` → `cert_manager` → `trust_manager` → `openbao` → `opentofu` → `spire` → `flux` → `zot_mirror` → `module_hostnames` → `core_test`. Each role installs a release before Flux exists; Flux adopts it on first reconcile. The credentials print last, even after a failure. On a pull request branch, Ansible waits for the Trigger's `core-test-<sha>` run when it started first.
 * **`playbooks/trust_rotation.yml`**: The PKI rotation (`just trust-rotate`): the `opentofu` role, the `trust_rotation` role, the `zot_mirror` role during a rollout, the `core_test` role, then the `workstation_trust` role during a rollout.
 * **`playbooks/workstation_trust.yml`**: The optional workstation playbook (`just workstation-trust`). It runs the `workstation_trust` role.
 * **`playbooks/group_vars/all/`**: Variables Ansible loads beside the playbook. One file per `infrastructure/cluster-config/` fragment (`certificates.yml`, `cpu_memory.yml`, `networking.yml`, `replicas.yml`, `retention.yml`, `storage.yml`, `versions.yml`) lists the keys Ansible uses from it, lowercased. `ansible.yml` holds Ansible-only values and merges the fragments.
-* **`roles/`**: The twelve roles. Each role's `tasks/main.yml` imports named task files. Each role that installs a chart renders its values with `flux envsubst --strict` in `tasks/render.yml`.
+* **`roles/`**: The thirteen roles. Each role's `tasks/main.yml` imports named task files. Each role that installs a chart renders its values with `flux envsubst --strict` in `tasks/render.yml`.
   * **`zot_mirror/tasks/main.yml`** (tagged `flux`): Runs after Flux deploys Zot. Configures k3s's containerd to mirror docker.io, ghcr.io, quay.io and registry.k8s.io through `zot.${INTERNAL_DOMAIN}`, and to pull images named `zot.${INTERNAL_DOMAIN}/...`, such as `images/**`, trusting the Gateway's CA.
   * **`k3s/tasks/inotify.yml`**: Raises the host's inotify limits, which k3s and its pods share.
   * **`k3s/tasks/kubeconfig.yml`**: Waits for k3s to write `~/.kube/k3s.yaml`, then copies it to `~/.kube/config`.
@@ -244,7 +247,7 @@ uv run ansible-lint --offline ansible/ansible_collections/dragonbishop/cluster
     * **`tasks/vscode_trust.yml`**: Installs or removes both CAs in the NSS database VS Code reads.
     * **`tasks/firefox.yml`**: Writes or removes the Flatpak Firefox policy.
     * **`tasks/gateway_hosts.yml`**: Waits for every Flux Kustomization, then points each HTTPRoute hostname at `GATEWAY_IP` in one `/etc/hosts` block.
-* **`extensions/molecule/`**: The Molecule scenarios. `config.yml` holds shared settings. `default/` creates and destroys the shared podman container. `molecule test --all --exclude full-playbook` runs the unit scenarios. `full-playbook/` runs the whole playbook for the bootstrap jobs in `tests.yml`. Its `verify.yml` checks the Cilium values Flux applies, the PKI chain, cert-manager token grants, WAL archiving and Gateway routing. Its `side_effect.yml` verifies static seal-key recovery, then adds a PKI generation, runs `trust_rotation.yml`, removes the old generation and runs it again.
+* **`extensions/molecule/`**: The Molecule scenarios. `config.yml` holds shared settings. `default/` creates and destroys the shared podman container. `molecule test --all --exclude full-playbook` runs the unit scenarios. `full-playbook/` runs the whole playbook for `tests.yml`'s `e2e` jobs. Its `verify.yml` checks the Cilium values Flux applies, the PKI chain, cert-manager token grants, WAL archiving and Gateway routing. Its `side_effect.yml` verifies static seal-key recovery, then adds a PKI generation, runs `trust_rotation.yml`, removes the old generation and runs it again.
 
 ## License
 

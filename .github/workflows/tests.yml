@@ -1,8 +1,32 @@
 name: tests
 
 on:
-  workflow_dispatch:
   pull_request:
+    paths:
+      - "ansible/**"
+      - "!ansible/ansible_collections/dragonbishop/cluster/galaxy.yml"
+      - "!ansible/ansible_collections/dragonbishop/cluster/CHANGELOG.md"
+      - "apps/**"
+      - "clusters/**"
+      - "images/**"
+      - "infrastructure/**"
+      - "src/**"
+      - "!src/data_science_cluster/__init__.py"
+      - "terraform/**"
+      - "tests/**"
+      - ".devcontainer/**"
+      - ".github/actions/**"
+      - ".github/workflows/tests.yml"
+      - "ansible.cfg"
+      - "pyproject.toml"
+      - "uv.lock"
+  workflow_dispatch:
+    inputs:
+      zap:
+        description: Scan the Ubuntu cluster's web UIs with ZAP after the tests
+        type: boolean
+        default: false
+
 permissions:
   contents: read
 
@@ -11,14 +35,63 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  pr-scope:
-    permissions:
-      contents: read
-      pull-requests: read
-    uses: $/.github/workflows/pr-scope.yml
-  molecule-unit:
-    needs: pr-scope
-    if: ${{ needs.pr-scope.outputs.release-files-only != 'true' }}
+  unit:
+    name: Unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: ".python-version"
+
+      - name: Install the project
+        run: uv sync --all-extras --all-groups --frozen
+
+      - name: Run pytest
+        run: uv run pytest
+
+      - name: Install Bats and promtool
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends bats promtool
+
+      - name: Install the weed release the cluster runs
+        run: |
+          chart_version=$(yq '.data.SEAWEEDFS_VERSION' infrastructure/cluster-config/versions.yaml)
+          weed_version=$(helm show chart seaweedfs --repo https://seaweedfs.github.io/seaweedfs/helm --version "$chart_version" | yq '.appVersion')
+          curl -fsSL "https://github.com/seaweedfs/seaweedfs/releases/download/$weed_version/linux_amd64.tar.gz" | sudo tar -xz -C /usr/local/bin weed
+
+      - name: Run Bats
+        run: bats tests/bats
+
+      - name: Test the Tetragon alerts
+        run: |
+          yq '.spec' infrastructure/tetragon/policies/tetragon-monitors.yaml > tests/prometheus/rules.yaml
+          promtool test rules tests/prometheus/tetragon.yaml
+
+      - name: Read the OpenTofu version the devcontainers pin
+        id: opentofu
+        run: echo "version=$(yq '.data.OPENTOFU_VERSION' infrastructure/cluster-config/devcontainer-versions.yaml)" >> "$GITHUB_OUTPUT"
+
+      - uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
+        with:
+          tofu_version: ${{ steps.opentofu.outputs.version }}
+          tofu_wrapper: false
+
+      - name: Run tofu test
+        working-directory: terraform/openbao
+        run: |
+          tofu init -backend=false
+          tofu validate
+          tofu test -test-directory=../../tests/opentofu
+
+  integration:
+    name: Integration tests
     runs-on: ubuntu-26.04
     env:
       CONTAINER_HOST: unix:///run/podman/podman.sock
@@ -26,110 +99,121 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version-file: ".python-version"
+
       - name: Give the runner user root's podman socket
         run: |
           sudo systemctl start podman.socket
           sudo chmod 0711 /run/podman
           sudo chown "$USER" /run/podman/podman.sock
+
       - run: uv sync --frozen
+
       - run: uv run ansible-galaxy collection install --upgrade -p ansible ansible/ansible_collections/dragonbishop/cluster
-      - name: Run Molecule unit scenarios
+
+      - name: Run the Molecule unit scenarios
         working-directory: ansible/ansible_collections/dragonbishop/cluster
         run: |
           # Shared state stores one config timestamp for all unit scenarios.
           touch -m -r extensions/molecule/default/molecule.yml extensions/molecule/unit-*/molecule.yml
           uv run molecule test --all --exclude full-playbook
-  pytest:
-    needs: pr-scope
-    if: ${{ needs.pr-scope.outputs.release-files-only != 'true' }}
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Install uv
-        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-      - name: "Set up Python"
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version-file: ".python-version"
-      - name: Install the project
-        run: uv sync --all-extras --all-groups --frozen
-      - name: unit tests
-        run: uv run pytest
-  bats:
-    needs: pr-scope
-    if: ${{ needs.pr-scope.outputs.release-files-only != 'true' }}
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - run: sudo apt-get update && sudo apt-get install -y bats
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-      - name: Read the SeaweedFS release the cluster runs
-        id: seaweedfs
-        run: |
-          chart_version=$(yq '.data.SEAWEEDFS_VERSION' infrastructure/cluster-config/versions.yaml)
-          app_version=$(helm show chart seaweedfs --repo https://seaweedfs.github.io/seaweedfs/helm --version "$chart_version" | yq '.appVersion')
-          echo "version=$app_version" >> "$GITHUB_OUTPUT"
-      - name: Install weed
-        env:
-          WEED_VERSION: ${{ steps.seaweedfs.outputs.version }}
-        run: curl -fsSL "https://github.com/seaweedfs/seaweedfs/releases/download/$WEED_VERSION/linux_amd64.tar.gz" | sudo tar -xz -C /usr/local/bin weed
-      - run: bats tests/bats
-  prometheus:
-    needs: pr-scope
-    if: ${{ needs.pr-scope.outputs.release-files-only != 'true' }}
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Test Tetragon alerts
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends promtool
-          yq '.spec' infrastructure/tetragon/policies/tetragon-monitors.yaml > tests/prometheus/rules.yaml
-          promtool test rules tests/prometheus/tetragon.yaml
-  opentofu-unit:
-    needs: pr-scope
-    if: ${{ needs.pr-scope.outputs.release-files-only != 'true' }}
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Read the OpenTofu version the devcontainers pin
-        id: opentofu
-        run: echo "version=$(yq '.data.OPENTOFU_VERSION' infrastructure/cluster-config/devcontainer-versions.yaml)" >> "$GITHUB_OUTPUT"
-      - uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
-        with:
-          tofu_version: ${{ steps.opentofu.outputs.version }}
-          tofu_wrapper: false
-      - run: cd terraform/openbao && tofu init -backend=false && tofu validate && tofu test -test-directory=../../tests/opentofu
 
-  gate-tests:
-    needs: [pr-scope, molecule-unit, pytest, bats, prometheus, opentofu-unit]
-    if: ${{ always() }}
-    permissions: {}
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
+  e2e:
+    name: e2e (${{ matrix.name }})
+    needs: [unit, integration]
+    runs-on: ubuntu-26.04
+    timeout-minutes: ${{ inputs.zap && matrix.name == 'ubuntu' && 360 || 120 }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: ubuntu, on-node: "", repo-dir: . }
+          - { name: fedora, template: fedora-44, on-node: ssh lima-node, repo-dir: repo }
+          - { name: arch, template: archlinux, on-node: ssh lima-node, repo-dir: repo }
     env:
-      RESULTS: ${{ toJSON(needs) }}
-      SKIP: ${{ needs.pr-scope.outputs.release-files-only }}
+      ON_NODE: ${{ matrix.on-node }}
+      REPO_DIR: ${{ matrix.repo-dir }}
     steps:
-      - name: Verify scope and all expected job results
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install the cluster's tools
+        uses: $/.github/actions/cluster-tools
+
+      - name: Start the VM
+        if: matrix.template
+        uses: $/.github/actions/cluster-vm-start
+        with:
+          template: ${{ matrix.template }}
+
+      - name: Install the Fedora VM's packages and start firewalld
+        if: matrix.name == 'fedora'
         run: |
-          expected=success
-          if [[ "$SKIP" == true ]]; then
-            expected=skipped
-          fi
-          jq -e --arg expected "$expected" '
-            .["pr-scope"].result == "success" and
-            (del(.["pr-scope"]) | all(.[]; .result == $expected))
-          ' <<< "$RESULTS"
+          $ON_NODE sudo dnf install --assumeyes rsync firewalld git gnupg2 jq openssl
+          $ON_NODE sudo systemctl enable --now firewalld
+
+      - name: Install the Arch VM's packages
+        if: matrix.name == 'arch'
+        run: $ON_NODE sudo pacman -Syu --needed --noconfirm rsync ufw git gnupg jq openssl
+
+      # pacman -Syu removes the running kernel's modules
+      - name: Reboot the Arch VM into the upgraded kernel
+        if: matrix.name == 'arch'
+        run: limactl stop node && limactl start node
+
+      - name: Turn on ufw in the Arch VM
+        if: matrix.name == 'arch'
+        run: |
+          $ON_NODE sudo ufw allow 22/tcp
+          $ON_NODE sudo systemctl enable --now ufw
+          $ON_NODE sudo ufw --force enable
+
+      - name: Load the VM
+        if: matrix.template
+        uses: $/.github/actions/cluster-vm-load
+
+      - name: Bootstrap and test the cluster
+        uses: $/.github/actions/cluster-test
+        with:
+          flux-github-app-id: ${{ secrets.FLUX_GITHUB_APP_ID }}
+          flux-github-app-installation-id: ${{ secrets.FLUX_GITHUB_APP_INSTALLATION_ID }}
+          flux-github-app-private-key: ${{ secrets.FLUX_GITHUB_APP_PRIVATE_KEY }}
+
+      - name: Turn the flows module on and test it
+        run: |
+          $ON_NODE python3 "$REPO_DIR/src/data_science_cluster/modules.py" flows on
+          $ON_NODE python3 "$REPO_DIR/src/data_science_cluster/modules.py" flows test
+
+      - name: Check that the flows module's data survives turning it off
+        shell: bash
+        run: |
+          $ON_NODE python3 "$REPO_DIR/src/data_science_cluster/modules.py" flows off
+          $ON_NODE python3 "$REPO_DIR/src/data_science_cluster/modules.py" flows on
+          $ON_NODE python3 "$REPO_DIR/src/data_science_cluster/modules.py" flows test | tee "$RUNNER_TEMP/flows-test.log"
+          grep 'rows: 2' "$RUNNER_TEMP/flows-test.log"
+
+      - name: Scan the cluster's web UIs with ZAP
+        if: inputs.zap && matrix.name == 'ubuntu'
+        timeout-minutes: 290
+        continue-on-error: true
+        uses: $/.github/actions/cluster-zap
+
+      - name: Show the cluster's state
+        if: failure() || cancelled()
+        uses: $/.github/actions/cluster-diagnostics
+
+      - name: Show SELinux denials
+        if: (failure() || cancelled()) && matrix.name == 'fedora'
+        run: $ON_NODE sudo journalctl -k --grep=avc --no-pager || true
+
+      - name: Show ufw's rules and blocked packets
+        if: (failure() || cancelled()) && matrix.name == 'arch'
+        run: |
+          $ON_NODE sudo ufw status verbose || true
+          $ON_NODE sudo journalctl -k --grep='UFW BLOCK' --no-pager | tail -n 100

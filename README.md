@@ -2,7 +2,7 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-This repository provisions a self-contained local Kubernetes cluster for data science development, designed to run ETL/ELT pipelines and machine learning workloads on a local workstation. Its core database is PostgreSQL with the PostGIS, pgRouting and pgvector extensions on CloudNativePG, backed by SeaweedFS object storage for database backups. It achieves observability through Loki logs, Prometheus metrics, Grafana visualizations, Tetragon monitoring, and AlertManager alerts. It deploys an in-cluster Zot registry for OCI images.
+This repository provisions a Kubernetes cluster for data science and machine learning on a local workstation. The optional [flows module](docs/FLOWS.md#etlelt-data-flows) runs ETL/ELT data flows. The cluster uses PostgreSQL with the PostGIS, pgRouting and pgvector extensions on CloudNativePG, backed by SeaweedFS object storage for database backups. It achieves observability through Loki logs, Prometheus metrics, Grafana visualizations, Tetragon monitoring, and AlertManager alerts. It deploys an in-cluster Zot registry for OCI images.
 
 The cluster runs production-quality infrastructure on a single node. Ansible bootstraps the host and installs each component in order, then Flux takes over and reconciles every component from this Git repository. Tekton tests the core after every change Flux applies.
 
@@ -13,9 +13,6 @@ Cilium enforces network policy at the eBPF layer, with monitoring provided by Te
 `.devcontainer/` holds two VS Code dev containers. `host/` manages the cluster from the workstation with the pinned CLIs and a read-only kubeconfig. `cluster/` runs ETL/ELT work inside the cluster, reached through a VS Code tunnel.
 
 [![tests](https://github.com/DragonBishop/data_science_cluster/actions/workflows/tests.yml/badge.svg)](https://github.com/DragonBishop/data_science_cluster/actions/workflows/tests.yml)
-[![e2e Ubuntu](https://github.com/DragonBishop/data_science_cluster/actions/workflows/e2e-ubuntu.yml/badge.svg)](https://github.com/DragonBishop/data_science_cluster/actions/workflows/e2e-ubuntu.yml)
-[![e2e Fedora](https://github.com/DragonBishop/data_science_cluster/actions/workflows/e2e-fedora.yml/badge.svg)](https://github.com/DragonBishop/data_science_cluster/actions/workflows/e2e-fedora.yml)
-[![e2e Arch](https://github.com/DragonBishop/data_science_cluster/actions/workflows/e2e-arch.yml/badge.svg)](https://github.com/DragonBishop/data_science_cluster/actions/workflows/e2e-arch.yml)
 
 ## Documentation
 
@@ -23,6 +20,7 @@ Cilium enforces network policy at the eBPF layer, with monitoring provided by Te
 * [Backups and Restore](docs/BACKUPS_RESTORE.md)
 * [Changelog](docs/CHANGELOG.md)
 * [Cluster API Reference](docs/CLUSTER_API.md)
+* [ETL/ELT data flows](docs/FLOWS.md)
 * [Installation](docs/INSTALLATION.md)
 * [License](LICENSE)
 * [Network Policy](docs/NETWORKPOLICY.md)
@@ -163,7 +161,7 @@ The **Tekton Operator** installs **Tekton Pipelines** and **Tekton Triggers**, w
 | Tekton Operator | `v0.82.1` <!-- renovate: datasource=github-releases depName=tektoncd/operator --> | Installs Pipelines, Triggers, the Dashboard and the pruner from one `TektonConfig`. |
 | Tekton Pipelines | `v1.15.5` (via Tekton Operator `v0.82.1` <!-- renovate: datasource=github-releases depName=tektoncd/operator -->) | Cluster-native CI engine with Pipelines/Tasks/PipelineRuns from CRDs. |
 | Tekton Triggers | `v0.37.2` (via Tekton Operator `v0.82.1` <!-- renovate: datasource=github-releases depName=tektoncd/operator -->) | The `flux-events` EventListener turns events from Flux's notification-controller into PipelineRuns. While Flux follows a pull request's branch, each commit it applies starts `core-test`. Each new GitRepository artifact starts `image-build`, and this repository's starts after Flux applies Kustomization `tekton-ci`. |
-| ZAP | Pinned in `.github/actions/cluster-zap/action.yml` | On a manual `e2e-ubuntu` run with the `zap` input checked (`gh workflow run e2e-ubuntu.yml -f zap=true`, after a `tests.yml` run passes on the same commit), the `bootstrap-ubuntu` job runs `.github/actions/cluster-zap/zap-plan.yaml` last, against the cluster it built: a spider, an AJAX spider and an active scan of Grafana (logged in as admin), Zot, OpenBao, the Tekton Dashboard and Hubble UI. The step stops after 290 minutes, a High alert marks the step as failed without failing the job, and the report goes to the job summary. |
+| ZAP | Pinned in `.github/actions/cluster-zap/action.yml` | On a manual `tests.yml` run with the `zap` input checked (`gh workflow run tests.yml -f zap=true`), the Ubuntu `e2e` job runs `.github/actions/cluster-zap/zap-plan.yaml` last, against the cluster it built: a spider, an AJAX spider and an active scan of Grafana (logged in as admin), Zot, OpenBao, the Tekton Dashboard and Hubble UI. The step stops after 290 minutes, a High alert marks the step as failed without failing the job, and the report goes to the job summary. |
 
 ### Observability
 
@@ -220,6 +218,7 @@ The [Cluster API Reference](docs/CLUSTER_API.md) defines recipe arguments, execu
 | Tool | Version / package | Purpose |
 | --- | --- | --- |
 | [DuckDB CLI](https://duckdb.org/docs/stable/clients/cli/overview) | `src/bash/install-tools.sh` pin | Optional local analytical SQL over project data, including Parquet files. |
+| [Prefect and dlt](docs/FLOWS.md#etlelt-data-flows) | `flows` group in `pyproject.toml` | Prefect schedules ETL/ELT data flows. dlt loads data into PostgreSQL. |
 | [dbt](https://docs.getdbt.com/docs/core/installation-overview) | `dbt` group in `pyproject.toml` | Builds SQL models in Postgres. Install it with `uv sync --group dbt` and run it with `uv run --group dbt dbt`. |
 | [fzf](https://junegunn.github.io/fzf/) | `fzf` | Interactive pod picker for `just fuzzypods`. |
 | [bats-core](https://bats-core.readthedocs.io/) | `bats` | Runs the script and `status.py` tests with `just test-bash`. |
