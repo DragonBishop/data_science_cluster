@@ -173,6 +173,7 @@ resource "vault_policy" "devcontainer" {
   name   = "devcontainer-policy"
   policy = <<EOT
 path "database/creds/flows-app-role" { capabilities = ["read"] }
+path "secret/data/mlflow/admin" { capabilities = ["read"] }
 EOT
 }
 
@@ -242,11 +243,29 @@ resource "vault_kubernetes_auth_backend_role" "ml" {
   token_ttl                        = 3600
 }
 
+resource "vault_policy" "model_reader" {
+  name   = "model-reader-policy"
+  policy = <<EOT
+path "secret/data/mlflow/reader" { capabilities = ["read"] }
+EOT
+}
+
+resource "vault_kubernetes_auth_backend_role" "model_reader" {
+  backend                          = vault_auth_backend.kubernetes.path
+  role_name                        = "model-reader-role"
+  bound_service_account_names      = ["model-reader"]
+  bound_service_account_namespaces = ["ml"]
+  audience                         = "openbao"
+  token_policies                   = [vault_policy.model_reader.name]
+  token_ttl                        = 3600
+}
+
 resource "vault_policy" "mlflow" {
   name   = "mlflow-policy"
   policy = <<EOT
 path "database/creds/mlflow-app-role" { capabilities = ["read"] }
 path "seaweedfs/creds/mlflow" { capabilities = ["read"] }
+path "secret/data/mlflow/reader" { capabilities = ["read"] }
 path "secret/data/mlflow/admin" { capabilities = ["read"] }
 EOT
 }

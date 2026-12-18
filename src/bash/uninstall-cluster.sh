@@ -4,8 +4,12 @@
 #
 set -euo pipefail
 
-# shellcheck source=src/bash/cluster-config.sh
-source "$(dirname "${BASH_SOURCE[0]}")/cluster-config.sh"
+# shellcheck source=src/bash/lib/storage-path.sh
+source "$(dirname "${BASH_SOURCE[0]}")/lib/storage-path.sh"
+
+# Outside mise, load the cluster-config values here
+# shellcheck source=/dev/null
+[ -v SEAWEEDFS_HOST_PATH ] || source "$(python3 "$(dirname "${BASH_SOURCE[0]}")/../data_science_cluster/cluster_config.py")"
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 
@@ -23,11 +27,11 @@ select_persistent_storage() {
     local -a paths=() selected=()
     local store key path answer
 
-    echo "Deleting SeaweedFS removes all buckets, including database backups, Loki logs and Zot images." >&2
+    echo "Deleting SeaweedFS removes all buckets, including database backups, MLflow artifacts, Loki logs and Zot images." >&2
     for store in SEAWEEDFS PROMETHEUS ALERTMANAGER LOKI ALLOY DEVCONTAINER; do
         key="${store}_HOST_PATH"
-        if ! path=$(get_cluster_config_value "$key") ||
-            ! is_storage_path "$path" "${paths[@]}"; then
+        path="${!key:-}"
+        if ! is_storage_path "$path" "${paths[@]}"; then
             echo "⚠️  Invalid or overlapping storage path for $key. Preserving persistent data." >&2
             return 0
         fi
@@ -40,24 +44,10 @@ select_persistent_storage() {
     printf '%s\n' "${selected[@]}"
 }
 
-is_storage_path() {
-    local path="$1" other
-    shift
-
-    # Rejects top-level paths, symlinks and parent references
-    [[ $path == /*/*/* && $path != *[[:cntrl:]]* ]] || return 1
-    [[ $path == "$(sudo realpath -m -- "$path")" ]] || return 1
-
-    for other in "$@"; do
-        [[ $path == "$other" || $path == "$other/"* || $other == "$path/"* ]] && return 1
-    done
-    return 0
-}
-
 require_weed() {
     if ! command -v weed >/dev/null; then
         echo "❌ ERROR: weed is missing. It removes this OpenBao's S3 users from the SeaweedFS storage you keep."
-        echo "   Install it as docs/INSTALLATION.md describes, then run 'just uninstall' again."
+        echo "   Install it as docs/INSTALLATION.md describes, then run 'mise teardown' again."
         exit 1
     fi
 }
@@ -162,18 +152,21 @@ clear_terraform_state() {
 
 report_summary() {
     echo "✅ Cluster uninstalled and local state cleared."
-    echo "⚠️  Reboot before 'just bootstrap': Cilium's BPF programs stay attached in the kernel until then."
+    echo "⚠️  Reboot before 'mise provision': Cilium's BPF programs stay attached in the kernel until then."
 }
 
 main() {
-    local storage_to_remove seaweedfs_path keep_seaweedfs=true
+    local storage_to_remove keep_seaweedfs=true
+    local seaweedfs_path="${SEAWEEDFS_HOST_PATH:?}"
     acquire_sudo
     storage_to_remove=$(select_persistent_storage)
-    seaweedfs_path=$(get_cluster_config_value SEAWEEDFS_HOST_PATH)
     if grep -qxF -- "$seaweedfs_path" <<< "$storage_to_remove"; then
         keep_seaweedfs=false
     fi
-    [[ $keep_seaweedfs == false ]] || require_weed
+    if [[ $keep_seaweedfs == true ]]; then
+        require_weed
+        "$REPO_ROOT/src/bash/delete-openbao-s3-users.sh" "$seaweedfs_path" --check
+    fi
 
     uninstall_k3s
     remove_gateway_hosts

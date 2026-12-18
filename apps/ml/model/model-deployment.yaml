@@ -1,0 +1,120 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: ${MODEL_NAME}
+  namespace: ml
+spec:
+  selector:
+    app.kubernetes.io/name: ${MODEL_NAME}
+  ports:
+    - name: https
+      port: 5000
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ${MODEL_NAME}
+  namespace: ml
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: ${MODEL_NAME}
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: ${MODEL_NAME}
+        app.kubernetes.io/component: model
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        - name: credential-watch
+          image: alpine/k8s:${ALPINE_K8S_VERSION}
+          restartPolicy: Always
+          restartPolicyRules:
+            - action: RestartAllContainers
+              exitCodes:
+                operator: In
+                values: [3]
+          command: [bash, -c]
+          args:
+            - |
+              certificate=$(< /tls/tls.crt)
+              while [[ $(< /tls/tls.crt) == "$certificate" ]]; do
+                sleep 60
+              done
+              exit 3
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: ${MLFLOW_CREDENTIAL_WATCH_CPU_REQUEST}
+              memory: ${MLFLOW_CREDENTIAL_WATCH_MEM_REQUEST}
+            limits:
+              cpu: ${MLFLOW_CREDENTIAL_WATCH_CPU_LIMIT}
+              memory: ${MLFLOW_CREDENTIAL_WATCH_MEM_LIMIT}
+          volumeMounts:
+            - name: tls
+              mountPath: /tls
+              readOnly: true
+      containers:
+        - name: model
+          image: zot.${INTERNAL_DOMAIN}/${MODEL_IMAGE}
+          command: [mlflow, models, serve, --model-uri, "${MODEL_URI}", --env-manager, local, --host, 0.0.0.0]
+          env:
+            - name: HOME
+              value: /tmp
+            - name: MLFLOW_DISABLE_TELEMETRY
+              value: "true"
+            # mlflow models serve runs uvicorn, which reads these
+            - name: UVICORN_SSL_CERTFILE
+              value: /tls/tls.crt
+            - name: UVICORN_SSL_KEYFILE
+              value: /tls/tls.key
+          ports:
+            - name: https
+              containerPort: 5000
+          startupProbe:
+            httpGet: &health
+              path: /health
+              port: https
+              scheme: HTTPS
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            httpGet: *health
+          livenessProbe:
+            httpGet: *health
+            timeoutSeconds: 10
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: ${MODEL_CPU_REQUEST}
+              memory: ${MODEL_MEM_REQUEST}
+            limits:
+              cpu: ${MODEL_CPU_LIMIT}
+              memory: ${MODEL_MEM_LIMIT}
+          volumeMounts:
+            - name: tls
+              mountPath: /tls
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tls
+          secret:
+            secretName: ${MODEL_NAME}-tls
+        - name: tmp
+          emptyDir: {}

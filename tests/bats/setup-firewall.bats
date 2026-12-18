@@ -3,16 +3,12 @@
 load test_helper
 
 setup() {
-    REAL_KUBECTL=$(type -P kubectl)
-    export REAL_KUBECTL
+    export_task_env
     isolate_path
     fake_host_commands
     os_release fedora fedora
     fake ip <<'EOF'
 exit 0
-EOF
-    fake kubectl <<'EOF'
-exec "$REAL_KUBECTL" "$@"
 EOF
     # A failing query is a missing rule
     fake firewall-cmd <<'EOF'
@@ -42,6 +38,16 @@ EOF
     assert_call 'firewall-cmd --permanent --policy=k8s-forwarding-out --add-egress-zone=ANY'
     assert_call 'firewall-cmd --permanent --policy=k8s-forwarding-host --add-ingress-zone=HOST'
     assert_call 'firewall-cmd --permanent --policy=k8s-forwarding-host --add-egress-zone=ANY'
+}
+
+@test "the firewall allows the pod network without mise" {
+    local pod_cidr="$POD_CIDR"
+    unset POD_CIDR LAN_INTERFACE
+
+    run "$REPO_ROOT/src/bash/setup-firewall.sh"
+
+    [ "$status" -eq 0 ]
+    assert_call "firewall-cmd --zone=trusted --add-source=$pod_cidr --permanent"
 }
 
 @test "Ubuntu with active ufw receives Gateway, pod, and Cilium rules" {

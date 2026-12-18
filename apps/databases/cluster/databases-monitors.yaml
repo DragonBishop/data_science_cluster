@@ -29,15 +29,22 @@ spec:
   groups:
     - name: postgres-backups
       rules:
+        - alert: PostgresBackupMissing
+          expr: absent(barman_cloud_cloudnative_pg_io_last_available_backup_timestamp{namespace="databases",pod=~"postgres-cluster-[0-9]+"} > 0)
+          for: ${POSTGRES_BACKUP_MAX_AGE_SECONDS}s
+          labels:
+            severity: warning
+          annotations:
+            summary: No successful postgres-cluster backup timestamp is available.
         - alert: PostgresBackupStale
-          expr: time() - max(barman_cloud_cloudnative_pg_io_last_available_backup_timestamp) > ${POSTGRES_BACKUP_MAX_AGE_SECONDS}
+          expr: time() - max(barman_cloud_cloudnative_pg_io_last_available_backup_timestamp{namespace="databases",pod=~"postgres-cluster-[0-9]+"} > 0) > ${POSTGRES_BACKUP_MAX_AGE_SECONDS}
           for: 10m
           labels:
             severity: warning
           annotations:
             summary: The newest postgres-cluster base backup is older than ${POSTGRES_BACKUP_MAX_AGE_SECONDS} seconds.
         - alert: PostgresBackupFailed
-          expr: max(barman_cloud_cloudnative_pg_io_last_failed_backup_timestamp) > max(barman_cloud_cloudnative_pg_io_last_available_backup_timestamp)
+          expr: max(barman_cloud_cloudnative_pg_io_last_failed_backup_timestamp{namespace="databases",pod=~"postgres-cluster-[0-9]+"}) > max(barman_cloud_cloudnative_pg_io_last_available_backup_timestamp{namespace="databases",pod=~"postgres-cluster-[0-9]+"})
           for: 10m
           labels:
             severity: warning

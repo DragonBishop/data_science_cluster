@@ -1,9 +1,10 @@
 ---
 - name: The OpenBao values against the pinned chart
   hosts: molecule
-  gather_facts: true
+  gather_facts: false
   tasks:
-    - name: Render the openbao Helm values
-      ansible.builtin.import_role:
-        name: dragonbishop.cluster.openbao
-        tasks_from: render
+    - name: Compare the bootstrap and Flux values
+      ansible.builtin.import_tasks: ../tasks/compare_helm_values.yml
+      vars:
+        flux_values_file: openbao/server/openbao-values.yaml
+        chart_values: "{{ openbao_values }}"

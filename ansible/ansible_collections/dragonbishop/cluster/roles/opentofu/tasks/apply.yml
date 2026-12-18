@@ -20,5 +20,4 @@
     TF_VAR_loki_bucket: "{{ loki_bucket }}"
     TF_VAR_mlflow_bucket: "{{ mlflow_bucket }}"
     TF_VAR_zot_bucket: "{{ zot_bucket }}"
-  register: opentofu_apply
   no_log: true

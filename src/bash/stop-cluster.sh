@@ -4,6 +4,8 @@
 # Usage: stop-cluster.sh [--force]
 #
 set -uo pipefail
+# shellcheck source=src/bash/lib/scheduled-backups.sh
+source "$(dirname "${BASH_SOURCE[0]}")/lib/scheduled-backups.sh"
 
 CLUSTER_NAME=postgres-cluster
 CLUSTER_NS=databases
@@ -47,26 +49,13 @@ halt() {
     echo "❌ ERROR: $*"
     if [ "$FORCE" = false ]; then
         echo ""
-        echo "   stop-cluster.sh failed, k3s and the database is still running."
+        echo "   Shutdown stopped. Check database and backup status with mise snapshot database."
         echo "   Review warnings, or re-run with --force to force stop"
         echo "   (Monitor PostgreSQL crash-recovery on the next start)."
         exit 1
     fi
     echo "⚠️  --force applied: continuing..."
     echo ""
-}
-
-pause_scheduled_backups() {
-    local scheduled_backups
-    scheduled_backups=$(kubectl get scheduledbackup -n "$CLUSTER_NS" -o name) || scheduled_backups=""
-    [ -n "$scheduled_backups" ] || return 0
-
-    echo "⏸️  Pausing scheduled backups..."
-    local backup
-    for backup in $scheduled_backups; do
-        kubectl patch "$backup" -n "$CLUSTER_NS" --type merge -p '{"spec":{"suspend":true}}' \
-            || echo "   ⚠️  Failed to pause $backup"
-    done
 }
 
 wait_for_hibernation() {
@@ -109,8 +98,11 @@ wait_for_hibernation() {
 # The plugin refuses to hibernate a cluster already set to hibernate
 request_hibernation() {
     local hibernation_annotation
-    hibernation_annotation=$(kubectl get cluster "$CLUSTER_NAME" -n "$CLUSTER_NS" \
-        -o jsonpath='{.metadata.annotations.cnpg\.io/hibernation}')
+    if ! hibernation_annotation=$(kubectl get cluster "$CLUSTER_NAME" -n "$CLUSTER_NS" \
+        -o jsonpath='{.metadata.annotations.cnpg\.io/hibernation}'); then
+        halt "Could not read the hibernation state of $CLUSTER_NAME."
+        return 1
+    fi
     if [[ $hibernation_annotation == on ]]; then
         echo "💤 $CLUSTER_NAME is already set to hibernate."
         return 0
@@ -123,7 +115,7 @@ request_hibernation() {
     fi
 }
 
-attempt_hibernate_databases() {
+hibernate_databases() {
     if ! kubectl get --raw='/readyz' >/dev/null; then
         halt "$CLUSTER_NAME cannot be hibernated, Kubernetes API is unreachable.
    Check: sudo tail -n 50 /var/log/k3s.log   (or: journalctl -u k3s -n 50)"
@@ -139,17 +131,9 @@ attempt_hibernate_databases() {
         return 0
     fi
 
+    set_backup_pause pause || halt "Cannot pause scheduled backups."
     request_hibernation || return 0
-
-    pause_scheduled_backups
     wait_for_hibernation
-}
-
-hibernate_databases() {
-    attempt_hibernate_databases
-    local exit_code=$?
-    echo ""
-    return "$exit_code"
 }
 
 # Pods that outlive a reboot restart with empty CSI mounts

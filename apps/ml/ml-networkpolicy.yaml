@@ -1,0 +1,20 @@
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: model
+  namespace: ml
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/component: model
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: ml
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: devcontainer
+            app.kubernetes.io/name: devcontainer
+      toPorts:
+        - ports:
+            - port: "5000"
+              protocol: TCP

@@ -4,20 +4,21 @@ load test_helper
 
 setup() {
     REAL_WEED=$(type -P weed)
-    REAL_KUBECTL=$(type -P kubectl)
-    export REAL_WEED REAL_KUBECTL
+    export REAL_WEED
     # The script clears files in its own repo
     local repo="$BATS_TEST_TMPDIR/repo"
-    mkdir -p "$repo/src/bash" "$repo/terraform/openbao" "$repo/infrastructure/cluster-config"
-    cp "$BATS_TEST_DIRNAME/../../src/bash/"{uninstall-cluster,cluster-config,delete-openbao-s3-users}.sh "$repo/src/bash/"
-    echo 'resources: [storage.yaml]' > "$repo/infrastructure/cluster-config/kustomization.yaml"
-    printf 'apiVersion: v1\nkind: ConfigMap\nmetadata: {name: cluster-config}\ndata: {SEAWEEDFS_HOST_PATH: "%s"}\n' \
-        "$BATS_TEST_TMPDIR/seaweedfs" > "$repo/infrastructure/cluster-config/storage.yaml"
+    mkdir -p "$repo/src/bash/lib" "$repo/terraform/openbao"
+    cp "$BATS_TEST_DIRNAME/../../src/bash/"{uninstall-cluster,delete-openbao-s3-users}.sh "$repo/src/bash/"
+    cp "$BATS_TEST_DIRNAME/../../src/bash/lib/storage-path.sh" "$repo/src/bash/lib/"
+    export SEAWEEDFS_HOST_PATH="$BATS_TEST_TMPDIR/seaweedfs"
     echo '{}' > "$repo/terraform/openbao/terraform.tfstate"
     TOFU_STATE="$repo/terraform/openbao/terraform.tfstate"
     UNINSTALL="$repo/src/bash/uninstall-cluster.sh"
     SEAWEEDFS_DATA="$BATS_TEST_TMPDIR/seaweedfs/seaweedfs-all-in-one-data"
     export K3S_UNINSTALLER="$BATS_TEST_TMPDIR/k3s-uninstall.sh"
+    mkdir -p "$BATS_TEST_TMPDIR/bin"
+    ln -s "$(type -P timeout)" "$BATS_TEST_TMPDIR/bin/timeout"
+    ln -s "$(type -P flock)" "$BATS_TEST_TMPDIR/bin/flock"
     isolate_path
     # Never runs as root
     fake sudo <<'EOF'
@@ -27,9 +28,6 @@ case "${1:-}" in
     test|stat|kill|"$K3S_UNINSTALLER") exec "$@" ;;
 esac
 exit 0
-EOF
-    fake kubectl <<'EOF'
-exec "$REAL_KUBECTL" "$@"
 EOF
     fake weed <<'EOF'
 exec "$REAL_WEED" "$@"
@@ -70,7 +68,13 @@ stop_seaweedfs() {
     SEAWEEDFS_PID=""
 }
 
+lock_test_ports() {
+    exec 200<"$BATS_TEST_FILENAME"
+    flock 200
+}
+
 keep_storage_with_s3_users() {
+    lock_test_ports
     start_seaweedfs
     weed_shell $'s3.user.create -name vault-old-backups\ns3.user.create -name seaweedfs-admin'
     stop_seaweedfs
@@ -139,4 +143,25 @@ EOF
 
     [ "$status" -ne 0 ]
     [ ! -e "$BATS_TEST_TMPDIR/k3s-uninstalled" ]
+}
+
+@test "an occupied SeaweedFS port leaves k3s and OpenTofu state intact" {
+    lock_test_ports
+    k3s_uninstaller_exits 0
+    mkdir -p "$SEAWEEDFS_DATA"
+    run python3 - "$UNINSTALL" <<'PYTHON'
+import socket
+import subprocess
+import sys
+
+with socket.socket() as listener:
+    listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    listener.bind(("127.0.0.1", 18888))
+    listener.listen()
+    sys.exit(subprocess.run([sys.argv[1]]).returncode)
+PYTHON
+    [ "$status" -ne 0 ]
+    [[ $output == *"SeaweedFS needs port 18888"* ]]
+    [ ! -e "$BATS_TEST_TMPDIR/k3s-uninstalled" ]
+    [ -f "$TOFU_STATE" ]
 }

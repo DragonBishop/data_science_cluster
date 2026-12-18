@@ -49,10 +49,20 @@ spec:
             params:
               - name: repository
                 value: $(tt.params.repository)
+              - name: existing-only
+                value: "true"
             taskRunTemplate:
               serviceAccountName: image-build
               podTemplate:
                 hostUsers: false
+                affinity:
+                  # Images build one at a time
+                  podAntiAffinity:
+                    requiredDuringSchedulingIgnoredDuringExecution:
+                      - topologyKey: kubernetes.io/hostname
+                        labelSelector:
+                          matchLabels:
+                            tekton.dev/pipeline: image-build
                 securityContext:
                   fsGroup: 1000
             workspaces:

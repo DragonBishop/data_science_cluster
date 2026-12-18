@@ -1,0 +1,16 @@
+FROM ghcr.io/astral-sh/uv:0.14.0 AS uv
+
+FROM python:3.14.11-slim
+# The base image's passwd fails the image scan
+RUN sed -i 's|http://|https://|' /etc/apt/sources.list.d/debian.sources \
+ && apt-get update && apt-get install -y --no-install-recommends passwd && rm -rf /var/lib/apt/lists/*
+# pip's vendored setuptools fails the image scan
+RUN pip uninstall --yes pip
+WORKDIR /app
+COPY --chmod=0644 pyproject.toml uv.lock ./
+RUN --mount=type=bind,from=uv,source=/uv,target=/usr/local/bin/uv \
+    uv sync --frozen --only-group mlflow --no-cache --compile-bytecode
+ENV PATH=/app/.venv/bin:$PATH
+ENV HOME=/tmp
+ENV MLFLOW_DISABLE_TELEMETRY="true"
+USER 65532

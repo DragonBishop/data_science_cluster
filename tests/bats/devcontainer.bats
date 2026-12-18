@@ -3,6 +3,7 @@
 load test_helper
 
 setup() {
+    export_task_env
     isolate_path
     # The Pod's phase, as the cluster stores it
     POD="$BATS_TEST_TMPDIR/pod"
@@ -10,7 +11,6 @@ setup() {
 pod="$BATS_TEST_TMPDIR/pod"
 case "$*" in
     get\ pod\ *) [ ! -e "$pod" ] || cat "$pod" ;;
-    get\ configmap\ *) printf 'value value value value' ;;
     delete\ pod\ *) rm -f "$pod" ;;
     create\ *)
         if [ -e "$pod" ]; then
