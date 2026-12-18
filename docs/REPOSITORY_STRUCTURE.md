@@ -124,7 +124,7 @@
 │   ├── flows/                           # Pipelines in the flows module
 │   │   ├── flows-config.yaml
 │   │   ├── flows-credentials.yaml
-│   │   ├── flows-cronjob.yaml
+│   │   ├── flows-test-pipeline.yaml
 │   │   └── kustomization.yaml
 │   ├── ml/                              # Model serving and the ML module test
 │   │   ├── model/                       # Template each served model applies
@@ -136,8 +136,8 @@
 │   │   │   └── registry-deployment.yaml
 │   │   ├── kustomization.yaml
 │   │   ├── ml-credentials.yaml
-│   │   ├── ml-cronjob.yaml
-│   │   └── ml-networkpolicy.yaml
+│   │   ├── ml-networkpolicy.yaml
+│   │   └── ml-test-pipeline.yaml
 │   ├── mlflow/                          # Tracking server in the ML module
 │   │   ├── kustomization.yaml
 │   │   ├── mlflow-config.yaml
@@ -448,16 +448,15 @@
 │   │   ├── scheduled-backups.sh         # Tracks which backups shutdown paused
 │   │   ├── start-cluster.sh             # Boot sequence: API, in-cluster OpenBao check, readiness checks, host CLI check
 │   │   ├── stop-cluster.sh              # Graceful shutdown via CNPG declarative hibernation
-│   │   ├── tekton-run.sh                # Starts a PipelineRun and returns its result
 │   │   └── uninstall-cluster.sh         # Tears down k3s and clears stale local cluster state
 │   └── data_science_cluster/
 │       ├── __init__.py                  # Package version, bumped by release-please
 │       ├── flows_test.py                # Prefect flow that mise flows test runs
 │       ├── image_tag.py                 # Prints an image's content-hash tag
-│       ├── mlflow_test.py               # Checks MLflow's login and artifact storage
 │       ├── modules.py                   # Turns the flows or ML module on or off, or runs its test
 │       ├── openbao_kmip_rotation.py     # Replaces OpenBao's KMIP certificate
-│       └── status.py                    # Flux, Prometheus and PostgreSQL snapshot
+│       ├── status.py                    # Flux, Prometheus and PostgreSQL snapshot
+│       └── tekton_run.py                # Starts a PipelineRun and returns its result
 ├── terraform/                           # OpenTofu module configuring OpenBao's internals
 │   └── openbao/                         # In-cluster OpenBao: KV mount, Kubernetes and cert auth, 2-tier PKI engine, DB and SeaweedFS secrets
 │       ├── .terraform.lock.hcl          # provider versions and checksums tofu init installs
@@ -483,7 +482,6 @@
 │   │   ├── start-cluster.bats           # Checks start, resume, kubeconfig refresh and sealed-OpenBao behavior
 │   │   ├── status.bats                  # Checks status rows, alerts, an unreachable Prometheus and the CNPG report order
 │   │   ├── stop-cluster.bats            # Checks hibernation, drain, force and stop behavior
-│   │   ├── tekton-run.bats              # Checks a PipelineRun's revision and result, and a refused revision
 │   │   ├── uninstall-cluster.bats       # Checks the state an uninstall keeps or removes
 │   │   ├── uninstall-storage.bats       # Checks which storage an uninstall deletes
 │   │   └── test_helper.bash             # Isolates PATH and creates fake host commands
@@ -499,11 +497,12 @@
 │       ├── test_modules.py
 │       ├── test_network_policy.py
 │       ├── test_openbao_credential_output.py
-│       └── test_openbao_kmip_rotation.py
+│       ├── test_openbao_kmip_rotation.py
+│       └── test_tekton_run.py
 ├── .copier-answers.yml                  # Records copier template + answers, for future `copier update`
 ├── .gitattributes
 ├── .gitignore
-├── .pre-commit-config.yaml              # pre-commit/prek hooks, ansible-lint and bats included
+├── .pre-commit-config.yaml              # pre-commit/prek hooks, ansible-lint included
 ├── .python-version
 ├── ansible.cfg                          # Lets Ansible run from the repo root: collections path, quiet implicit localhost
 ├── LICENSE
@@ -545,7 +544,7 @@
   * **`workflows/tests.yml`**: Calls the lint and Semgrep workflows for each pull request. Changes to cluster inputs, tools, workflows or tests also run the cluster tests. Manual runs include all three test stages.
     * **`unit`**: Runs `pytest`, the Bats tests in `tests/bats/` with the `weed` release the cluster runs, the Tetragon and backup alerts with `promtool`, and `tofu validate` and `tofu test` on `terraform/openbao`.
     * **`integration`**: Runs every Molecule unit scenario against root's podman (`molecule test --all --exclude full-playbook`).
-    * **`e2e`**: After lint, Semgrep, unit and integration checks pass, bootstraps the cluster with the Flux GitHub App's `FLUX_GITHUB_APP_*` secrets on Ubuntu 26.04 on the runner, in a Fedora 44 Lima VM with firewalld on, and in an Arch Lima VM upgraded and rebooted with ufw on. Each runs `full-playbook`, `core-test` and `code-quality`, turns the flows and ML modules on and tests them, and checks that their data survives turning them off and on. A manual run with the `zap` input checked scans Ubuntu's web UIs with ZAP. A failed job prints the cluster's state, plus SELinux denials on Fedora and ufw's rules and blocked packets on Arch.
+    * **`e2e`**: After lint, Semgrep, unit and integration checks pass, bootstraps the cluster with the Flux GitHub App's `FLUX_GITHUB_APP_*` secrets on Ubuntu 26.04 on the runner, in a Fedora 44 Lima VM with firewalld on, and in an Arch Lima VM upgraded and rebooted with ufw on. Each runs `full-playbook`, `core-test` and `code-quality`. Ubuntu also builds the `flows` image with `image-build`, tests the flows module and checks that its data survives turning it off and on. A manual run with the `zap` input checked scans Ubuntu's web UIs with ZAP. A failed job prints the cluster's state, plus SELinux denials on Fedora and ufw's rules and blocked packets on Arch.
 
 ### Ansible
 
@@ -584,11 +583,11 @@
 * **`apps/flows/`**: The flows module's pipelines in namespace `flows`.
   * **`flows-config.yaml`**: Sets the Prefect API address, PostgreSQL connection settings and dlt options in ConfigMap `flows-env`.
   * **`flows-credentials.yaml`**: ServiceAccount `flows` for pipelines and SecretProviderClass `flows-test` for the test.
-  * **`flows-cronjob.yaml`**: The suspended CronJob `flows-test` that `mise flows test` uses to create a Job.
+  * **`flows-test-pipeline.yaml`**: Pipeline `flows-test`, which `mise flows test` runs as ServiceAccount `flows`.
 * **`apps/ml/`**: Model serving and the ML module's test in namespace `ml`.
   * **`ml-credentials.yaml`**: The test uses `ml-login`. The `model-reader` ServiceAccount and SecretProviderClass give the registry downloader its own password.
-  * **`ml-cronjob.yaml`**: The suspended CronJob `ml-test` that `mise ml test` uses to create a Job.
   * **`ml-networkpolicy.yaml`**: Admits pods in `ml` and the cluster devcontainer to every served model on port 5000.
+  * **`ml-test-pipeline.yaml`**: Pipeline `ml-test`, which `mise ml test` runs as ServiceAccount `ml`.
   * **`model/`**: The template each `clusters/modules/ml/model-<name>.yaml` applies with its `MODEL_NAME`, `MODEL_URI` and `MODEL_IMAGE`.
     * **`model-deployment.yaml`**: The Service and Deployment that run `mlflow models serve` on the model over HTTPS.
     * **`model-tls.yaml`**: Requests a certificate for `<MODEL_NAME>.ml.svc.cluster.local`.
@@ -671,7 +670,7 @@
   * **`flows/`**: The image the Prefect server and the flows module's test run.
     * **`Containerfile`**: Installs dependency group `flows` from `uv.lock` onto the Python base image and runs as UID 65532.
   * **`mlflow/`**: The image the MLflow server, the ML module's test and models from the MLflow registry run.
-    * **`Containerfile`**: Installs dependency group `mlflow` from `uv.lock` onto the Python base image, copies `mlflow_test.py` and runs as UID 65532.
+    * **`Containerfile`**: Installs dependency group `mlflow` from `uv.lock` onto the Python base image and runs as UID 65532.
   * **`openbao-kmip-rotation/`**: The image CronJob `openbao-kmip-rotation` runs.
     * **`Containerfile`**: Copies `openbao_kmip_rotation.py` onto the Python base image and runs it as UID 65532.
 
@@ -807,7 +806,7 @@
       * **`core-test-rbac.yaml`**: ServiceAccount `core-test`, ClusterRoleBinding `core-test-view`, ClusterRole and binding `core-test-tetragon`, Role and RoleBinding `core-test-role` in `tekton-ci` (probe pods + self-token) and in `databases` (token for `databases-openbao-auth`).
     * **`image-build/`**: The `image-build` Pipeline, its RBAC and Buildah's configuration.
       * **`image-build-config.yaml`**: ConfigMap `image-build-config`: spiffe-helper's one-shot config, and Buildah's `storage.conf` (the `vfs` driver) and `registries.conf` (base images through Zot's pull-through cache).
-      * **`image-build-pipeline.yaml`**: Downloads the GitRepository's artifact with `fetch-artifact`, selects images to build or promote in Zot (`images/<name>` and the cluster devcontainer at the tag `image_tag.py` prints for `flux-system`, `images/<repository>/<name>` at `ref.tag` for any other GitRepository), and runs the `image-build` Task once per planned image.
+      * **`image-build-pipeline.yaml`**: Downloads the GitRepository's artifact with `fetch-artifact`, selects the named images, or all of them, to build or promote in Zot (`images/<name>` and the cluster devcontainer at the tag `image_tag.py` prints for `flux-system`, `images/<repository>/<name>` at `ref.tag` for any other GitRepository), and runs the `image-build` Task once per planned image.
       * **`image-build-rbac.yaml`**: ServiceAccount `image-build` and ClusterRole `image-build-view`, which lets `fetch-artifact` and the plan read GitRepositories.
   * **`tasks/`**: The Tasks that Pipelines share, applied into `tekton-ci` by the `pipelines/` kustomization.
     * **`ca-bundles.yaml`**: Checks every labelled namespace's CA ConfigMaps and the OpenBao, SeaweedFS and Postgres certificates against them, one check per step.
@@ -816,7 +815,7 @@
     * **`fetch-artifact.yaml`**: Downloads a GitRepository's stored artifact from source-controller over SPIFFE mTLS with the pod's SVID, checks the server's `flux-system.metrics.spiffe` name and the artifact's digest, and unpacks it into the `source` workspace.
     * **`fetch-source.yaml`**: Reads a GitRepository's URL and the given Flux revision (or the GitRepository's stored one when none is given) and clones that commit into the `source` workspace with the `git-clone` StepAction, which the git resolver fetches from `tektoncd-catalog/git-clone`. It returns the revision.
     * **`flux-ready.yaml`**: Waits until every Kustomization in `flux-system` has applied a given Flux revision, or GitRepository `flux-system`'s stored revision when none is given, and is Ready.
-    * **`image-build.yaml`**: Builds one planned image, one action per step, in a pod with its own user namespace (`hostUsers: false`). Before fetching any credential it checks the source: Trivy for secrets, Bandit for Python security issues, Trivy for the Containerfile and the Kubernetes manifests, and kubeconform for the manifests' schemas, with Kubernetes and CRDs-catalog schemas. Images from `flux-system` skip the manifest checks, which `code-quality` runs on this repository. It builds from the repository root with rootless Buildah, passing the source's ref and commit as `REPO_REF` and `REPO_SHA`, then Trivy fails the image on a fixed HIGH or CRITICAL vulnerability in its OS or Python packages and on any secret in its files, environment or build history. It pushes the tag to Zot over verified TLS and points `latest` at the same manifest.
+    * **`image-build.yaml`**: Builds one planned image, one action per step, in a pod with its own user namespace (`hostUsers: false`). Before fetching any credential it checks the source: Trivy for secrets, Bandit for Python security issues, Trivy for the Containerfile and the Kubernetes manifests, and kubeconform for the manifests' schemas, with Kubernetes and CRDs-catalog schemas. Images from `flux-system` skip the manifest checks, which `code-quality` runs on this repository. It builds from the repository root with rootless Buildah, passing the source's ref and commit as `REPO_REF` and `REPO_SHA`, then Trivy lists fixed HIGH vulnerabilities in the log and fails the image on a fixed CRITICAL vulnerability or on any secret in its files, environment or build history. It pushes the tag to Zot over verified TLS and points `latest` at the same manifest.
     * **`gateway-tls.yaml`**: Requests an HTTPRoute hostname through Gateway `internal-gateway`, verifying the edge certificate against `openbao-root-ca`, which the desktop intermediate chains to.
     * **`loki-logs.yaml`**: Checks that Loki returns log lines from a given `tekton-ci` pod within 2 minutes, querying over HTTPS verified against `openbao-root-ca`.
     * **`manifests.yaml`**: Builds every Flux Kustomization with kustomize and substitutes `cluster-config` and the Kustomization's own `substitute` values with `flux envsubst --strict`. It validates the result with kubeconform using Kubernetes schemas and the live cluster's CRD schemas. Trivy scans the rendered manifests using `infrastructure/tekton/tasks/.trivyignore.yaml`.
@@ -833,7 +832,7 @@
     * **`alert-pull-request.yaml`**: Alert `pull-request` in `flux-system`, which sends Provider `el-flux-events` each Kustomization apply event that changed objects.
     * **`tekton-triggers-listener.yaml`**: EventListener `flux-events`, which serves HTTPS with `el-flux-events-cert` on Service `el-flux-events` port 8443 and runs Triggers `pull-request` and `image-build`; Secret `el-flux-events-otel`, which holds the path of the CA file that `el-flux-events` verifies Prometheus with, read through `OTEL_EXPORTER_OTLP_CERTIFICATE` because an EventListener's env accepts only Secret references; and Provider `el-flux-events` in `flux-system`, which POSTs Alert `pull-request`'s events to it and verifies its certificate with the `openbao-root-ca` Secret.
     * **`tekton-triggers-rbac.yaml`**: ServiceAccount `el-flux-events`, ClusterRoleBinding `el-flux-events-view` to the built-in `view` ClusterRole for its reads of Triggers objects, and Role and RoleBinding `el-flux-events-role` in `tekton-ci`, which let it create PipelineRuns.
-    * **`trigger-image-build.yaml`**: Trigger `image-build`. It starts PipelineRun `image-build-<name>-<sha12>` for a GitRepository's `NewArtifact` event. For `flux-system` it waits for Kustomization `tekton-ci` to apply the commit. Later events for the same commit find that name taken and start nothing.
+    * **`trigger-image-build.yaml`**: Trigger `image-build`. It starts one PipelineRun per commit, which rebuilds the changed images Zot already has. For `flux-system` it waits for Kustomization `tekton-ci` to apply the commit.
     * **`trigger-pull-request.yaml`**: Trigger `pull-request`. For a Kustomization event that changed objects at a revision on a branch other than `main`, which Flux follows only while a pull request is tested, it starts a `core-test-<sha>` PipelineRun at that revision. Later events for the same commit find that name taken and start nothing.
     * **`tekton-triggers-networkpolicy.yaml`**: `tekton-triggers`' policy file, which admits notification-controller to the EventListener's pod port.
     * **`tekton-triggers-tls.yaml`**: Certificate `el-flux-events-cert` from `openbao-pki-issuer`, the server certificate for the EventListener's Service `el-flux-events.tekton-triggers.svc.cluster.local`.
@@ -861,15 +860,14 @@
     * **`refresh-workstation-kubeconfig.sh`**: Copies k3s's server address and credentials into a workstation kubeconfig and keeps its contexts. It creates the file when it is missing. `start-cluster.sh` and the `k3s` role run it.
     * **`setup-firewall.sh`**: Applies the host firewall rules for Kubernetes and Cilium, with `firewalld` on Fedora/RHEL or `ufw` on Ubuntu/Debian and Arch. `--check` reads the same rules without changing them and names any that are missing.
     * **`scheduled-backups.sh`**: Marks the schedules shutdown pauses so startup resumes only those schedules.
-    * **`start-cluster.sh`**: Starts the k3s systemd unit, waits for the API, refreshes the credentials in `~/.kube/config` from `~/.kube/k3s.yaml` and waits for the node, then uncordons the node so the pods `stop-cluster.sh` drained are replaced with fresh CSI credential mounts. It checks that the in-cluster OpenBao unsealed itself, reactivates hibernated workloads, and runs `kubectl-versions.sh`.
+    * **`start-cluster.sh`**: Starts the k3s systemd unit, waits for the API, refreshes the credentials in `~/.kube/config` from `~/.kube/k3s.yaml` and waits for the node, then uncordons the node so the pods `stop-cluster.sh` drained are replaced with fresh CSI credential mounts. It checks that the in-cluster OpenBao unsealed itself, recreates the pods that lost their credentials in a reboot, reactivates hibernated workloads, and runs `kubectl-versions.sh`.
     * **`stop-cluster.sh`**: Shuts the cluster down gracefully. It hibernates the CNPG cluster declaratively, waits for its pods to terminate, drains the node, and stops the k3s systemd unit. A pod that outlives a reboot would restart on an empty CSI credential directory.
-    * **`tekton-run.sh`**: Creates a `core-test`, `code-quality` or `image-build` PipelineRun, waits for it, prints its pod logs and fails when it fails. `mise core-test`, `mise image-build` and the e2e workflows run it.
     * **`uninstall-cluster.sh`**: Tears down k3s and clears Cilium's persistent host files, the cluster's CA certificates in the system trust store, `.local/openbao` and the `terraform/openbao` state. When SeaweedFS's storage is kept, it runs `delete-openbao-s3-users.sh` on that storage after k3s is gone. It asks for a reboot before reinstalling.
   * **`src/data_science_cluster/__init__.py`**: The project package and its `__version__`, which release-please bumps.
   * **`src/data_science_cluster/image_tag.py`**: Prints the tag of the image in a given folder, a hash of the folder and the repository files its Containerfile or Dockerfile copies. `image-build` and `devcontainer.yml` both tag the cluster devcontainer with it, so the Zot and GHCR copies of one source share a tag.
   * **`src/data_science_cluster/flows_test.py`**: A Prefect flow that loads one row into schema `flows_test` with dlt and prints the row count.
-  * **`src/data_science_cluster/mlflow_test.py`**: Checks authentication and artifact storage, then prints the run count.
-  * **`src/data_science_cluster/modules.py`**: Run by `mise flows` and `mise ml`. `on` applies the Flux Kustomizations in the module's folder under `clusters/modules/` and waits until they are Ready. `off` deletes them, and Flux removes what it installed. `test` runs a Job from the module's test CronJob and prints its log.
+  * **`src/data_science_cluster/modules.py`**: Run by `mise flows` and `mise ml`. `on` applies the Flux Kustomizations in the module's folder under `clusters/modules/` and waits until they are Ready. `off` deletes them, and Flux removes what it installed. `test` runs the module's test Pipeline.
+  * **`src/data_science_cluster/tekton_run.py`**: Creates a `core-test`, `code-quality`, `image-build`, `flows-test` or `ml-test` PipelineRun, waits for it, prints its pod logs and fails when it fails. `mise core-test`, `mise image-build`, `modules.py` and the e2e workflows run it.
   * **`src/data_science_cluster/openbao_kmip_rotation.py`**: Issues a new KMIP certificate from OVHcloud KMS, restarts OpenBao on it, and retires the previous credential by ID once OpenBao unseals. It restores the previous certificate when OpenBao stays sealed. CronJob `openbao-kmip-rotation` runs it.
   * **`src/data_science_cluster/status.py`**: Reports Flux reconciliation, Prometheus alerts, node usage, pod requests, usage and phases, and CloudNativePG status and metrics. Takes section names as optional arguments.
 
@@ -885,7 +883,6 @@
   * **`bats/cluster-config.bats`**: Checks with the real `kubectl` that a patched value is read and that an unknown key fails.
   * **`bats/devcontainer.bats`**: Checks that `start` keeps a running Pod and replaces a failed one, and that `stop` deletes it.
   * **`bats/devcontainer-workspace.bats`**: Checks that a confirmed deletion empties the workspace, and that a declined one or a running devcontainer keeps it.
-  * **`bats/tekton-run.bats`**: Checks that the PipelineRun gets the requested revision, that its result becomes the exit status and that a revision containing YAML creates no PipelineRun.
   * **`bats/dump.bats`**: Runs a copy of `dump.sh` against a fake `kubectl`. It checks that a dump lands in the user's data folder, or in `.local/dumps/` with `--repo`, that an existing destination keeps its contents and that a dump that fails verification leaves no file.
   * **`bats/stop-cluster.bats`**: Checks hibernation, backup suspension, node draining, forced stop, and the already-inactive path.
   * **`bats/start-cluster.bats`**: Checks starting and resuming a hibernated cluster, reporting a sealed OpenBao or an unwritable kubeconfig, and, with the real kubectl, that the kubeconfig refresh keeps a Headlamp name and takes k3s's credentials.
@@ -903,3 +900,4 @@
   * **`python/test_network_policy.py`**: Checks that the rendered network policies admit the connections the manifests need and refuse others.
   * **`python/test_openbao_credential_output.py`**: Checks that the `openbao` role prints new credentials, even when provisioning fails.
   * **`python/test_openbao_kmip_rotation.py`**: Runs `openbao_kmip_rotation.py` against simulated OVHcloud and Kubernetes APIs. It checks that a rotation replaces the certificate, and that a sealed OpenBao or an unsigned certificate leaves the old one in use.
+  * **`python/test_tekton_run.py`**: Runs `tekton_run.py` and `modules.py` against a fake `kubectl`. It checks that a PipelineRun gets the requested revision, images and ServiceAccount, and that its result becomes the exit status.
