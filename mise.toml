@@ -1,0 +1,256 @@
+[vars]
+# The repository holds the collections when the shared folder is absent
+collections = "{% if (env.HOME ~ '/.config/ansible/collections') is exists %}{{ env.HOME }}/.config/ansible/collections{% else %}ansible{% endif %}"
+
+# --- Host setup and bootstrap --------------------------------------------
+
+[tasks.preflight]
+description = "Read-only host readiness check (tooling, gh auth, firewall, reserved IPs)"
+run = "./src/bash/preflight.sh"
+
+[tasks.setup-firewall]
+description = "Configure the host firewall for Kubernetes and Cilium, if preflight reports it"
+run = "./src/bash/setup-firewall.sh"
+
+[tasks.ansible-check]
+description = "Validate the cluster playbook and its roles without connecting to a host"
+run = "uv run ansible-playbook --syntax-check ansible/ansible_collections/dragonbishop/cluster/playbooks/data_cluster.yml"
+
+[tasks.collection-install]
+description = "Install the dragonbishop.cluster collection where the playbooks find it"
+run = "uv run ansible-galaxy collection install --upgrade -p '{{ vars.collections }}' ansible/ansible_collections/dragonbishop/cluster"
+
+[tasks.provision]
+description = "Bootstrap with Ansible, prompting for sudo and passing extra flags to the playbook"
+depends = ["collection-install"]
+run = "uv run ansible-playbook dragonbishop.cluster.data_cluster --ask-become-pass"
+
+[tasks.workstation-trust]
+description = "Trust the cluster's CAs and resolve its Gateway hostnames on this machine"
+depends = ["collection-install"]
+run = "uv run ansible-playbook dragonbishop.cluster.workstation_trust --ask-become-pass"
+
+# --- Cluster session ------------------------------------------------------
+
+[tasks.start]
+description = "Start the cluster"
+run = "./src/bash/start-cluster.sh"
+
+[tasks.snapshot]
+description = "Show the cluster snapshot: flux, alerts, resources, database, or all of them"
+run = "python3 src/data_science_cluster/status.py"
+
+[tasks.gateway-status]
+description = "Show the GatewayClass, shared Gateway and attached HTTP/TCP routes"
+run = [
+  "kubectl get gatewayclass cilium",
+  "kubectl describe gateway internal-gateway -n gateway",
+  "kubectl get httproute,tcproute -A",
+]
+
+# --- Deploy and validate --------------------------------------------------
+
+[tasks.render]
+description = "Render a Flux Kustomization using the committed cluster configuration"
+usage = '''
+arg "<name>" help="Kustomization in clusters/local"
+arg "<path>" help="Folder the Kustomization builds"
+arg "[flags]" var=#true help="Extra flux build flags"
+'''
+run = '''
+#!/usr/bin/env bash
+set -euo pipefail
+eval "flags=(${usage_flags:-})"
+flux build kustomization "$usage_name" --path "./$usage_path" \
+  --kustomization-file "./clusters/local/$usage_name.yaml" "${flags[@]}"
+'''
+
+[tasks.reconcile]
+description = "Trigger a Flux reconciliation (defaults to the root Kustomization)"
+usage = 'arg "[name]" default="flux-system"'
+run = 'flux reconcile kustomization "$usage_name" -n flux-system --with-source'
+
+[tasks.core-test]
+description = "Start core-test through the Kubernetes API and return its result"
+run = "./src/bash/tekton-run.sh core-test"
+
+[tasks.image-build]
+description = "Build a repository's images with image-build and return the result"
+usage = 'arg "<repository>" help="GitRepository in flux-system"'
+run = './src/bash/tekton-run.sh image-build "$usage_repository"'
+
+# --- Modules --------------------------------------------------------------
+
+[tasks.flows]
+description = "Turn the flows module on or off, or run its test"
+usage = 'arg "<action>" { choices "on" "off" "test" }'
+run = 'python3 src/data_science_cluster/modules.py flows "$usage_action"'
+
+[tasks.ml]
+description = "Turn the ML module on or off, or run its test"
+usage = 'arg "<action>" { choices "on" "off" "test" }'
+run = 'python3 src/data_science_cluster/modules.py ml "$usage_action"'
+
+# --- In-cluster tools and access -----------------------------------------
+
+[tasks.devcontainer]
+description = "Start or stop the in-cluster devcontainer, or delete its workspace"
+usage = 'arg "[action]" default="start"'
+run = './src/bash/devcontainer.sh "$usage_action"'
+
+[tasks.fuzzypods]
+description = "Fuzzy-select a pod (all namespaces) and describe it"
+run = "kubectl get pods -A --no-headers | fzf | awk '{print \"-n\", $1, $2}' | xargs kubectl describe pod"
+
+[tasks.hubble]
+description = "Run a Hubble CLI command inside the Cilium agent (defaults to status)"
+run = '''
+#!/usr/bin/env bash
+(($#)) || set -- status
+exec kubectl exec -n kube-system ds/cilium -c cilium-agent -- hubble "$@"
+'''
+
+[tasks.cilium-agent]
+description = "Run the Cilium agent CLI inside its DaemonSet pod"
+run = "kubectl exec -n kube-system ds/cilium -c cilium-agent -- cilium"
+
+[tasks.cilium-dbg]
+description = "Run the Cilium debug CLI inside its DaemonSet pod"
+run = "kubectl exec -n kube-system ds/cilium -c cilium-agent -- cilium-dbg"
+
+[tasks.tetra]
+description = "Run a Tetragon CLI command inside the Tetragon agent (defaults to status)"
+run = '''
+#!/usr/bin/env bash
+(($#)) || set -- status
+exec kubectl exec -n kube-system ds/tetragon -c tetragon -- tetra "$@"
+'''
+
+[tasks.promtool]
+description = "Run a promtool command inside the Prometheus pod (stdin is forwarded)"
+run = "kubectl exec -i -n observability prometheus-kube-prometheus-stack-prometheus-0 -c prometheus -- promtool"
+
+[tasks.amtool]
+description = "Run an amtool command inside the Alertmanager pod"
+run = "kubectl exec -i -n observability alertmanager-kube-prometheus-stack-alertmanager-0 -c alertmanager -- amtool"
+
+[tasks.bao]
+description = "Run the OpenBao CLI in its pod (use bao-shell --login for authenticated sessions)"
+run = "kubectl exec -n openbao openbao-0 -- bao"
+
+[tasks.bao-shell]
+description = "Open a shell in openbao-0, logging in first with --login"
+usage = 'flag "--login" help="Log in to OpenBao before the shell starts"'
+run = '''
+#!/bin/sh
+kubectl exec -it openbao-0 -n openbao -- sh -c '
+  unset BAO_TOKEN
+  if [ "$1" = true ]; then
+    BAO_TOKEN=$(bao login -token-only) || exit
+    export BAO_TOKEN
+  fi
+  exec sh
+' sh "${usage_login:-false}"
+'''
+
+[tasks.weed]
+description = "Run the SeaweedFS CLI in its server pod"
+run = "kubectl exec -i -n seaweedfs deploy/seaweedfs-all-in-one -c seaweedfs -- weed"
+
+[tasks.ui]
+description = "Open a cluster UI and print its URL"
+usage = '''
+arg "<name>" {
+  choices "hubble" "tekton" "openbao" "prometheus" "seaweedfs" "grafana" "zot" "prefect"
+}
+'''
+run = '''
+#!/usr/bin/env bash
+set -euo pipefail
+# The localhost ports match the LocalRedirectPolicies
+case "$usage_name" in
+  hubble) url="https://localhost:12000/" ;;
+  tekton) url="https://localhost:12001/" ;;
+  openbao) url="https://localhost:8210/ui/" ;;
+  prometheus) url="https://localhost:12002/" ;;
+  seaweedfs) url="https://localhost:12003/" ;;
+  *)
+    domain=$(kubectl get configmap cluster-config -n flux-system -o jsonpath='{.data.INTERNAL_DOMAIN}')
+    url="https://$usage_name.$domain/"
+    ;;
+esac
+echo "$url"
+if command -v xdg-open >/dev/null; then
+  xdg-open "$url"
+fi
+'''
+
+# --- Database operations -------------------------------------------------
+
+[tasks.dump]
+description = "Create a custom-format PostgreSQL dump outside the repository"
+run = "./src/bash/dump.sh"
+
+[tasks.backup]
+description = "Back up PostgreSQL to SeaweedFS with Barman Cloud"
+run = "kubectl cnpg backup postgres-cluster -n databases -m plugin --plugin-name barman-cloud.cloudnative-pg.io"
+
+[tasks.pg-dump]
+description = "Run pg_dump in the current primary pod, forwarding stdin and stdout"
+run = '''
+#!/usr/bin/env bash
+set -euo pipefail
+primary=$(kubectl get pods -n databases \
+  -l cnpg.io/cluster=postgres-cluster,cnpg.io/instanceRole=primary \
+  -o jsonpath='{.items[0].metadata.name}')
+kubectl exec -i -n databases "$primary" -c postgres -- pg_dump "$@"
+'''
+
+[tasks.pg-restore]
+description = "Run pg_restore in the current primary pod, forwarding stdin and stdout"
+run = '''
+#!/usr/bin/env bash
+set -euo pipefail
+primary=$(kubectl get pods -n databases \
+  -l cnpg.io/cluster=postgres-cluster,cnpg.io/instanceRole=primary \
+  -o jsonpath='{.items[0].metadata.name}')
+kubectl exec -i -n databases "$primary" -c postgres -- pg_restore "$@"
+'''
+
+# --- Maintenance and teardown --------------------------------------------
+
+[tasks.trust-rotate]
+description = "Apply terraform/openbao's PKI generations and move the cluster onto them"
+depends = ["collection-install"]
+run = "uv run ansible-playbook dragonbishop.cluster.trust_rotation --ask-become-pass"
+
+[tasks.stop]
+description = "Stop the cluster (--force stops k3s even when hibernation isn't confirmed)"
+run = "./src/bash/stop-cluster.sh"
+
+[tasks.teardown]
+description = "Uninstall k3s and clear stale local cluster state (sudo required)"
+run = "./src/bash/uninstall-cluster.sh"
+
+# --- Repository development ----------------------------------------------
+
+[tasks.setup]
+description = "Setup development environment"
+depends = ["packages", "git-setup"]
+
+[tasks.packages]
+description = "Install dependencies"
+run = "uv sync --all-groups --all-extras --locked --inexact"
+
+[tasks.update]
+description = "Update packages and lockfile"
+run = "uv sync -U --all-groups --all-extras --inexact"
+
+[tasks.test-bash]
+description = "Run the bats tests of the bash scripts and status.py"
+run = "bats tests/bats"
+
+[tasks.git-setup]
+description = "Set up pre-commit hooks"
+depends = ["packages"]
+run = ["[ -d .git ] || git init -b main", "uv run prek install"]

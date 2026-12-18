@@ -86,8 +86,8 @@ install_duckdb() {
     install_from_tarball "https://github.com/duckdb/duckdb/releases/download/${DUCKDB_VERSION}/duckdb-cli-linux-amd64.tar.gz" duckdb
 }
 
-install_just_lsp() {
-    install_from_tarball "https://github.com/terror/just-lsp/releases/download/${JUST_LSP_VERSION}/just-lsp-${JUST_LSP_VERSION}-x86_64-unknown-linux-gnu.tar.gz" ./just-lsp
+install_mise() {
+    install_from_tarball "https://github.com/jdx/mise/releases/download/${MISE_VERSION}/mise-${MISE_VERSION}-linux-x64.tar.gz" mise/bin/mise
 }
 
 install_okms() {
@@ -109,8 +109,7 @@ print_runtime_versions() {
     kubectl cnpg version
     flux version --client
     duckdb --version
-    just --version
-    just-lsp --version
+    mise --version
 }
 
 print_host_versions() {
@@ -129,7 +128,7 @@ main() {
     install_cnpg_plugin
     install_flux
     install_duckdb
-    install_just_lsp
+    install_mise
     print_runtime_versions
     [[ $profile == host ]] || return 0
 

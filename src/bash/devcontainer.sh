@@ -159,7 +159,7 @@ print_connect_commands() {
     echo "The devcontainer is running."
     echo "   VS Code tunnel login code: kubectl logs -n devcontainer devcontainer -f"
     echo "   Shell: kubectl exec -it -n devcontainer devcontainer -- bash"
-    echo "   Stop it: just devcontainer stop"
+    echo "   Stop it: mise devcontainer stop"
 }
 
 print_usage() {

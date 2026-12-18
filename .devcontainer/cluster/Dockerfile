@@ -16,7 +16,7 @@ RUN find /etc/apt -type f \( -name '*.sources' -o -name '*.list' \) \
       -exec sed -i 's|http://deb.debian.org|https://deb.debian.org|g; s|http://security.debian.org|https://security.debian.org|g' {} +
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    build-essential git ca-certificates curl just fzf gnupg openssl unzip bats passwd \
+    build-essential git ca-certificates curl fzf gnupg openssl unzip bats passwd \
  && rm -rf /var/lib/apt/lists/*
 
 ENV UV_INSTALL_DIR="/usr/local/bin" \

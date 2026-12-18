@@ -8,7 +8,7 @@ setup() {
     isolate_path
     fake_host_commands
     os_release fedora fedora
-    for tool in git uv just weed logcli k9s okms kubectl-cnpg fzf bats apt-get gh ip tofu; do
+    for tool in git uv mise weed logcli k9s okms kubectl-cnpg fzf bats apt-get gh ip tofu; do
         fake "$tool" <<'EOF'
 exit 0
 EOF

@@ -1,4 +1,4 @@
-# just flows test starts a Job from this
+# mise flows test starts a Job from this
 apiVersion: batch/v1
 kind: CronJob
 metadata:

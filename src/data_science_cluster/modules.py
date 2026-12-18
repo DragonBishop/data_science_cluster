@@ -69,7 +69,7 @@ def wait_for_job(job, namespace):
 def run_test(module):
     """Run the module's test Job, print its log and return whether it passed."""
     if not is_on(module):
-        print(f"❌ {module} is off. Turn it on with 'just {module} on'.")
+        print(f"❌ {module} is off. Turn it on with 'mise {module} on'.")
         return False
 
     job = create_test_job(module)

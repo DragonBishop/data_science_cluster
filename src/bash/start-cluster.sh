@@ -17,7 +17,7 @@ start_k3s_service() {
 
     if ! systemctl cat k3s.service >/dev/null; then
         echo "❌ ERROR: no k3s.service systemd unit found."
-        echo "   Run Ansible playbook: just bootstrap --tags k3s"
+        echo "   Run Ansible playbook: mise provision --tags k3s"
         return 1
     fi
 
@@ -62,7 +62,7 @@ wait_for_node_ready() {
             echo "❌ ERROR: Node not Ready within 5 minutes."
             echo "💡 TROUBLESHOOTING: the node reports Ready once Cilium, its CNI, runs."
             echo "   Check the agent:  kubectl get pods -n kube-system -l k8s-app=cilium"
-            echo "   If Cilium was never installed, install it the way the bootstrap does:  just bootstrap --tags cilium"
+            echo "   If Cilium was never installed, install it the way the bootstrap does:  mise provision --tags cilium"
             return 1
         fi
         echo "   ...still waiting for node... ($((retries * 5))s elapsed)"
