@@ -1,0 +1,78 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ${MODEL_NAME}
+  namespace: ml
+spec:
+  template:
+    spec:
+      serviceAccountName: model-reader
+      initContainers:
+        - name: download
+          image: zot.${INTERNAL_DOMAIN}/images/mlflow:latest
+          command: [python, -c]
+          args:
+            - |
+              import os
+              from pathlib import Path
+
+              from mlflow.artifacts import download_artifacts
+
+              os.environ["MLFLOW_TRACKING_PASSWORD"] = Path("/login/password").read_text()
+              model = download_artifacts(artifact_uri=os.environ["MODEL_URI"], dst_path="/models")
+              current = Path("/models/current")
+              current.unlink(missing_ok=True)
+              current.symlink_to(model)
+          env:
+            - name: MODEL_URI
+              value: "${MODEL_URI}"
+            - name: MLFLOW_TRACKING_URI
+              value: https://mlflow.mlflow.svc.cluster.local:5000
+            - name: MLFLOW_TRACKING_SERVER_CERT_PATH
+              value: /etc/openbao-root-ca/ca.crt
+            - name: MLFLOW_TRACKING_USERNAME
+              value: model-reader
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: ${MODEL_CPU_REQUEST}
+              memory: ${MODEL_MEM_REQUEST}
+            limits:
+              cpu: ${MODEL_CPU_LIMIT}
+              memory: ${MODEL_MEM_LIMIT}
+          volumeMounts:
+            - name: login
+              mountPath: /login
+              readOnly: true
+            - name: openbao-root-ca
+              mountPath: /etc/openbao-root-ca
+              readOnly: true
+            - name: download-tmp
+              mountPath: /tmp
+            - name: models
+              mountPath: /models
+      containers:
+        - name: model
+          command: [mlflow, models, serve, --model-uri, /models/current, --env-manager, local, --host, 0.0.0.0]
+          volumeMounts:
+            - name: models
+              mountPath: /models
+              readOnly: true
+      volumes:
+        - name: models
+          emptyDir: {}
+        - name: download-tmp
+          emptyDir: {}
+        - name: login
+          csi:
+            driver: secrets-store.csi.k8s.io
+            readOnly: true
+            volumeAttributes:
+              secretProviderClass: model-reader
+        - name: openbao-root-ca
+          configMap:
+            name: openbao-root-ca
