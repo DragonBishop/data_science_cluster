@@ -12,11 +12,11 @@ run_weed_shell() {
 
 # shellcheck disable=SC2024
 start_seaweedfs() {
-    local data="$1" log="$2" owner
+    local data="$1" log="$2" weed="$3" owner
     owner=$(sudo stat -c %u "$data")
     echo "🗄️  Starting SeaweedFS on its kept storage (log: $log)..."
     # The filer keeps its store in the working directory, as in the pod
-    sudo -u "#$owner" env -C "$data" "$(command -v weed)" server -dir="$data" -filer -ip=127.0.0.1 \
+    sudo -u "#$owner" env -C "$data" "$weed" server -dir="$data" -filer -ip=127.0.0.1 \
         -master.port=19333 -master.peers=none -master.resumeState=false -volume.port=18080 -filer.port=18888 >> "$log" 2>&1 &
 }
 
@@ -57,13 +57,17 @@ stop_seaweedfs() {
 }
 
 main() {
-    local data="$1/seaweedfs-all-in-one-data" log
+    local data="$1/seaweedfs-all-in-one-data" log weed_directory
     sudo test -d "$data" || return 0
 
     log=$(mktemp)
-    start_seaweedfs "$data" "$log"
+    # The data's owner cannot reach a weed inside a private home directory
+    weed_directory=$(mktemp -d)
+    chmod 0755 "$weed_directory"
+    install -m 0755 "$(command -v weed)" "$weed_directory/weed"
+    start_seaweedfs "$data" "$log" "$weed_directory/weed"
     # shellcheck disable=SC2064
-    trap "stop_seaweedfs $!" EXIT
+    trap "stop_seaweedfs $!; rm -rf '$weed_directory'" EXIT
     wait_for_seaweedfs "$log"
     delete_openbao_users
 }
