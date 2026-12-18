@@ -1,0 +1,54 @@
+---
+- name: Read the pki_desktop CA cert for the Zot Gateway
+  kubernetes.core.k8s_info:
+    kind: Secret
+    namespace: gateway
+    name: internal-edge-cert
+  register: zot_mirror_edge_cert
+
+- name: Configure the Zot mirror
+  become: true
+  block:
+    - name: Write the pki_desktop CA cert
+      ansible.builtin.copy:
+        content: "{{ zot_mirror_edge_cert.resources[0].data['ca.crt'] | b64decode }}"
+        dest: "{{ zot_mirror_ca_path }}"
+        mode: '0644'
+
+    - name: Resolve Zot on the node without changing the LAN DNS resolver
+      ansible.builtin.lineinfile:
+        path: /etc/hosts
+        regexp: ' # data-science-cluster-zot$'
+        line: "{{ cluster_config.GATEWAY_IP }} {{ zot_mirror_hostname }} # data-science-cluster-zot"
+
+    - name: Create containerd mirror directories for Zot
+      ansible.builtin.file:
+        path: "{{ zot_mirror_certs_dir }}/{{ item }}"
+        state: directory
+        mode: '0755'
+      loop: "{{ zot_mirror_mirrors | map(attribute='registry') }}"
+
+    - name: Write the containerd mirror configuration
+      ansible.builtin.copy:
+        dest: "{{ zot_mirror_certs_dir }}/{{ item.registry }}/hosts.toml"
+        content: |
+          server = "{{ item.server }}"
+
+          [host."{{ item.host }}"]
+            ca = "{{ zot_mirror_ca_path }}"
+            capabilities = ["pull", "resolve"]
+        mode: '0644'
+      loop: "{{ zot_mirror_mirrors }}"
+      loop_control:
+        label: "{{ item.registry }}"
+
+    - name: Verify the registry through the Gateway
+      ansible.builtin.uri:
+        url: "https://{{ zot_mirror_hostname }}/v2/"
+        ca_path: "{{ zot_mirror_ca_path }}"
+        use_proxy: false
+        timeout: 5
+      register: zot_mirror_gateway_check
+      until: zot_mirror_gateway_check.status == 200
+      retries: 30
+      delay: 2
