@@ -129,6 +129,7 @@ jobs:
     env:
       ON_NODE: ${{ matrix.on-node }}
       REPO_DIR: ${{ matrix.repo-dir }}
+      MODULES: ${{ matrix.on-node }} python3 ${{ matrix.repo-dir }}/src/data_science_cluster/modules.py
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -176,18 +177,24 @@ jobs:
           flux-github-app-installation-id: ${{ secrets.FLUX_GITHUB_APP_INSTALLATION_ID }}
           flux-github-app-private-key: ${{ secrets.FLUX_GITHUB_APP_PRIVATE_KEY }}
 
-      - name: Turn the flows module on and test it
+      - name: Turn the modules on and test them
         run: |
-          $ON_NODE python3 "$REPO_DIR/src/data_science_cluster/modules.py" flows on
-          $ON_NODE python3 "$REPO_DIR/src/data_science_cluster/modules.py" flows test
+          $MODULES flows on
+          $MODULES ml on
+          $MODULES flows test
+          $MODULES ml test
 
-      - name: Check that the flows module's data survives turning it off
+      - name: Check that the modules' data survives turning them off
         shell: bash
         run: |
-          $ON_NODE python3 "$REPO_DIR/src/data_science_cluster/modules.py" flows off
-          $ON_NODE python3 "$REPO_DIR/src/data_science_cluster/modules.py" flows on
-          $ON_NODE python3 "$REPO_DIR/src/data_science_cluster/modules.py" flows test | tee "$RUNNER_TEMP/flows-test.log"
+          $MODULES flows off
+          $MODULES ml off
+          $MODULES flows on
+          $MODULES ml on
+          $MODULES flows test | tee "$RUNNER_TEMP/flows-test.log"
+          $MODULES ml test | tee "$RUNNER_TEMP/ml-test.log"
           grep 'rows: 2' "$RUNNER_TEMP/flows-test.log"
+          grep 'runs: 2' "$RUNNER_TEMP/ml-test.log"
 
       - name: Scan the cluster's web UIs with ZAP
         if: inputs.zap && matrix.name == 'ubuntu'
