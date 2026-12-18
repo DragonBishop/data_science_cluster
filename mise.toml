@@ -182,7 +182,7 @@ run = "kubectl exec -i -n seaweedfs deploy/seaweedfs-all-in-one -c seaweedfs -- 
 description = "Open a cluster UI and print its URL"
 usage = '''
 arg "<name>" {
-  choices "hubble" "tekton" "openbao" "prometheus" "seaweedfs" "grafana" "zot" "prefect"
+  choices "hubble" "tekton" "openbao" "prometheus" "seaweedfs" "grafana" "zot" "prefect" "mlflow"
 }
 '''
 run = '''
