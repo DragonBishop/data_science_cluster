@@ -70,6 +70,28 @@ misconfigurations:
     paths:
       - flows/Containerfile
     statement: Kubernetes probes Prefect at /api/health and the flows test runs to completion.
+  - id: KSV-0013
+    paths:
+      - ml.yaml
+      - mlflow.yaml
+    statement: MLflow and the ML test pull the latest mlflow image that image-build pushes to Zot.
+  - id: KSV-0125
+    paths:
+      - ml.yaml
+      - mlflow.yaml
+    statement: MLflow and the ML test use the cluster's Zot registry and credential-watch uses alpine/k8s from Docker Hub.
+  - id: DS-0026
+    paths:
+      - mlflow/Containerfile
+    statement: Kubernetes probes MLflow and served models at /health and the ML test runs to completion.
+  - id: KSV-0013
+    paths:
+      - model-*.yaml
+    statement: A model served from the MLflow registry runs the latest mlflow image that image-build pushes to Zot.
+  - id: KSV-0125
+    paths:
+      - model-*.yaml
+    statement: Served models run images from the cluster's Zot registry.
   - id: DS-0026
     paths:
       - cluster/Dockerfile
