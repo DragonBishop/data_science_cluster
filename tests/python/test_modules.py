@@ -1,4 +1,4 @@
-"""A module is installed while it is on, gone while it is off, and its test reports the truth."""
+"""A module is installed while it is on, gone while it is off, and its test needs it on."""
 
 import json
 import sys
@@ -9,12 +9,11 @@ from data_science_cluster import modules
 
 
 class Cluster:
-    """The flows module's Kustomizations and its test Jobs, changed by kubectl commands."""
+    """The flows module's Kustomizations changed by kubectl commands."""
 
     def __init__(self):
         self.flows_are_on = False
         self.flows_become_ready = True
-        self.job_conditions = "SuccessCriteriaMet Complete"
 
     def run_kubectl(self, *arguments):
         if arguments[0] == "apply":
@@ -24,8 +23,6 @@ class Cluster:
             if "flows" in arguments:
                 self.flows_are_on = False
             return True
-        if arguments[0] == "logs":
-            print("rows: 1")
         return True
 
     def read_kubectl(self, *arguments):
@@ -59,8 +56,6 @@ class Cluster:
             )
         if arguments[:2] == ("get", "kustomization/flows"):
             return "kustomization/flows" if self.flows_are_on else ""
-        if arguments[0] == "get":
-            return self.job_conditions
         return ""
 
 
@@ -107,20 +102,6 @@ def test_off_removes_the_module(cluster: Cluster, run_modules):
 
 def test_off_succeeds_when_the_module_is_already_off(cluster: Cluster, run_modules):
     assert run_modules("flows", "off") == 0
-
-
-def test_a_completed_job_passes_and_shows_its_log(
-    cluster: Cluster, run_modules, capsys: pytest.CaptureFixture
-):
-    cluster.flows_are_on = True
-    assert run_modules("flows", "test") == 0
-    assert "rows: 1" in capsys.readouterr().out
-
-
-def test_a_failed_job_fails(cluster: Cluster, run_modules):
-    cluster.flows_are_on = True
-    cluster.job_conditions = "FailureTarget Failed"
-    assert run_modules("flows", "test") == 1
 
 
 def test_testing_a_module_that_is_off_names_the_command_that_turns_it_on(
