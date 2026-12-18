@@ -14,7 +14,7 @@
     state: present
     definition: "{{ flux_gotk_sync }}"
 
-#  Flux would reset the branch on its first sync without this patch as gotk-sync.yaml pins main.
+# gotk-sync.yaml pins main
 - name: Keep Flux on the branch under test
   vars:
     flux_branch_patch:
