@@ -29,11 +29,6 @@
         namespace: flux-system
       register: live_cluster_config
 
-    - name: Render the Cilium values the cilium role installs
-      ansible.builtin.import_role:
-        name: dragonbishop.cluster.cilium
-        tasks_from: render
-
     - name: Read the cilium-values ConfigMap Flux applies
       kubernetes.core.k8s_info:
         kind: ConfigMap
@@ -44,7 +39,7 @@
     - name: It should install Cilium with the values Flux reconciles to
       ansible.builtin.assert:
         that:
-          - (cilium_values_substituted.stdout | from_yaml) == (live_cilium_values.resources[0].data['values.yaml'] | from_yaml)
+          - cilium_values == (live_cilium_values.resources[0].data['values.yaml'] | from_yaml)
         fail_msg: the cilium role's values differ from the cilium-values ConfigMap
 
     - name: Wait for OpenBao's root CA in spire

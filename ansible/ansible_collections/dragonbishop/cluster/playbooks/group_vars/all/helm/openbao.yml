@@ -1,0 +1,122 @@
+---
+openbao_values:
+  global:
+    tlsDisable: false
+
+  injector:
+    enabled: false
+
+  server:
+    image:
+      tag: "{{ openbao_image_tag }}"
+    resources:
+      requests:
+        cpu: "{{ openbao_cpu_request }}"
+        memory: "{{ openbao_mem_request }}"
+      limits:
+        memory: "{{ openbao_mem_limit }}"
+    # The seal unseals each new pod
+    updateStrategyType: RollingUpdate
+    # Bootstrap writes the static or KMIP seal stanza to Secret openbao-seal
+    extraArgs: "-config=/openbao/userconfig/openbao-seal/seal.hcl"
+    extraEnvironmentVars:
+      BAO_CACERT: /openbao/userconfig/openbao-server-cert/ca.crt
+    # The metrics-only listener below
+    extraPorts:
+      - name: metrics
+        containerPort: 8204
+        protocol: TCP
+
+    extraVolumes:
+      - type: secret
+        name: openbao-server-cert
+      - type: secret
+        name: openbao-seal
+
+    # Public CA bundles for SeaweedFS S3 and PostgreSQL connections
+    volumes:
+      - name: openbao-root-ca
+        configMap:
+          name: openbao-root-ca
+          optional: true
+      - name: postgres-ca
+        configMap:
+          name: postgres-ca
+          optional: true
+    volumeMounts:
+      - name: openbao-root-ca
+        mountPath: /openbao/userconfig/openbao-root-ca
+        readOnly: true
+      - name: postgres-ca
+        mountPath: /openbao/userconfig/postgres-ca
+        readOnly: true
+
+    dataStorage:
+      size: "{{ openbao_data_storage_size }}"
+
+    standalone:
+      enabled: true
+      config: |
+        disable_mlock = true
+        ui = true
+        plugin_directory = "/openbao/data/plugins"
+        plugin_auto_download = true
+
+        plugin "secret" "aws" {
+          image = "ghcr.io/openbao/openbao-plugin-secrets-aws:{{ openbao_secrets_aws_version }}"
+          env   = ["SSL_CERT_FILE=/openbao/userconfig/openbao-root-ca/ca.crt"]
+        }
+
+        listener "tcp" {
+          address          = "[::]:8200"
+          cluster_address  = "[::]:8201"
+          tls_cert_file    = "/openbao/userconfig/openbao-server-cert/tls.crt"
+          tls_key_file     = "/openbao/userconfig/openbao-server-cert/tls.key"
+          # Metrics come only from the listener on 8204
+          telemetry {
+            disallow_metrics = true
+          }
+        }
+
+        # Serves only /v1/sys/metrics, over TLS without a token
+        listener "tcp" {
+          address       = "[::]:8204"
+          tls_cert_file = "/openbao/userconfig/openbao-server-cert/tls.crt"
+          tls_key_file  = "/openbao/userconfig/openbao-server-cert/tls.key"
+          telemetry {
+            metrics_only                   = true
+            unauthenticated_metrics_access = true
+          }
+        }
+
+        telemetry {
+          prometheus_retention_time = "24h"
+          disable_hostname          = true
+        }
+
+        storage "raft" {
+          path    = "/openbao/data/raft"
+          node_id = "openbao-0"
+        }
+
+  csi:
+    enabled: true
+    # Its cache returns the old login at rotation
+    agent:
+      enabled: false
+    extraArgs:
+      - "-cache-size=0"
+    resources:
+      requests:
+        cpu: "{{ openbao_csi_provider_cpu_request }}"
+        memory: "{{ openbao_csi_provider_mem_request }}"
+      limits:
+        memory: "{{ openbao_csi_provider_mem_limit }}"
+    volumes:
+      - name: openbao-ca-bundle
+        configMap:
+          name: openbao-ca-bundle
+    volumeMounts:
+      - name: openbao-ca-bundle
+        mountPath: /openbao-ca
+        readOnly: true

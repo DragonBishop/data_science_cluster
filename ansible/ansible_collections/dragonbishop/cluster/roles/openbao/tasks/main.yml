@@ -1,7 +1,4 @@
 ---
-- name: Render the OpenBao Helm values
-  ansible.builtin.import_tasks: render.yml
-
 - name: Render and apply OpenBao's certificates, Bundles, policy and redirect
   ansible.builtin.import_tasks: manifests.yml
 

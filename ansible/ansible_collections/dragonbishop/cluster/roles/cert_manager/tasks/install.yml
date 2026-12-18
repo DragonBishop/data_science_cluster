@@ -11,6 +11,6 @@
     chart_ref: oci://quay.io/jetstack/charts/cert-manager
     chart_version: "{{ cert_manager_version }}"
     release_namespace: cert-manager
-    values: "{{ cert_manager_values_substituted.stdout | from_yaml }}"
+    values: "{{ cert_manager_values }}"
     wait: true
   when: cert_manager_release.status is not defined

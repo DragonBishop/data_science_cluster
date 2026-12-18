@@ -3,15 +3,6 @@
   hosts: molecule
   gather_facts: true
   tasks:
-    - name: Render the spire Helm values
-      ansible.builtin.import_role:
-        name: dragonbishop.cluster.spire
-        tasks_from: render
-
-    - name: Parse the rendered values
-      ansible.builtin.set_fact:
-        spire_values: "{{ spire_values_substituted.stdout | from_yaml }}"
-
     - name: It should render the spire chart with the role's values
       kubernetes.core.helm_template:
         chart_ref: spire
