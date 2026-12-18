@@ -7,26 +7,26 @@ The cluster supports two backup paths:
 
 OpenBao keeps no backup. OpenTofu creates everything in it: mounts, auth roles, policies, KV secrets and the PKI.
 
-Grafana's dashboards and settings live in database `grafana` in the same CNPG Cluster, so physical recovery restores them with the data-science database. Prometheus and Alertmanager default to `/var/lib/data-cluster/prometheus` and `/var/lib/data-cluster/alertmanager`. Their data persists on the host filesystem across pod replacements. The cluster's backup jobs exclude these directories.
+Physical recovery restores the `data_science`, `grafana`, `prefect` and `mlflow` databases together. MLflow artifacts live in a separate SeaweedFS bucket. Keep that bucket with the PostgreSQL backups to recover the files that runs reference. Prometheus and Alertmanager default to `/var/lib/data-cluster/prometheus` and `/var/lib/data-cluster/alertmanager`. Their data persists on the host filesystem across pod replacements. The cluster's backup jobs exclude these directories.
 
 The [Cluster API Reference](CLUSTER_API.md#database-commands) defines the database command signatures and execution context. This guide covers export choices, retention, and restore procedures.
 
 ## Logical Exports
 
-`just dump` runs `pg_dump` inside the current primary Pod so its version matches PostgreSQL, writes a timestamped archive under `$XDG_DATA_HOME/data_science_cluster/dumps/` (or `~/.local/share/data_science_cluster/dumps/`), and verifies the archive's table of contents with `pg_restore --list`. It never overwrites an existing file. `--repo` writes the archive to the repository's gitignored `.local/dumps/` instead. Pass a destination to choose its name or location:
+`mise dump` runs `pg_dump` inside the current primary Pod so its version matches PostgreSQL, writes a timestamped archive under `$XDG_DATA_HOME/data_science_cluster/dumps/` (or `~/.local/share/data_science_cluster/dumps/`), and verifies the archive's table of contents with `pg_restore --list`. It never overwrites an existing file. `--repo` writes the archive to the repository's gitignored `.local/dumps/` instead. Pass a destination to choose its name or location:
 
 ```bash
-just dump
-just dump --repo
-just dump /mnt/backup/data_science.dump
+mise dump
+mise dump --repo
+mise dump /mnt/backup/data_science.dump
 # Or export another database:
-just dump /mnt/backup/grafana.dump grafana
+mise dump /mnt/backup/grafana.dump grafana
 ```
 
-For selective exports or other `pg_dump` options, `just pg-dump` runs the PostgreSQL-matched client in the primary pod and forwards its output:
+For selective exports or other `pg_dump` options, `mise pg-dump` runs the PostgreSQL-matched client in the primary pod and forwards its output:
 
 ```bash
-just pg-dump -U postgres -d data_science --format=custom --compress=6 -n public \
+mise pg-dump -U postgres -d data_science --format=custom --compress=6 -n public \
   > /mnt/backup/data_science-public.dump
 ```
 
@@ -41,10 +41,10 @@ kubectl exec -n databases "$primary" -c postgres -- \
   > /mnt/backup/data_science.dump
 ```
 
-The format flag selects the archive type. Changing a `.sql` suffix to `.dump` does not convert an existing SQL file. Custom archives are compressed and support selective restoration. List the archive's contents with `just pg-restore`, which runs the matching PostgreSQL client in the current primary pod:
+The format flag selects the archive type. Changing a `.sql` suffix to `.dump` does not convert an existing SQL file. Custom archives are compressed and support selective restoration. List the archive's contents with `mise pg-restore`, which runs the matching PostgreSQL client in the current primary pod:
 
 ```bash
-just pg-restore --list < data_science.dump > data_science.toc
+mise pg-restore --list < data_science.dump > data_science.toc
 ```
 
 This listing checks that the archive header and table of contents are readable. A test restore followed by data checks establishes recoverability.
@@ -56,17 +56,17 @@ A logical dump covers the named database. Cluster roles are provisioned separate
 Trigger a base backup and inspect the resulting Backup resource:
 
 ```bash
-just backup
+mise backup
 kubectl get backups -n databases --sort-by=.metadata.creationTimestamp
 ```
 
-`just backup` uses the Barman Cloud Plugin. Confirm that the new Backup reaches `completed`. [Verification](VERIFICATION.md#verify-database-backups) covers backup and archive status checks.
+`mise backup` uses the Barman Cloud Plugin. Confirm that the new Backup reaches `completed`. [Verification](VERIFICATION.md#verify-database-backups) covers backup and archive status checks.
 
 An interrupted base backup leaves an unfinished multipart upload in SeaweedFS. The SeaweedFS master's maintenance script deletes multipart uploads older than 24 hours.
 
 ## Reinstall Continuity
 
-`just uninstall` keeps the SeaweedFS data directory by default. Each bootstrap continues the backup history stored there. Selecting SeaweedFS for deletion during uninstall removes that history along with all other buckets.
+`mise teardown` keeps the SeaweedFS data directory by default. Each bootstrap continues the backup history stored there. Selecting SeaweedFS for deletion during uninstall removes that history along with all other buckets.
 
 The `postgres-bootstrap` Job in the `databases-objectstore` Kustomization creates `postgres-cluster` once, before Flux manages it. The Job reads the Barman archive at `s3://cnpg-backups/postgres-cluster/` with the `aws` CLI:
 
