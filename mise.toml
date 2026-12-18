@@ -12,7 +12,7 @@ lockfile_platforms = ["linux-x64"]
 "aqua:opentofu/opentofu" = "1.13.11"
 "github:ovh/okms-cli" = "0.6.0"
 # Matches the Flux version gotk-components.yaml pins
-"aqua:fluxcd/flux2" = "2.10.1"
+"aqua:fluxcd/flux2" = "2.10.2"
 # Matches the operator the CNPG chart deploys
 "github:cloudnative-pg/cloudnative-pg" = { version = "1.31.0", asset_pattern = "kubectl-cnpg_*_linux_x86_64.tar.gz" }
 # Matches the SeaweedFS the cluster's chart deploys

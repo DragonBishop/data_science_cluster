@@ -81,7 +81,7 @@ Cluster management spans several interfaces. Ansible bootstraps the host and clu
 
 | Component | Version | Description |
 | --- | --- | --- |
-| Flux | `v2.10.1` <!-- renovate: datasource=github-releases depName=fluxcd/flux2 --> | GitOps controller. It reconciles every `Kustomization` under `clusters/local/`, `dependsOn`-chained starting Gateway API CRDs → Cilium. Pinned by the committed `clusters/local/flux-system/gotk-components.yaml`, which `flux install --components=source-controller,kustomize-controller,helm-controller,notification-controller --export` regenerates after a CLI upgrade. |
+| Flux | `v2.10.2` <!-- renovate: datasource=github-releases depName=fluxcd/flux2 --> | GitOps controller. It reconciles every `Kustomization` under `clusters/local/`, `dependsOn`-chained starting Gateway API CRDs → Cilium. Pinned by the committed `clusters/local/flux-system/gotk-components.yaml`, which `flux install --components=source-controller,kustomize-controller,helm-controller,notification-controller --export` regenerates after a CLI upgrade. |
 | k3s | `v1.37.3+k3s1` <!-- renovate: datasource=github-releases depName=k3s-io/k3s --> | Core control plane and execution environment. `mise provision` installs `K3S_VERSION`. An existing node upgrades through the k3s installer with `INSTALL_K3S_VERSION`. k3s also bundles the Gateway API CRDs (its `gateway-api-crd` chart). The vendored `infrastructure/gateway/crds/standard-install.yaml` follows k3s's bundled version. |
 | local-path provisioner | Bundled with k3s | k3s's default `local-path` StorageClass. The PostgreSQL volumes use it (`POSTGRES_STORAGE_CLASS`). |
 | metrics-server | Bundled with k3s | Serves `kubectl top` and the resource metrics API from each kubelet. |
