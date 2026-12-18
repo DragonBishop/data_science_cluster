@@ -1,5 +1,5 @@
-# containerd v2.3.7-k3s1's default profile plus the two //&unconfined rules from containerd#14487.
-# Remove once the pinned k3s bundles that fix: https://github.com/containerd/containerd/issues/14485
+# containerd v2.3.7-k3s1's default profile plus the two //&unconfined rules from containerd#14487 and Buildah's mounts.
+# Drop the //&unconfined rules once the pinned k3s bundles that fix: https://github.com/containerd/containerd/issues/14485
 abi <abi/3.0>,
 
 #include <tunables/global>
@@ -29,7 +29,12 @@ profile cri-containerd.apparmor.d flags=(attach_disconnected,mediate_deleted) {
   deny @{PROC}/sysrq-trigger rwklx,
   deny @{PROC}/kcore rwklx,
 
-  deny mount,
+  # Rootless Buildah's build-context overlay and chroot RUN mounts
+  mount fstype=overlay,
+  mount fstype=tmpfs,
+  mount options in (bind, rbind),
+  mount options in (slave, rslave, private, rprivate) -> **,
+  remount,
 
   deny /sys/[^f]*/** wklx,
   deny /sys/f[^s]*/** wklx,
