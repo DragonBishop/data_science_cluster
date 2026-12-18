@@ -66,10 +66,13 @@ jobs:
       - name: Run Bats
         run: bats tests/bats
 
-      - name: Test the Tetragon alerts
+      - name: Test the Tetragon and backup alerts
         run: |
           yq '.spec' infrastructure/tetragon/policies/tetragon-monitors.yaml > tests/prometheus/rules.yaml
           promtool test rules tests/prometheus/tetragon.yaml
+          sed 's/${POSTGRES_BACKUP_MAX_AGE_SECONDS}/3600/g' apps/databases/cluster/databases-monitors.yaml |
+            yq 'select(.kind == "PrometheusRule").spec' > tests/prometheus/rules.yaml
+          promtool test rules tests/prometheus/backups.yaml
 
       - name: Run tofu test
         working-directory: terraform/openbao
