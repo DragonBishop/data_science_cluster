@@ -19,6 +19,7 @@ case "$*" in
         [ "${PROMETHEUS_UP:-yes}" = yes ] || exit 1
         case "$*" in
             *'ALERTS{'*) printf '%s\n' "${ACTIVE_ALERTS:-[]}" ;;
+            *last_available_backup_timestamp*) if [[ -n ${MISSING_BACKUP:-} ]]; then echo '[]'; else echo '[{"metric":{},"value":[0,"1.0"]}]'; fi ;;
             *kube_pod_status_phase*) printf '[{"metric":{"phase":"Running"},"value":[1796496426.958,"55"]}]' ;;
             *node_cpu_seconds_total*) printf '[{"metric":{"instance":"node-1"},"value":[1796496426.958,"12.5"]}]' ;;
             *) printf '[{"metric":{},"value":[1796496426.958,"16.8"]}]' ;;
@@ -94,4 +95,11 @@ EOF
 
     [ "$status" -eq 1 ]
     [[ $output == *'❌ CloudNativePG status unavailable.'* ]]
+}
+
+@test "missing backup age makes the database snapshot incomplete" {
+    export MISSING_BACKUP=yes
+    run python3 "$REPO_ROOT/src/data_science_cluster/status.py" database
+    [ "$status" -ne 0 ]
+    [[ $output == *"no recent samples"* ]]
 }

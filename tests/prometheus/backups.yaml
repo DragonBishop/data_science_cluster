@@ -1,0 +1,30 @@
+rule_files: [rules.yaml]
+evaluation_interval: 1m
+tests:
+  - name: Missing backups alert after the grace period
+    interval: 1m
+    promql_expr_test:
+      - expr: 'ALERTS{alertname="PostgresBackupMissing",alertstate="firing"}'
+        eval_time: 59m
+        exp_samples: []
+      - expr: 'count(ALERTS{alertname="PostgresBackupMissing",alertstate="firing"})'
+        eval_time: 72m
+        exp_samples:
+          - labels: '{}'
+            value: 1
+  - name: Only a new primary backup clears the alert
+    interval: 1m
+    input_series:
+      - series: 'barman_cloud_cloudnative_pg_io_last_available_backup_timestamp{namespace="databases",pod="postgres-cluster-1"}'
+        values: '1+0x74 4500+0x10'
+      - series: 'barman_cloud_cloudnative_pg_io_last_available_backup_timestamp{namespace="databases",pod="postgres-cluster-recovery-1"}'
+        values: '1+60x85'
+    promql_expr_test:
+      - expr: 'count(ALERTS{alertname="PostgresBackupStale",alertstate="firing"})'
+        eval_time: 72m
+        exp_samples:
+          - labels: '{}'
+            value: 1
+      - expr: 'ALERTS{alertname="PostgresBackupStale"}'
+        eval_time: 80m
+        exp_samples: []
