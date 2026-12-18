@@ -6,7 +6,7 @@ metadata:
   namespace: flux-system
 data:
   # renovate: datasource=helm depName=alloy registryUrl=https://grafana.github.io/helm-charts
-  ALLOY_VERSION: "1.16.0"
+  ALLOY_VERSION: "1.16.1"
   # renovate: datasource=pypi depName=bandit
   BANDIT_VERSION: "1.9.4"
   # renovate: datasource=helm depName=plugin-barman-cloud registryUrl=https://cloudnative-pg.github.io/charts
@@ -26,7 +26,7 @@ data:
   # renovate: datasource=github-releases depName=k3s-io/k3s
   K3S_VERSION: "v1.37.3+k3s1"
   # renovate: datasource=helm depName=kube-prometheus-stack registryUrl=https://prometheus-community.github.io/helm-charts
-  KUBE_PROMETHEUS_STACK_VERSION: "94.6.0"
+  KUBE_PROMETHEUS_STACK_VERSION: "96.2.1"
   # renovate: datasource=github-releases depName=kubernetes/kubernetes
   KUBECTL_VERSION: "v1.37.4"
   # renovate: datasource=docker depName=alpine/k8s
@@ -63,7 +63,7 @@ data:
   # renovate: datasource=helm depName=spire registryUrl=https://spiffe.github.io/helm-charts-hardened
   SPIRE_VERSION: "0.31.1"
   # renovate: datasource=github-releases depName=tektoncd/operator extractVersion=^v(?<version>.+)$
-  TEKTON_OPERATOR_VERSION: "0.82.1"
+  TEKTON_OPERATOR_VERSION: "0.82.2"
   # renovate: datasource=helm depName=tetragon registryUrl=https://helm.cilium.io
   TETRAGON_VERSION: "1.8.0"
   # renovate: datasource=helm depName=trust-manager registryUrl=https://charts.jetstack.io
