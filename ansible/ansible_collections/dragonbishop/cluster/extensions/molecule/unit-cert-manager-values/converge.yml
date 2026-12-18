@@ -1,9 +1,10 @@
 ---
 - name: The cert-manager values against the pinned chart
   hosts: molecule
-  gather_facts: true
+  gather_facts: false
   tasks:
-    - name: Render the cert-manager Helm values
-      ansible.builtin.import_role:
-        name: dragonbishop.cluster.cert_manager
-        tasks_from: render
+    - name: Compare the bootstrap and Flux values
+      ansible.builtin.import_tasks: ../tasks/compare_helm_values.yml
+      vars:
+        flux_values_file: cert-manager/cert-manager-values.yaml
+        chart_values: "{{ cert_manager_values }}"

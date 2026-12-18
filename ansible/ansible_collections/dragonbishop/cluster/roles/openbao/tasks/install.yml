@@ -11,7 +11,7 @@
     chart_ref: oci://ghcr.io/openbao/charts/openbao
     chart_version: "{{ openbao_version }}"
     release_namespace: "{{ openbao_namespace }}"
-    values: "{{ openbao_values_substituted.stdout | from_yaml }}"
+    values: "{{ openbao_values }}"
     set_values:
       - value: csi.enabled=false
     wait: false
