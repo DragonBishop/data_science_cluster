@@ -117,6 +117,7 @@ run "auth_roles_bound_narrowly" {
         vault_kubernetes_auth_backend_role.flows,
         vault_kubernetes_auth_backend_role.prefect,
         vault_kubernetes_auth_backend_role.ml,
+        vault_kubernetes_auth_backend_role.model_reader,
         vault_kubernetes_auth_backend_role.mlflow,
         vault_kubernetes_auth_backend_role.seaweedfs_admin,
         vault_kubernetes_auth_backend_role.desktop_issuer["gateway"],
@@ -166,6 +167,7 @@ run "policies_read_only" {
         vault_policy.flows,
         vault_policy.prefect,
         vault_policy.ml,
+        vault_policy.model_reader,
         vault_policy.mlflow,
         vault_policy.seaweedfs_admin,
         vault_policy.image_build,
@@ -315,5 +317,14 @@ run "bundle_carries_every_live_root" {
   assert {
     condition     = kubernetes_secret_v1.openbao_root_cas.data["ca.crt"] == "root-g1-certificate\nroot-g2-certificate"
     error_message = "Secret openbao-root-cas must carry every live root, or certificates from an older generation stop verifying before they are reissued."
+  }
+}
+
+run "model_reader_only_reads_its_password" {
+  command = plan
+
+  assert {
+    condition     = trimspace(vault_policy.model_reader.policy) == "path \"secret/data/mlflow/reader\" { capabilities = [\"read\"] }"
+    error_message = "A model download only needs the reader password."
   }
 }
