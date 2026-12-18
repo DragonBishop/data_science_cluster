@@ -101,7 +101,7 @@ spec:
     - name: devcontainer
       image: ${image}
       imagePullPolicy: Always
-      # libpq and dlt read these
+      # libpq, dlt and MLflow read these
       env:
         - name: PGHOST
           value: postgres-cluster-rw.databases.svc.cluster.local
@@ -115,6 +115,12 @@ spec:
           value: postgres-cluster-rw.databases.svc.cluster.local
         - name: DESTINATION__POSTGRES__CREDENTIALS__DATABASE
           value: ${database}
+        - name: MLFLOW_TRACKING_URI
+          value: https://mlflow.mlflow.svc.cluster.local:5000
+        - name: MLFLOW_TRACKING_SERVER_CERT_PATH
+          value: /etc/openbao-root-ca/ca.crt
+        - name: MLFLOW_DISABLE_TELEMETRY
+          value: "true"
       resources:
         requests:
           cpu: ${cpu_request}
@@ -129,17 +135,20 @@ spec:
       volumeMounts:
         - name: workspace
           mountPath: /home/vscode/data_science_cluster
-        - name: postgres-login
-          mountPath: /var/run/secrets/postgres-login
+        - name: logins
+          mountPath: /var/run/secrets/logins
           readOnly: true
         - name: postgres-ca
           mountPath: /etc/postgres-ca
+          readOnly: true
+        - name: openbao-root-ca
+          mountPath: /etc/openbao-root-ca
           readOnly: true
   volumes:
     - name: workspace
       persistentVolumeClaim:
         claimName: devcontainer-workspace
-    - name: postgres-login
+    - name: logins
       csi:
         driver: secrets-store.csi.k8s.io
         readOnly: true
@@ -148,6 +157,9 @@ spec:
     - name: postgres-ca
       configMap:
         name: postgres-ca
+    - name: openbao-root-ca
+      configMap:
+        name: openbao-root-ca
 EOF
 }
 
