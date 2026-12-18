@@ -435,17 +435,18 @@
 │       └── zot-tls.yaml
 ├── src/
 │   ├── bash/
-│   │   ├── cluster-config.sh            # Reads a cluster-config value before the cluster exists
 │   │   ├── delete-openbao-s3-users.sh   # Deletes the old OpenBao's S3 users from kept SeaweedFS storage
 │   │   ├── devcontainer.sh              # Starts or stops the in-cluster devcontainer Pod
 │   │   ├── devcontainer-workspace.sh    # Deletes the devcontainer's workspace PV, PVC and files
 │   │   ├── dump.sh                     # Writes a verified PostgreSQL dump
-│   │   ├── install-commands.sh          # Prints the commands that install or update a host tool
 │   │   ├── kubectl-versions.sh          # Checks kubectl and the cnpg plugin against the cluster's versions
+│   │   ├── lib/
+│   │   │   ├── cluster-config.sh            # Reads a cluster-config value before the cluster exists
+│   │   │   ├── install-commands.sh          # Prints the commands that install or update a host tool
+│   │   │   └── scheduled-backups.sh         # Tracks which backups shutdown paused
 │   │   ├── preflight.sh                 # Read-only host readiness checks
 │   │   ├── refresh-workstation-kubeconfig.sh # Refreshes the k3s credentials in a kubeconfig
 │   │   ├── setup-firewall.sh            # Host firewall rules for Kubernetes and Cilium (firewalld or ufw)
-│   │   ├── scheduled-backups.sh         # Tracks which backups shutdown paused
 │   │   ├── start-cluster.sh             # Boot sequence: API, in-cluster OpenBao check, readiness checks, host CLI check
 │   │   ├── stop-cluster.sh              # Graceful shutdown via CNPG declarative hibernation
 │   │   └── uninstall-cluster.sh         # Tears down k3s and clears stale local cluster state
@@ -849,17 +850,18 @@
 
 * **`src/`**
   * **`src/bash/`**:
-    * **`cluster-config.sh`**: Reads one value from `infrastructure/cluster-config` with `kubectl`, without a cluster. `preflight.sh`, `kubectl-versions.sh`, `setup-firewall.sh` and `uninstall-cluster.sh` source it.
     * **`delete-openbao-s3-users.sh`**: Runs `weed` on the SeaweedFS storage an uninstall keeps and deletes the `vault-*` S3 users the old OpenBao created. `uninstall-cluster.sh` runs it.
     * **`devcontainer.sh`**: Run by `mise devcontainer`. Starts Pod `devcontainer` with workspace PV and PVC `devcontainer-workspace` on `DEVCONTAINER_HOST_PATH`, seeded from the image's clone. `stop` removes only the Pod. `delete-workspace` runs `devcontainer-workspace.sh`.
     * **`devcontainer-workspace.sh`**: Refuses while the devcontainer Pod exists, asks, then deletes PV and PVC `devcontainer-workspace` and the files in `DEVCONTAINER_HOST_PATH`.
     * **`dump.sh`**: Run by `mise dump`. Dumps a database from the primary pod, checks the archive with `pg_restore --list` and then moves it to its destination. The default is the user's data folder, and `--repo` uses `.local/dumps/`.
-    * **`install-commands.sh`**: Prints the command that installs or updates a host tool, `mise install` for the mise tools. `preflight.sh` and `kubectl-versions.sh` source it.
     * **`kubectl-versions.sh`**: Checks that kubectl is within one minor version of k3s and that the cnpg plugin shares the CNPG operator's minor version. `preflight.sh` and `start-cluster.sh` run it.
+    * **`lib/`**: Functions that other scripts source.
+      * **`cluster-config.sh`**: Reads one value from `infrastructure/cluster-config` with `kubectl`, without a cluster. `preflight.sh`, `kubectl-versions.sh`, `setup-firewall.sh` and `uninstall-cluster.sh` source it.
+      * **`install-commands.sh`**: Prints the command that installs or updates a host tool, `mise install` for the mise tools. `preflight.sh` and `kubectl-versions.sh` source it.
+      * **`scheduled-backups.sh`**: Marks the schedules shutdown pauses so startup resumes only those schedules.
     * **`preflight.sh`**: Runs read-only host readiness checks of tooling, `gh` auth, firewall state and LAN IP collisions. It prints the install commands of each missing or mismatched tool, and runs `kubectl-versions.sh` and `setup-firewall.sh --check`.
     * **`refresh-workstation-kubeconfig.sh`**: Copies k3s's server address and credentials into a workstation kubeconfig and keeps its contexts. It creates the file when it is missing. `start-cluster.sh` and the `k3s` role run it.
     * **`setup-firewall.sh`**: Applies the host firewall rules for Kubernetes and Cilium, with `firewalld` on Fedora/RHEL or `ufw` on Ubuntu/Debian and Arch. `--check` reads the same rules without changing them and names any that are missing.
-    * **`scheduled-backups.sh`**: Marks the schedules shutdown pauses so startup resumes only those schedules.
     * **`start-cluster.sh`**: Starts the k3s systemd unit, waits for the API, refreshes the credentials in `~/.kube/config` from `~/.kube/k3s.yaml` and waits for the node, then uncordons the node so the pods `stop-cluster.sh` drained are replaced with fresh CSI credential mounts. It checks that the in-cluster OpenBao unsealed itself, recreates the pods that lost their credentials in a reboot, reactivates hibernated workloads, and runs `kubectl-versions.sh`.
     * **`stop-cluster.sh`**: Shuts the cluster down gracefully. It hibernates the CNPG cluster declaratively, waits for its pods to terminate, drains the node, and stops the k3s systemd unit. A pod that outlives a reboot would restart on an empty CSI credential directory.
     * **`uninstall-cluster.sh`**: Tears down k3s and clears Cilium's persistent host files, the cluster's CA certificates in the system trust store, `.local/openbao` and the `terraform/openbao` state. When SeaweedFS's storage is kept, it runs `delete-openbao-s3-users.sh` on that storage after k3s is gone. It asks for a reboot before reinstalling.

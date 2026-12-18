@@ -132,7 +132,7 @@ Start with `mise snapshot` for cluster health. The [Cluster API Reference](CLUST
 
 * **Pods are running but completely unreachable (Stale Cilium Endpoints)**
   * **What's happening:** After a forced stop or an agent restart, pods can keep stale endpoints that have stopped routing.
-  * **How to fix it:** Run `kubectl exec -n kube-system ds/cilium -c cilium-agent -- cilium endpoint list` (or `mise cilium-agent endpoint list`) to view active endpoints. Delete the affected pods (`kubectl delete pod <pod_name>`). The controller recreates them with new network identities.
+  * **How to fix it:** Run `kubectl exec -n kube-system ds/cilium -c cilium-agent -- cilium-dbg endpoint list` (or `mise cilium-dbg endpoint list`) to view active endpoints. Delete the affected pods (`kubectl delete pod <pod_name>`). The controller recreates them with new network identities.
 
 * **Hubble Relay stays unready (`Startup probe failed: service unhealthy, responded with "NOT_SERVING"`)**
   * **What's happening:** Hubble Relay is a pod that reaches cilium-agent's Hubble gRPC port on the host's own IP, because cilium-agent runs `hostNetwork: true`. That connection is pod→host traffic. If `ufw` (Ubuntu/Debian) or `firewalld` (Fedora/RHEL) is active without the required forward/port rules from `INSTALLATION.md`'s Requirements, the host firewall drops it silently and Relay times out.

@@ -236,7 +236,7 @@ These mise tasks use `kubectl` to run the CLI in its service pod. The host Ciliu
 
 | CLI | mise task |
 | --- | --- |
-| `cilium`, `cilium-dbg`, `hubble` | `mise cilium-agent`, `mise cilium-dbg`, `mise hubble` |
+| `cilium-dbg`, `hubble` | `mise cilium-dbg`, `mise hubble` |
 | `tetra` | `mise tetra` |
 | `promtool`, `amtool` | `mise promtool`, `mise amtool` |
 | `bao` | `mise bao`, `mise bao-shell` |

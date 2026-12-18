@@ -99,7 +99,6 @@ Both modules start off. Turning one on waits up to 15 minutes for every member t
 | --- | --- | --- | --- |
 | `mise devcontainer [start\|stop\|delete-workspace]` | Start or stop the persistent devcontainer or request workspace deletion | `kubectl` | — |
 | `mise hubble [<hubble args...>]` | Run Hubble in the Cilium agent. Defaults to `status`. | `kubectl`, Cilium agent pod | — |
-| `mise cilium-agent <cilium args...>` | Run the Cilium agent CLI in its pod | `kubectl`, Cilium agent pod | — |
 | `mise cilium-dbg <cilium-dbg args...>` | Run the Cilium debug CLI in its pod | `kubectl`, Cilium agent pod | — |
 | `mise tetra [<tetra args...>]` | Run Tetragon CLI in its agent. Defaults to `status`. | `kubectl`, Tetragon pod | — |
 | `mise promtool <promtool args...>` | Run Prometheus's `promtool` and forward stdin and stdout. | `kubectl`, Prometheus pod | — |
@@ -264,7 +263,6 @@ Each wrapper invokes the listed binary with the supplied arguments. The binary c
 | Task | Direct command |
 | --- | --- |
 | `mise hubble [args...]` | `kubectl exec -n kube-system ds/cilium -c cilium-agent -- hubble [args...]` |
-| `mise cilium-agent [args...]` | `kubectl exec -n kube-system ds/cilium -c cilium-agent -- cilium [args...]` |
 | `mise cilium-dbg [args...]` | `kubectl exec -n kube-system ds/cilium -c cilium-agent -- cilium-dbg [args...]` |
 | `mise tetra [args...]` | `kubectl exec -n kube-system ds/tetragon -c tetragon -- tetra [args...]` |
 | `mise promtool [args...]` | `kubectl exec -i -n observability prometheus-kube-prometheus-stack-prometheus-0 -c prometheus -- promtool [args...]` |
