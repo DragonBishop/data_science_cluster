@@ -76,11 +76,11 @@ runs:
       env:
         REVISION: ${{ steps.flux-revision.outputs.revision }}
       run: |
-        $ON_NODE bash "$REPO_DIR/src/bash/tekton-run.sh" core-test "$REVISION"
+        $ON_NODE python3 "$REPO_DIR/src/data_science_cluster/tekton_run.py" core-test "$REVISION"
 
     - name: Run Tekton code-quality through Kubernetes
       shell: bash
       env:
         REVISION: ${{ steps.flux-revision.outputs.revision }}
       run: |
-        $ON_NODE bash "$REPO_DIR/src/bash/tekton-run.sh" code-quality "$REVISION"
+        $ON_NODE python3 "$REPO_DIR/src/data_science_cluster/tekton_run.py" code-quality "$REVISION"
