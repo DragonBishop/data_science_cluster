@@ -27,12 +27,18 @@ spec:
         #!/usr/bin/env bash
         set -euo pipefail
         shopt -s nullglob
-        mkdir -p /manifests/built
+        mkdir -p /manifests/built /manifests/substitute
         kubectl kustomize infrastructure/cluster-config | yq '.data' -o shell > /manifests/cluster-config.env
         for kustomization_file in clusters/local/*.yaml clusters/modules/*/*.yaml; do
-          kustomization_name=$(basename "$kustomization_file" .yaml)
+          kustomization_name=$(yq -er '.metadata.name' "$kustomization_file")
+          if [[ $kustomization_name != "$(basename "$kustomization_file" .yaml)" || -e /manifests/built/$kustomization_name.yaml ]]; then
+            echo "Duplicate or mismatched Kustomization name in $kustomization_file" >&2
+            exit 1
+          fi
           kubectl kustomize --load-restrictor LoadRestrictionsNone "$(yq '.spec.path' "$kustomization_file")" \
             > "/manifests/built/$kustomization_name.yaml"
+          yq '.spec.postBuild.substitute // {}' -o shell "$kustomization_file" \
+            > "/manifests/substitute/$kustomization_name.env"
         done
     - name: substitute
       image: ghcr.io/fluxcd/flux-cli:${FLUX_CLI_VERSION}
@@ -43,8 +49,15 @@ spec:
         set -a
         . /manifests/cluster-config.env
         set +a
+        # A Kustomization's own substitute values override cluster-config, as in Flux
         for built_file in /manifests/built/*.yaml; do
-          flux envsubst --strict < "$built_file" > "/manifests/rendered/$(basename "$built_file")"
+          kustomization_name=$(basename "$built_file" .yaml)
+          (
+            set -a
+            . "/manifests/substitute/$kustomization_name.env"
+            set +a
+            flux envsubst --strict < "$built_file" > "/manifests/rendered/$kustomization_name.yaml"
+          )
         done
     - name: crd-schemas
       image: alpine/k8s:${ALPINE_K8S_VERSION}
