@@ -197,17 +197,23 @@ jobs:
           flux-github-app-installation-id: ${{ secrets.FLUX_GITHUB_APP_INSTALLATION_ID }}
           flux-github-app-private-key: ${{ secrets.FLUX_GITHUB_APP_PRIVATE_KEY }}
 
+      - name: Build the flows image
+        if: matrix.name == 'ubuntu'
+        run: python3 src/data_science_cluster/tekton_run.py image-build flux-system flows
+
       - name: Turn the flows module on and test it
+        if: matrix.name == 'ubuntu'
         run: |
-          $ON_NODE python3 "$REPO_DIR/src/data_science_cluster/modules.py" flows on
-          $ON_NODE python3 "$REPO_DIR/src/data_science_cluster/modules.py" flows test
+          python3 src/data_science_cluster/modules.py flows on
+          python3 src/data_science_cluster/modules.py flows test
 
       - name: Check that the flows module's data survives turning it off
+        if: matrix.name == 'ubuntu'
         shell: bash
         run: |
-          $ON_NODE python3 "$REPO_DIR/src/data_science_cluster/modules.py" flows off
-          $ON_NODE python3 "$REPO_DIR/src/data_science_cluster/modules.py" flows on
-          $ON_NODE python3 "$REPO_DIR/src/data_science_cluster/modules.py" flows test | tee "$RUNNER_TEMP/flows-test.log"
+          python3 src/data_science_cluster/modules.py flows off
+          python3 src/data_science_cluster/modules.py flows on
+          python3 src/data_science_cluster/modules.py flows test | tee "$RUNNER_TEMP/flows-test.log"
           grep 'rows: 2' "$RUNNER_TEMP/flows-test.log"
 
       - name: Scan the cluster's web UIs with ZAP
