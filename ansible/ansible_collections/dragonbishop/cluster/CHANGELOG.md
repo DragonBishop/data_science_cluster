@@ -1,3 +1,32 @@
+## [4.0.0](https://github.com/DragonBishop/data_science_cluster/compare/v3.7.0...v4.0.0) - 2026-12-18
+
+### 🚀 Features
+
+- *(openbao)* Issue logins for the flows and ML modules ([db78a54](https://github.com/DragonBishop/data_science_cluster/commit/db78a54c586c1a80821a6de878a2dd2b49d12256))
+- *(flows)* Deploy the Prefect server with Flux ([63a5129](https://github.com/DragonBishop/data_science_cluster/commit/63a5129dbca585f91c9fdfac05af7e71f32b38db))
+- *(ansible)* Resolve MLflow's hostname to the Gateway ([fa6228c](https://github.com/DragonBishop/data_science_cluster/commit/fa6228cb4fafa67d6f1bd384372b1a60bbf1e069))
+
+### 🐛 Bug Fixes
+
+- *(k3s)* Allow rootless Buildah's mounts in containerd's AppArmor profile ([b03aeac](https://github.com/DragonBishop/data_science_cluster/commit/b03aeac138ca74d36c949d167c2fa5e0f13ee7ea))
+- *(openbao)* Retire only the replaced KMIP credential ([0486a95](https://github.com/DragonBishop/data_science_cluster/commit/0486a95444b4333dcae6267d9d2171944d24ad73))
+
+### 📚 Documentation
+
+- Name the mise tasks ([9c0f833](https://github.com/DragonBishop/data_science_cluster/commit/9c0f833b92a23de254ea7971dac68964df3a8632))
+- Describe the role and script layout ([b9bac3a](https://github.com/DragonBishop/data_science_cluster/commit/b9bac3a1c2b6d6c1e42cf942ecdc4556de8e6b75))
+
+### ♻️ Refactor
+
+- *(ansible)* Keep Helm values in group_vars ([160481c](https://github.com/DragonBishop/data_science_cluster/commit/160481c35f920ac87415085f895c30927a44b7e1))
+- *(ansible)* Flatten the roles ([d9f8d28](https://github.com/DragonBishop/data_science_cluster/commit/d9f8d2800f6cc5d4aec030db683ac401f7676207))
+- *(mise)* Pass cluster-config values to the tasks ([f3bdc40](https://github.com/DragonBishop/data_science_cluster/commit/f3bdc408da1e3f2b8d8f7c8742995ac37e749666))
+
+### ⚙️ Miscellaneous Tasks
+
+- Run unit, integration and e2e tests in tests.yml ([c4f0f15](https://github.com/DragonBishop/data_science_cluster/commit/c4f0f15ed68ea6470132e413c6050e532f526b3b))
+- [**breaking**] Replace just with mise tasks ([b3343ef](https://github.com/DragonBishop/data_science_cluster/commit/b3343ef591d5fe2a36c1f7a0b3cb9affe9fe5932))
+
 ## [3.7.0](https://github.com/DragonBishop/data_science_cluster/compare/v3.5.0...v3.7.0) - 2026-12-17
 
 ### 🚀 Features
