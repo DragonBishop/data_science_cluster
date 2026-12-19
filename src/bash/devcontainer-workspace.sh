@@ -2,24 +2,24 @@
 set -euo pipefail
 shopt -s inherit_errexit
 
-# shellcheck source=src/bash/lib/cluster-config.sh
-source "$(dirname "${BASH_SOURCE[0]}")/lib/cluster-config.sh"
+# shellcheck source=src/bash/lib/storage-path.sh
+source "$(dirname "${BASH_SOURCE[0]}")/lib/storage-path.sh"
 
-workspace_path() {
-    local path store other
+# Outside mise, load the cluster-config values here
+# shellcheck source=/dev/null
+[ -v DEVCONTAINER_HOST_PATH ] || source "$(python3 "$(dirname "${BASH_SOURCE[0]}")/../data_science_cluster/cluster_config.py")"
+
+require_safe_path() {
+    local path=$1 store key other
     local -a stores=()
-    path=$(get_cluster_config_value DEVCONTAINER_HOST_PATH)
     for store in SEAWEEDFS PROMETHEUS ALERTMANAGER LOKI ALLOY; do
-        other=$(get_cluster_config_value "${store}_HOST_PATH")
-        other=$(sudo realpath -m -- "$other")
+        key="${store}_HOST_PATH"
+        other=$(sudo realpath -m -- "${!key:?}")
         stores+=("$other")
     done
-    if [[ $path != "${1:-$path}" ]] || ! is_storage_path "$path" "${stores[@]}"; then
+    if ! is_storage_path "$path" "${stores[@]}"; then
         echo "Unsafe workspace path: $path" >&2
         exit 1
-    fi
-    if [[ $# == 0 ]]; then
-        printf '%s\n' "$path"
     fi
 }
 
@@ -45,19 +45,19 @@ verify_workspace() {
 }
 
 main() {
-    local path claim answer
-    path=$(workspace_path)
+    local path="${DEVCONTAINER_HOST_PATH:?}" claim answer
+    require_safe_path "$path"
     claim=$(verify_workspace "$path")
     if ! read -r -p "Delete the workspace and every file under $path? [y/N] " answer || [[ $answer != [yY] ]]; then
         echo "Kept the devcontainer workspace."
         return 0
     fi
 
-    workspace_path "$path"
+    require_safe_path "$path"
     verify_workspace "$path" "$claim"
     kubectl delete pvc devcontainer-workspace -n devcontainer --wait --timeout=2m
     kubectl delete pv devcontainer-workspace --wait --timeout=2m
-    workspace_path "$path"
+    require_safe_path "$path"
     sudo find "$path" -xdev -mindepth 1 -delete
 }
 

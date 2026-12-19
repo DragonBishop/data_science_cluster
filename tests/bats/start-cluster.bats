@@ -7,6 +7,7 @@ setup() {
     export REAL_KUBECTL
     mkdir -p "$BATS_TEST_TMPDIR/.kube"
     : > "$BATS_TEST_TMPDIR/.kube/config"
+    export_task_env
     isolate_path
     fake_host_commands
     export BAO_STATE=unsealed
@@ -19,12 +20,8 @@ esac
 EOF
     fake kubectl <<'EOF'
 case "$*" in
-    'version --client')
-        kubectl_version=$(sed -n 's/^  KUBECTL_VERSION: "\([^"]*\)"/\1/p' "$REPO_ROOT/infrastructure/cluster-config/versions.yaml")
-        printf 'Client Version: %s\n' "$kubectl_version"
-        ;;
+    'version --client') printf 'Client Version: %s\n' "$KUBECTL_VERSION" ;;
     'cnpg version') printf 'Version:1.0.0\n' ;;
-    kustomize\ *|patch\ --local\ *) exec "$REAL_KUBECTL" "$@" ;;
     'get nodes') printf 'NAME STATUS\nnode-1 Ready\n' ;;
     'config view --raw -o jsonpath={.clusters[0].cluster.server}') printf 'https://127.0.0.1:6443' ;;
     'config view --raw -o jsonpath='*certificate-authority-data}) printf 'cGVt' ;;

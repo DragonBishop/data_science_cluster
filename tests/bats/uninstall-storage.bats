@@ -3,16 +3,12 @@
 load test_helper
 
 setup() {
-    REAL_KUBECTL=$(type -P kubectl)
-    export REAL_KUBECTL
-    # The script reads the storage paths from its own repo
+    # The script clears files in its own repo
     local repo="$BATS_TEST_TMPDIR/repo"
-    mkdir -p "$repo/src/bash/lib" "$repo/infrastructure/cluster-config" "$BATS_TEST_TMPDIR/bin"
+    mkdir -p "$repo/src/bash/lib" "$BATS_TEST_TMPDIR/bin"
     cp "$BATS_TEST_DIRNAME/../../src/bash/"{uninstall-cluster,delete-openbao-s3-users}.sh "$repo/src/bash/"
-    cp "$BATS_TEST_DIRNAME/../../src/bash/lib/cluster-config.sh" "$repo/src/bash/lib/"
-    echo 'resources: [storage.yaml]' > "$repo/infrastructure/cluster-config/kustomization.yaml"
+    cp "$BATS_TEST_DIRNAME/../../src/bash/lib/storage-path.sh" "$repo/src/bash/lib/"
     export UNINSTALL="$repo/src/bash/uninstall-cluster.sh"
-    STORAGE_CONFIG="$repo/infrastructure/cluster-config/storage.yaml"
     ln -s "$(type -P find)" "$BATS_TEST_TMPDIR/bin/find"
     isolate_path
 
@@ -27,20 +23,16 @@ case "${1:-}" in
 esac
 exit 0
 EOF
-    fake kubectl <<'EOF'
-exec "$REAL_KUBECTL" "$@"
-EOF
     fake weed <<'EOF'
 exit 0
 EOF
 
     STORAGE="$BATS_TEST_TMPDIR/storage"
     local store
-    printf 'apiVersion: v1\nkind: ConfigMap\nmetadata: {name: cluster-config}\ndata:\n' > "$STORAGE_CONFIG"
     for store in SEAWEEDFS PROMETHEUS ALERTMANAGER LOKI ALLOY DEVCONTAINER; do
         mkdir -p "$STORAGE/$store"
         echo data > "$STORAGE/$store/file"
-        printf '  %s_HOST_PATH: "%s"\n' "$store" "$STORAGE/$store" >> "$STORAGE_CONFIG"
+        export "${store}_HOST_PATH=$STORAGE/$store"
     done
 }
 
@@ -99,7 +91,7 @@ all_stores=$'ALERTMANAGER\nALLOY\nDEVCONTAINER\nLOKI\nPROMETHEUS\nSEAWEEDFS'
 }
 
 @test "a storage path inside another keeps all storage" {
-    sed -i "s|LOKI_HOST_PATH: .*|LOKI_HOST_PATH: \"$STORAGE/PROMETHEUS/loki\"|" "$STORAGE_CONFIG"
+    export LOKI_HOST_PATH="$STORAGE/PROMETHEUS/loki"
 
     uninstall_answering n y y y y y
 
@@ -119,7 +111,7 @@ all_stores=$'ALERTMANAGER\nALLOY\nDEVCONTAINER\nLOKI\nPROMETHEUS\nSEAWEEDFS'
 }
 
 @test "SeaweedFS kept by an invalid path still needs weed for its S3 users" {
-    sed -i 's|LOKI_HOST_PATH: .*|LOKI_HOST_PATH: "/"|' "$STORAGE_CONFIG"
+    export LOKI_HOST_PATH=/
     rm "$BATS_TEST_TMPDIR/bin/weed"
 
     uninstall_answering y y y y y y

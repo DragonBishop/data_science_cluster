@@ -34,7 +34,9 @@ ADD https://raw.githubusercontent.com/${REPOSITORY}/${REPO_REF}/mise.toml \
     https://raw.githubusercontent.com/${REPOSITORY}/${REPO_REF}/mise.lock /tmp/mise/
 # Every tool links into /usr/local/bin
 WORKDIR /tmp/mise
-RUN mise trust \
+# Safe mode skips cluster_config.py, which the image lacks here
+RUN export MISE_SAFE=1 \
+ && mise trust \
  && mise install --system --locked \
  && find $(mise bin-paths) -maxdepth 1 -executable \( -type f -o -type l \) -exec ln -s {} /usr/local/bin/ \; \
  && uv python install "$(cat /tmp/.python-version)"

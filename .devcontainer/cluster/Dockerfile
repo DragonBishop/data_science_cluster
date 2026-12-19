@@ -37,7 +37,9 @@ COPY --from=ghcr.io/jdx/mise:2026.12.11@sha256:53d2c010d0adade3ffe053b1260c06e27
 COPY mise.toml mise.lock /tmp/mise/
 # The host-only tools stay out
 WORKDIR /tmp/mise
-RUN mise trust \
+# Safe mode skips cluster_config.py, which the image lacks here
+RUN export MISE_SAFE=1 \
+ && mise trust \
  && tools='aqua:astral-sh/uv aqua:cli/cli aqua:duckdb/duckdb aqua:helm/helm aqua:fluxcd/flux2 github:cloudnative-pg/cloudnative-pg' \
  && mise install --system --locked $tools \
  && find $(mise bin-paths $tools) -maxdepth 1 -executable \( -type f -o -type l \) -exec ln -s {} /usr/local/bin/ \;

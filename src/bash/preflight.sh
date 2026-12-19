@@ -4,10 +4,12 @@
 #
 set -euo pipefail
 
-# shellcheck source=src/bash/lib/cluster-config.sh
-source "$(dirname "${BASH_SOURCE[0]}")/lib/cluster-config.sh"
 # shellcheck source=src/bash/lib/install-commands.sh
 source "$(dirname "${BASH_SOURCE[0]}")/lib/install-commands.sh"
+
+# Outside mise, load the cluster-config values here
+# shellcheck source=/dev/null
+[ -v GATEWAY_IP ] || source "$(python3 "$(dirname "${BASH_SOURCE[0]}")/../data_science_cluster/cluster_config.py")"
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 
@@ -76,13 +78,10 @@ check_host_firewall() {
 
 check_reserved_ips() {
     local has_warnings=false
-    local gateway_ip coredns_lan_ip loadbalancer_pool_stop reserved_ip
-    gateway_ip=$(get_cluster_config_value GATEWAY_IP) || return 1
-    coredns_lan_ip=$(get_cluster_config_value COREDNS_LAN_IP) || return 1
-    loadbalancer_pool_stop=$(get_cluster_config_value LAN_LB_POOL_STOP) || return 1
-    print_heading "Reserved IP range ($gateway_ip-$loadbalancer_pool_stop)"
+    local reserved_ip
+    print_heading "Reserved IP range (${GATEWAY_IP:?}-${LAN_LB_POOL_STOP:?})"
 
-    for reserved_ip in "$gateway_ip" "$coredns_lan_ip"; do
+    for reserved_ip in "$GATEWAY_IP" "${COREDNS_LAN_IP:?}"; do
         if ping -c 1 -W 1 "$reserved_ip" >/dev/null; then
             echo "⚠️  $reserved_ip already answers on the LAN. Find the device holding it with:"
             echo "   ip neigh show $reserved_ip"

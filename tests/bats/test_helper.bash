@@ -1,5 +1,14 @@
 #!/usr/bin/env bash
 
+# The variables mise.toml gives its tasks. Runs before isolate_path hides mise
+export_task_env() {
+    local variables
+    variables=$(mise env --dotenv)
+    set -a
+    eval "$variables"
+    set +a
+}
+
 # Tests never reach the user's home directory or kubeconfig
 isolate_path() {
     local tool

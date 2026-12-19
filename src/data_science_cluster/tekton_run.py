@@ -5,6 +5,8 @@ import json
 import subprocess
 import sys
 
+from cluster_config import read_cluster_config
+
 
 def read_kubectl(*arguments, stdin=None):
     """Return kubectl's output."""
@@ -19,10 +21,7 @@ def read_kubectl(*arguments, stdin=None):
 
 def source_workspace():
     """Return a temporary volume of cluster-config's size for the Pipeline's source."""
-    size_key = "jsonpath={.data.TEKTON_SOURCE_WORKSPACE_SIZE}"
-    size = read_kubectl(
-        "get", "configmap/cluster-config", "-n", "flux-system", "-o", size_key
-    )
+    size = read_cluster_config()["TEKTON_SOURCE_WORKSPACE_SIZE"]
     claim = {
         "accessModes": ["ReadWriteOnce"],
         "resources": {"requests": {"storage": size}},

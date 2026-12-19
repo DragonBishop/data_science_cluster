@@ -5,6 +5,10 @@
 #
 set -euo pipefail
 
+# Outside mise, load the cluster-config values here
+# shellcheck source=/dev/null
+[ -v DEVCONTAINER_HOST_PATH ] || source "$(python3 "$(dirname "${BASH_SOURCE[0]}")/../data_science_cluster/cluster_config.py")"
+
 is_running() {
     [[ $(kubectl get pod devcontainer -n devcontainer --ignore-not-found -o 'jsonpath={.status.phase}') == Running ]]
 }
@@ -15,10 +19,6 @@ delete_pod() {
 
 # Apply leaves an existing PV and PVC in place
 create_workspace_volume() {
-    local settings host_path storage_size
-    settings=$(kubectl get configmap cluster-config -n flux-system \
-        -o 'jsonpath={.data.DEVCONTAINER_HOST_PATH} {.data.DEVCONTAINER_STORAGE_SIZE}')
-    read -r host_path storage_size <<< "$settings"
     kubectl apply -f - <<EOF
 apiVersion: v1
 kind: PersistentVolume
@@ -28,7 +28,7 @@ metadata:
     data-cluster/volume: devcontainer-workspace
 spec:
   capacity:
-    storage: ${storage_size}
+    storage: ${DEVCONTAINER_STORAGE_SIZE:?}
   accessModes:
     - ReadWriteOnce
   persistentVolumeReclaimPolicy: Retain
@@ -37,7 +37,7 @@ spec:
     namespace: devcontainer
   storageClassName: ""
   hostPath:
-    path: ${host_path}
+    path: ${DEVCONTAINER_HOST_PATH:?}
     type: Directory
 ---
 apiVersion: v1
@@ -54,16 +54,13 @@ spec:
       data-cluster/volume: devcontainer-workspace
   resources:
     requests:
-      storage: ${storage_size}
+      storage: ${DEVCONTAINER_STORAGE_SIZE:?}
 EOF
 }
 
 create_pod() {
-    local settings internal_domain database cpu_request memory_request memory_limit storage_limit image
-    settings=$(kubectl get configmap cluster-config -n flux-system \
-        -o 'jsonpath={.data.INTERNAL_DOMAIN} {.data.DATA_SCIENCE_DB_NAME} {.data.DEVCONTAINER_CPU_REQUEST} {.data.DEVCONTAINER_MEM_REQUEST} {.data.DEVCONTAINER_MEM_LIMIT} {.data.DEVCONTAINER_EPHEMERAL_STORAGE_LIMIT}')
-    read -r internal_domain database cpu_request memory_request memory_limit storage_limit <<< "$settings"
-    image="zot.${internal_domain}/images/cluster-devcontainer:latest"
+    local image
+    image="zot.${INTERNAL_DOMAIN:?}/images/cluster-devcontainer:latest"
     kubectl create -f - <<EOF
 apiVersion: v1
 kind: Pod
@@ -102,7 +99,7 @@ spec:
         - name: PGHOST
           value: postgres-cluster-rw.databases.svc.cluster.local
         - name: PGDATABASE
-          value: ${database}
+          value: ${DATA_SCIENCE_DB_NAME:?}
         - name: PGSSLMODE
           value: verify-full
         - name: PGSSLROOTCERT
@@ -110,7 +107,7 @@ spec:
         - name: DESTINATION__POSTGRES__CREDENTIALS__HOST
           value: postgres-cluster-rw.databases.svc.cluster.local
         - name: DESTINATION__POSTGRES__CREDENTIALS__DATABASE
-          value: ${database}
+          value: ${DATA_SCIENCE_DB_NAME:?}
         - name: MLFLOW_TRACKING_URI
           value: https://mlflow.mlflow.svc.cluster.local:5000
         - name: MLFLOW_TRACKING_SERVER_CERT_PATH
@@ -119,11 +116,11 @@ spec:
           value: "true"
       resources:
         requests:
-          cpu: ${cpu_request}
-          memory: ${memory_request}
+          cpu: ${DEVCONTAINER_CPU_REQUEST:?}
+          memory: ${DEVCONTAINER_MEM_REQUEST:?}
         limits:
-          memory: ${memory_limit}
-          ephemeral-storage: ${storage_limit}
+          memory: ${DEVCONTAINER_MEM_LIMIT:?}
+          ephemeral-storage: ${DEVCONTAINER_EPHEMERAL_STORAGE_LIMIT:?}
       securityContext:
         allowPrivilegeEscalation: false
         capabilities:

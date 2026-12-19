@@ -5,8 +5,10 @@ load test_helper
 setup() {
     mkdir "$BATS_TEST_TMPDIR/bin"
     ln -s "$(type -P find)" "$BATS_TEST_TMPDIR/bin/find"
+    export_task_env
     isolate_path
     export WORKSPACE="$BATS_TEST_TMPDIR/workspace"
+    export DEVCONTAINER_HOST_PATH="$WORKSPACE"
     mkdir -p "$WORKSPACE/.git"
     echo work > "$WORKSPACE/notebook.ipynb"
     # Never runs as root
@@ -25,8 +27,6 @@ case "$*" in
     get\ pod\ *) [[ -z ${API_ERROR:-} ]] || exit 1; printf '%s' "${DEVCONTAINER_POD:-}" ;;
     get\ pvc*) echo "devcontainer-workspace $uid" ;;
     get\ pv*) : > "$WORKSPACE/checked"; echo "devcontainer devcontainer-workspace $uid ${PV_PATH:-$path} Retain" ;;
-    patch*DEVCONTAINER_HOST_PATH*) echo "$path" ;;
-    patch*) echo "$BATS_TEST_TMPDIR/other" ;;
 esac
 EOF
 }
@@ -74,7 +74,7 @@ EOF
     [ "$(cat "$WORKSPACE/notebook.ipynb")" = work ]
 }
 
-@test "changing the configured directory preserves both workspaces" {
+@test "changing the volume's directory preserves both workspaces" {
     export NEXT_PATH="$BATS_TEST_TMPDIR/replacement"
     mkdir "$NEXT_PATH"
     echo new > "$NEXT_PATH/file"

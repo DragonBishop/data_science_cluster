@@ -12,7 +12,6 @@ SCRIPTS = Path(__file__).resolve().parents[2] / "src/data_science_cluster"
 KUBECTL = """#!/usr/bin/env bash
 case "$*" in
     *' create '*) cat > "$PIPELINE_RUN"; printf 'run-abc12' ;;
-    *TEKTON_SOURCE_WORKSPACE_SIZE*) printf '1Gi' ;;
     *kustomization/ml*) printf 'kustomization/ml' ;;
     *' get pipelinerun/'*) printf '{"status": "%s", "message": "Failed: 1"}' "$SUCCEEDED" ;;
 esac

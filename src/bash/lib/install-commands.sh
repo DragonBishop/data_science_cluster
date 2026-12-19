@@ -13,13 +13,6 @@ get_package_manager() {
     fi
 }
 
-# kubectl may be the missing tool
-get_pinned_version() {
-    local version_key="$1"
-    awk -F'"' -v key="  $version_key:" 'index($0, key) == 1 {print $2}' \
-        "$(dirname "${BASH_SOURCE[0]}")/../../../infrastructure/cluster-config/versions.yaml"
-}
-
 get_major_minor_version() {
     local version="${1#v}"
     printf '%s\n' "${version%.*}"
@@ -60,7 +53,7 @@ print_install_commands() {
         k9s:*) echo "   Optional terminal UI; install from https://k9scli.io/topics/install/. See docs/INSTALLATION.md (Optional terminal clients)." ;;
         logcli:*) echo "   Optional Loki query client; install the version matching Loki from https://grafana.com/docs/loki/latest/query/logcli/getting-started/. See docs/INSTALLATION.md (Optional terminal clients)." ;;
         kubectl:*)
-            kubectl_minor=$(get_major_minor_version "$(get_pinned_version KUBECTL_VERSION)")
+            kubectl_minor=$(get_major_minor_version "${KUBECTL_VERSION:?}")
             case "$package_manager" in
                 dnf) echo "   sudo dnf install -y kubernetes${kubectl_minor}-client" ;;
                 apt) print_kubernetes_apt_setup "$kubectl_minor" ;;
@@ -73,7 +66,7 @@ print_install_commands() {
 
 print_kubectl_switch_commands() {
     local installed_minor="$1" target_minor
-    target_minor=$(get_major_minor_version "$(get_pinned_version KUBECTL_VERSION)")
+    target_minor=$(get_major_minor_version "${KUBECTL_VERSION:?}")
     echo "   Switch to kubectl $target_minor with:"
     case "$(get_package_manager)" in
         dnf) echo "   sudo dnf swap -y kubernetes${installed_minor}-client kubernetes${target_minor}-client" ;;

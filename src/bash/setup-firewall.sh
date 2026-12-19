@@ -5,8 +5,9 @@
 #
 set -euo pipefail
 
-# shellcheck source=src/bash/lib/cluster-config.sh
-source "$(dirname "${BASH_SOURCE[0]}")/lib/cluster-config.sh"
+# Outside mise, load the cluster-config values here
+# shellcheck source=/dev/null
+[ -v POD_CIDR ] || source "$(python3 "$(dirname "${BASH_SOURCE[0]}")/../data_science_cluster/cluster_config.py")"
 
 get_firewall_family() {
     # shellcheck disable=SC1090
@@ -31,10 +32,9 @@ require_firewalld() {
 }
 
 get_firewalld_lan_zone() {
-    local lan_interface lan_zone zone_config
-    lan_interface=$(get_cluster_config_value LAN_INTERFACE) || return 1
-    ip link show dev "$lan_interface" >/dev/null || return 1
-    lan_zone=$(sudo firewall-cmd --get-zone-of-interface="$lan_interface" || true)
+    local lan_zone zone_config
+    ip link show dev "${LAN_INTERFACE:?}" >/dev/null || return 1
+    lan_zone=$(sudo firewall-cmd --get-zone-of-interface="$LAN_INTERFACE" || true)
 
     if [ -z "$lan_zone" ] || [ "$lan_zone" = "no zone" ]; then
         lan_zone=$(sudo firewall-cmd --get-default-zone) || return 1
@@ -42,7 +42,7 @@ get_firewalld_lan_zone() {
 
     zone_config=$(sudo firewall-cmd --zone="$lan_zone" --list-all) || return 1
     if grep -qx '  target: ACCEPT' <<< "$zone_config"; then
-        echo "❌ LAN interface $lan_interface uses an ACCEPT zone ($lan_zone). Assign it a filtering zone first." >&2
+        echo "❌ LAN interface $LAN_INTERFACE uses an ACCEPT zone ($lan_zone). Assign it a filtering zone first." >&2
         return 1
     fi
 
@@ -100,7 +100,6 @@ reload_ufw() {
 }
 
 setup_ufw() {
-    local pod_cidr
     sudo -v
 
     if ! command -v ufw >/dev/null; then
@@ -114,11 +113,10 @@ setup_ufw() {
     fi
 
     echo "🔥 Configuring UFW for Kubernetes & Cilium..."
-    pod_cidr=$(get_cluster_config_value POD_CIDR)
     configure_ufw_forward_policy
     allow_ufw_gateway_port
     allow_ufw_cilium_interfaces
-    allow_ufw_pod_traffic "$pod_cidr"
+    allow_ufw_pod_traffic "${POD_CIDR:?}"
     reload_ufw
     echo "✅ UFW configured and reloaded. Check the host with: mise preflight"
 }
@@ -202,17 +200,16 @@ reload_firewalld() {
 }
 
 setup_firewalld() {
-    local lan_zone pod_cidr
+    local lan_zone
     sudo -v
     require_firewalld
     lan_zone=$(get_firewalld_lan_zone)
-    pod_cidr=$(get_cluster_config_value POD_CIDR)
 
     echo "🔥 Configuring firewalld for Kubernetes & Cilium..."
     configure_networkmanager_unmanaged
     remove_firewalld_high_ports "$lan_zone"
     configure_firewalld_lan_zone "$lan_zone"
-    configure_firewalld_trusted_zone "$pod_cidr"
+    configure_firewalld_trusted_zone "${POD_CIDR:?}"
     remove_legacy_firewalld_policies
     configure_firewalld_policy k8s-forwarding-in ANY trusted
     configure_firewalld_policy k8s-forwarding-out trusted ANY
@@ -295,10 +292,9 @@ list_missing_firewalld_policies() {
 }
 
 check_firewalld() {
-    local lan_zone pod_cidr lan_ports missing_rules
+    local lan_zone lan_ports missing_rules
     require_firewalld
     lan_zone=$(get_firewalld_lan_zone)
-    pod_cidr=$(get_cluster_config_value POD_CIDR)
 
     lan_ports=$(sudo firewall-cmd --zone="$lan_zone" --list-ports)
     if [[ $lan_ports == *1025-65535/* ]]; then
@@ -308,7 +304,7 @@ check_firewalld() {
 
     missing_rules=$(
         list_missing_lan_zone_rules "$lan_zone"
-        list_missing_trusted_zone_rules "$pod_cidr"
+        list_missing_trusted_zone_rules "${POD_CIDR:?}"
         list_missing_firewalld_policies
     )
     if [ -n "$missing_rules" ]; then

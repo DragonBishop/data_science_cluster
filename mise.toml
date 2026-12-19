@@ -24,9 +24,31 @@ lockfile_platforms = ["linux-x64"]
 # renovate: datasource=custom.seaweedfs-chart depName=seaweedfs/seaweedfs
 "github:seaweedfs/seaweedfs" = "4.57"
 
+[env]
+ALERTMANAGER_HOST_PATH = "{{ vars.ALERTMANAGER_HOST_PATH }}"
+ALLOY_HOST_PATH = "{{ vars.ALLOY_HOST_PATH }}"
+CNPG_VERSION = "{{ vars.CNPG_VERSION }}"
+COREDNS_LAN_IP = "{{ vars.COREDNS_LAN_IP }}"
+DATA_SCIENCE_DB_NAME = "{{ vars.DATA_SCIENCE_DB_NAME }}"
+DEVCONTAINER_CPU_REQUEST = "{{ vars.DEVCONTAINER_CPU_REQUEST }}"
+DEVCONTAINER_EPHEMERAL_STORAGE_LIMIT = "{{ vars.DEVCONTAINER_EPHEMERAL_STORAGE_LIMIT }}"
+DEVCONTAINER_HOST_PATH = "{{ vars.DEVCONTAINER_HOST_PATH }}"
+DEVCONTAINER_MEM_LIMIT = "{{ vars.DEVCONTAINER_MEM_LIMIT }}"
+DEVCONTAINER_MEM_REQUEST = "{{ vars.DEVCONTAINER_MEM_REQUEST }}"
+DEVCONTAINER_STORAGE_SIZE = "{{ vars.DEVCONTAINER_STORAGE_SIZE }}"
+GATEWAY_IP = "{{ vars.GATEWAY_IP }}"
+INTERNAL_DOMAIN = "{{ vars.INTERNAL_DOMAIN }}"
+K3S_VERSION = "{{ vars.K3S_VERSION }}"
+KUBECTL_VERSION = "{{ vars.KUBECTL_VERSION }}"
+LAN_INTERFACE = "{{ vars.LAN_INTERFACE }}"
+LAN_LB_POOL_STOP = "{{ vars.LAN_LB_POOL_STOP }}"
+LOKI_HOST_PATH = "{{ vars.LOKI_HOST_PATH }}"
+POD_CIDR = "{{ vars.POD_CIDR }}"
+PROMETHEUS_HOST_PATH = "{{ vars.PROMETHEUS_HOST_PATH }}"
+SEAWEEDFS_HOST_PATH = "{{ vars.SEAWEEDFS_HOST_PATH }}"
+
 [vars]
-# The repository holds the collections when the shared folder is absent
-collections = "{% if (env.HOME ~ '/.config/ansible/collections') is exists %}{{ env.HOME }}/.config/ansible/collections{% else %}ansible{% endif %}"
+_.file = "{{ exec(command='python3 src/data_science_cluster/cluster_config.py') }}"
 
 # --- Host setup and bootstrap --------------------------------------------
 
@@ -197,8 +219,7 @@ case "$usage_name" in
   prometheus) url="https://localhost:12002/" ;;
   seaweedfs) url="https://localhost:12003/" ;;
   *)
-    domain=$(kubectl get configmap cluster-config -n flux-system -o jsonpath='{.data.INTERNAL_DOMAIN}')
-    url="https://$usage_name.$domain/"
+    url="https://$usage_name.$INTERNAL_DOMAIN/"
     ;;
 esac
 echo "$url"

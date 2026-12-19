@@ -4,16 +4,13 @@ load test_helper
 
 setup() {
     REAL_WEED=$(type -P weed)
-    REAL_KUBECTL=$(type -P kubectl)
-    export REAL_WEED REAL_KUBECTL
+    export REAL_WEED
     # The script clears files in its own repo
     local repo="$BATS_TEST_TMPDIR/repo"
-    mkdir -p "$repo/src/bash/lib" "$repo/terraform/openbao" "$repo/infrastructure/cluster-config"
+    mkdir -p "$repo/src/bash/lib" "$repo/terraform/openbao"
     cp "$BATS_TEST_DIRNAME/../../src/bash/"{uninstall-cluster,delete-openbao-s3-users}.sh "$repo/src/bash/"
-    cp "$BATS_TEST_DIRNAME/../../src/bash/lib/cluster-config.sh" "$repo/src/bash/lib/"
-    echo 'resources: [storage.yaml]' > "$repo/infrastructure/cluster-config/kustomization.yaml"
-    printf 'apiVersion: v1\nkind: ConfigMap\nmetadata: {name: cluster-config}\ndata: {SEAWEEDFS_HOST_PATH: "%s"}\n' \
-        "$BATS_TEST_TMPDIR/seaweedfs" > "$repo/infrastructure/cluster-config/storage.yaml"
+    cp "$BATS_TEST_DIRNAME/../../src/bash/lib/storage-path.sh" "$repo/src/bash/lib/"
+    export SEAWEEDFS_HOST_PATH="$BATS_TEST_TMPDIR/seaweedfs"
     echo '{}' > "$repo/terraform/openbao/terraform.tfstate"
     TOFU_STATE="$repo/terraform/openbao/terraform.tfstate"
     UNINSTALL="$repo/src/bash/uninstall-cluster.sh"
@@ -31,9 +28,6 @@ case "${1:-}" in
     test|stat|kill|"$K3S_UNINSTALLER") exec "$@" ;;
 esac
 exit 0
-EOF
-    fake kubectl <<'EOF'
-exec "$REAL_KUBECTL" "$@"
 EOF
     fake weed <<'EOF'
 exec "$REAL_WEED" "$@"
