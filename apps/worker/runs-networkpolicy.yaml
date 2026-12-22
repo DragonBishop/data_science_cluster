@@ -1,0 +1,17 @@
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: prefect-run
+  namespace: ${RUN_MODULE}-runs
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: prefect-run
+  egress:
+    # Fetch the exact project commit via Git over HTTPS
+    - toFQDNs:
+        - matchName: github.com
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP

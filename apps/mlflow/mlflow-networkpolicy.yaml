@@ -29,3 +29,11 @@ spec:
         - ports:
             - port: "5000"
               protocol: TCP
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: ml-runs
+            io.cilium.k8s.policy.serviceaccount: prefect-run
+      toPorts:
+        - ports:
+            - port: "5000"
+              protocol: TCP
