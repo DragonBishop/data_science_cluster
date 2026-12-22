@@ -44,12 +44,11 @@ def image_build_pod():
 
 
 def pipeline_run(pipeline, **parameters):
-    """Return a PipelineRun. A module's test runs with the module's own access."""
-    modules = {"flows-test": "flows", "ml-test": "ml"}
+    """Return a CI PipelineRun using the matching ServiceAccount."""
     spec = {
         "pipelineRef": {"name": pipeline},
         "params": [{"name": name, "value": parameters[name]} for name in parameters],
-        "taskRunTemplate": {"serviceAccountName": modules.get(pipeline, pipeline)},
+        "taskRunTemplate": {"serviceAccountName": pipeline},
     }
     if pipeline in ("code-quality", "image-build"):
         spec["workspaces"] = [source_workspace()]
@@ -60,7 +59,7 @@ def pipeline_run(pipeline, **parameters):
         "kind": "PipelineRun",
         "metadata": {
             "generateName": f"{pipeline}-",
-            "namespace": modules.get(pipeline, "tekton-ci"),
+            "namespace": "tekton-ci",
         },
         "spec": spec,
     }
@@ -77,8 +76,6 @@ def read_arguments():
     image_build = pipelines.add_parser("image-build")
     image_build.add_argument("repository")
     image_build.add_argument("images", nargs="*")
-    pipelines.add_parser("flows-test")
-    pipelines.add_parser("ml-test")
     return vars(parser.parse_args())
 
 
