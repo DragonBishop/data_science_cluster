@@ -1,0 +1,60 @@
+# Prefect completes this template at run time.
+apiVersion: batch/v1
+kind: Job
+spec:
+  completions: 1
+  parallelism: 1
+  backoffLimit: 0
+  activeDeadlineSeconds: 86400
+  ttlSecondsAfterFinished: 600
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: prefect-run
+    spec:
+      serviceAccountName: prefect-run
+      automountServiceAccountToken: false
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: prefect-job
+          imagePullPolicy: Always
+          workingDir: /tmp
+          command: [python]
+          args: [/app/run_flow.py]
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            - name: credentials
+              mountPath: /credentials
+              readOnly: true
+            - name: openbao-root-ca
+              mountPath: /etc/openbao-root-ca
+              readOnly: true
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 2Gi
+        - name: credentials
+          csi:
+            driver: secrets-store.csi.k8s.io
+            readOnly: true
+            volumeAttributes:
+              secretProviderClass: prefect-run
+        - name: openbao-root-ca
+          configMap:
+            name: openbao-root-ca
