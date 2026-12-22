@@ -12,7 +12,6 @@ SCRIPTS = Path(__file__).resolve().parents[2] / "src/data_science_cluster"
 KUBECTL = """#!/usr/bin/env bash
 case "$*" in
     *' create '*) cat > "$PIPELINE_RUN"; printf 'run-abc12' ;;
-    *kustomization/ml*) printf 'kustomization/ml' ;;
     *' get pipelinerun/'*) printf '{"status": "%s", "message": "Failed: 1"}' "$SUCCEEDED" ;;
 esac
 """
@@ -59,13 +58,8 @@ def test_an_image_build_builds_only_the_named_images(created_run: Path):
     assert {"name": "images", "value": ["flows", "mlflow"]} in parameters
 
 
-def test_a_module_test_runs_with_the_modules_own_access(created_run: Path):
-    assert run_script("modules.py", "ml", "test").returncode == 0
+def test_ci_uses_the_named_pipeline_identity(created_run):
+    assert run_script("tekton_run.py", "core-test").returncode == 0
     run = json.loads(created_run.read_text())
-    assert run["metadata"]["namespace"] == "ml"
-    assert run["spec"]["taskRunTemplate"]["serviceAccountName"] == "ml"
-
-
-def test_a_modules_failed_test_makes_its_command_fail(monkeypatch: pytest.MonkeyPatch):
-    monkeypatch.setenv("SUCCEEDED", "False")
-    assert run_script("modules.py", "ml", "test").returncode == 1
+    assert run["metadata"]["namespace"] == "tekton-ci"
+    assert run["spec"]["taskRunTemplate"]["serviceAccountName"] == "core-test"
