@@ -59,11 +59,25 @@ misconfigurations:
   - id: KSV-0013
     paths:
       - prefect.yaml
-    statement: Prefect pulls the latest prefect image that image-build pushes to Zot.
+      - flows.yaml
+      - ml.yaml
+    statement: The Prefect server and workers always pull the latest prefect image that image-build pushes to Zot.
   - id: KSV-0125
     paths:
       - prefect.yaml
+      - flows.yaml
+      - ml.yaml
     statement: Prefect uses the cluster's Zot registry and credential-watch uses alpine/k8s from Docker Hub.
+  - id: KSV-0048
+    paths:
+      - flows.yaml
+      - ml.yaml
+    statement: Each Prefect worker creates and deletes Jobs only in its run namespace. Admission restricts the run account, image and mounts.
+  - id: KSV-0109
+    paths:
+      - flows.yaml
+      - ml.yaml
+    statement: The Job template ConfigMap sets automountServiceAccountToken to false. Credentials are mounted separately through CSI.
   - id: DS-0026
     paths:
       - prefect/Containerfile
