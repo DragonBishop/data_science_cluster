@@ -432,6 +432,16 @@ def test_prefect_permissions(module, manifests):
         for doc in manifests
         if doc.get("metadata", {}).get("namespace") == namespace
     }
+    egress = resources["CiliumNetworkPolicy", "prefect-run"]["spec"]["egress"]
+    assert egress == [
+        {
+            "toFQDNs": [
+                {"matchName": name}
+                for name in ("github.com", "pypi.org", "files.pythonhosted.org")
+            ],
+            "toPorts": [{"ports": [{"port": "443", "protocol": "TCP"}]}],
+        }
+    ]
     account = resources["ServiceAccount", "prefect-run"]
     assert not account["automountServiceAccountToken"]
     binding = resources["RoleBinding", "prefect-worker"]

@@ -8,11 +8,12 @@ RUN sed -i 's|http://|https://|' /etc/apt/sources.list.d/debian.sources \
 RUN pip uninstall --yes pip
 WORKDIR /app
 COPY --chmod=0644 pyproject.toml uv.lock ./
-RUN --mount=type=bind,from=uv,source=/uv,target=/usr/local/bin/uv \
-    uv sync --frozen --only-group mlflow --only-group prefect --no-cache --compile-bytecode
+COPY --from=uv /uv /usr/local/bin/uv
+RUN uv sync --frozen --only-group mlflow --only-group prefect --no-cache --compile-bytecode
 ENV PATH=/app/.venv/bin:$PATH
 ENV HOME=/tmp
 ENV MLFLOW_DISABLE_TELEMETRY="true"
 COPY --chmod=0644 src/data_science_cluster/run_flow.py ./
+COPY --chmod=0644 src/data_science_cluster/project_dependencies.py ./
 COPY --chmod=0644 src/data_science_cluster/pool_check.py ./
 USER 65532

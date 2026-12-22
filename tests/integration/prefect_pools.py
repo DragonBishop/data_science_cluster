@@ -2,6 +2,7 @@
 
 import asyncio
 import os
+import sys
 from contextlib import nullcontext
 from pathlib import Path
 from types import SimpleNamespace
@@ -9,8 +10,10 @@ from unittest.mock import AsyncMock, patch
 
 from prefect.client.orchestration import get_client
 from prefect.client.schemas.actions import WorkPoolUpdate
+from prefect.deployments.steps.core import run_steps
 from prefect.testing.utilities import prefect_test_harness
 
+from data_science_cluster import project_dependencies
 from data_science_cluster.prefect_worker import (
     PlatformJob,
     configure_pool,
@@ -44,6 +47,19 @@ async def check_releases(client, pool):
         raise AssertionError("Replaced another repository's deployment")
     dep = await client.read_deployment(one)
     assert len(dep.schedules) == 1 and dep.version == "b" * 40
+    with (
+        patch.dict(sys.modules, project_dependencies=project_dependencies),
+        patch(
+            "prefect.deployments.steps.git_clone", return_value={"directory": "repo"}
+        ) as clone,
+        patch.object(project_dependencies, "install") as install,
+    ):
+        output = await run_steps(dep.pull_steps)
+        clone.assert_called_once_with(
+            repository="https://github.com/org/example", commit_sha=dep.version
+        )
+        install.assert_called_once_with(directory="repo")
+        assert output["directory"] == "repo"
     two = await release("two", "c")
     await client.pause_deployment(two)
     for _ in range(2):

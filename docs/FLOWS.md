@@ -1,6 +1,6 @@
 # ETL/ELT Data Flows and Machine Learning
 
-Turn on either module or both. The first module starts a shared Prefect server and the last one to stop removes it. Each module has one worker. The worker starts a Kubernetes Job for each run, so adding a project requires no new worker, policy or Flux manifest when it uses existing permissions and dependencies.
+Turn on either module or both. The first module starts a shared Prefect server and the last one to stop removes it. Each module has one worker. The worker starts a Kubernetes Job for each run, so adding a project requires no new worker, policy or Flux manifest when it uses existing permissions.
 
 | Module | Purpose | Start | Test | Stop |
 | --- | --- | --- | --- | --- |
@@ -15,7 +15,7 @@ Stop active modules using the old commands before rolling out the new manifests.
 
 Prefect schedules ETL and ELT flows and records their runs. Each project owns its code and release schedule.
 
-The ETL runtime includes dlt and PostgreSQL support. For ELT, load with dlt first. A flow that also runs dbt needs the dbt packages added to the runtime.
+The ETL runtime includes dlt and PostgreSQL support. For ELT, load with dlt first. A flow that also runs dbt can declare the dbt packages in its project.
 
 ### Turn on the flows module
 
@@ -32,9 +32,7 @@ Prefect asks for a login. Read it in OpenBao with `mise bao-shell --login`, then
 
 ## Publish ETL and ML workloads
 
-### Project requirements
-
-Use one trusted release environment for both modules. The pilot accepts public GitHub projects with a pushed commit and dependencies already in the runtime. The project supplies a Prefect flow. The platform supplies the worker, image, Job, resource limits, trust roots, login and cleanup. Review the code before publishing. The shared Prefect login gives every run access to the same control plane. Use these pools only for mutually trusted projects.
+Use a trusted workstation with Bash, Git, uv and a checkout of this cluster repository. Your flow lives in its own public GitHub repository. Review the code and dependencies before publishing. Runs share the Prefect login and can access their module's services, so use these pools only for mutually trusted projects.
 
 ### Publish a project
 
@@ -102,6 +100,8 @@ publish_flow() {
 ```
 
 The arguments are `publish_flow POOL NAME FILE.py:FUNCTION`. Choose a stable name unique to your project in that pool. The file path starts at the project root. The function must be decorated with `@flow`. Choose **one** of the examples below.
+
+Both examples use packages already in the runtime image. For a new repository, the flow file is enough. If your project has a `pyproject.toml`, [commit its matching `uv.lock`](#manage-project-dependencies) in the same directory at the repository root. The Job installs those dependencies after checkout.
 
 #### 4a. Publish an ETL flow
 
@@ -184,9 +184,27 @@ For code changes, commit, push and repeat the publish command. Pushing alone lea
 
 The publisher rejects a name already owned by another repository in the same pool. The name `cluster-pool-check` is reserved for module tests. When you finish, run `unset PREFECT_API_AUTH_STRING` or close the shell.
 
+### Manage project dependencies
+
+For both pools, commit `pyproject.toml` and `uv.lock` at the project root. Omit both files to use only the runtime packages. For example, to add a dependency to a new project, run these commands in its repository.
+
+```bash
+uv init --bare --python 3.14
+uv add --no-sync humanize
+git add pyproject.toml uv.lock
+```
+
+Commit, push and [publish the project](#publish-a-project). For later changes, use `uv add` or `uv remove`, commit both files and republish. The cluster repository and shared images stay unchanged.
+
+After checkout, the Job checks the lock offline and installs the main dependencies into a temporary directory before importing the flow. A missing or stale lock fails the run. Use public PyPI packages with Python 3.14 compatible wheels. The installer verifies hashes, skips development groups and never builds the project or its dependencies. Keep flow code importable from the checkout. Git dependencies, local paths, custom indexes and source builds are unsupported.
+
+Prefect already runs in the same Python process. Keep dependencies compatible with the runtime, especially packages Prefect imports at startup. Each Job downloads its own wheels and shares the 2 GiB scratch limit with the checkout and flow. Review dependency changes alongside the code because imported packages have the flow's access to credentials.
+
+For clusters already running these workers, deploy the updated shared network policy and rebuild the selected runtime images once to include uv and the pull step. Republish existing deployments to enable the step. This applies to Prefect Jobs only. Model serving has its own environment.
+
 ### Operate the pools
 
-Each module uses one worker and a pool concurrency limit of one. The [shared Job template](../apps/worker/job.yaml) and [worker](../src/data_science_cluster/prefect_worker.py) fixes the execution account, mounts, command and resources. Kustomize packages the template in a ConfigMap and updates the worker reference when the template changes. A template edit requires no image rebuild. Change module defaults in [flows](../clusters/modules/flows/flows.yaml) or [ml](../clusters/modules/ml/ml.yaml). The [shared run policy](../apps/worker/runs-networkpolicy.yaml) permits GitHub checkout. Review additional external destinations once for the workloads that need them. The existing cluster network baseline still applies. Run accounts have no token automount or application RBAC grants.
+Each module uses one worker and a pool concurrency limit of one. The [shared Job template](../apps/worker/job.yaml) and [worker](../src/data_science_cluster/prefect_worker.py) fixes the execution account, mounts, command and resources. Kustomize packages the template in a ConfigMap and updates the worker reference when the template changes. A template edit requires no image rebuild. Change module defaults in [flows](../clusters/modules/flows/flows.yaml) or [ml](../clusters/modules/ml/ml.yaml). The [shared run policy](../apps/worker/runs-networkpolicy.yaml) permits GitHub checkout and PyPI wheel downloads. Review additional external destinations once for the workloads that need them. The existing cluster network baseline still applies. Run accounts have no token automount or application RBAC grants.
 
 Turning a module off pauses its pool and active deployments and waits up to ten minutes for Jobs to finish. A timeout leaves the module installed. Retry off after the Jobs finish or use on to resume. Previously paused deployments stay paused. Leave the reserved `data-cluster-paused-<pool>` tags and `module_pause_*` Prefect variables intact during shutdown. Avoid submitting work during a transition. Review queued manual runs before resuming. The last module to stop removes the shared server. PostgreSQL retains deployments and history.
 

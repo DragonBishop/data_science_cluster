@@ -466,6 +466,7 @@
 │       ├── openbao_kmip_rotation.py     # Replaces OpenBao's KMIP certificate
 │       ├── pool_check.py                # Module service checks
 │       ├── prefect_worker.py            # Pool setup, dispatch and pause state
+│       ├── project_dependencies.py      # Install locked wheels for a Prefect run
 │       ├── publish_flow.py              # Register a project commit with Prefect
 │       ├── run_flow.py                  # Load credentials and run the flow
 │       ├── status.py                    # Flux, Prometheus and PostgreSQL snapshot
@@ -513,6 +514,7 @@
 │       ├── test_network_policy.py
 │       ├── test_openbao_credential_output.py
 │       ├── test_openbao_kmip_rotation.py
+│       ├── test_project_dependencies.py
 │       └── test_tekton_run.py
 ├── .copier-answers.yml                  # Records copier template + answers, for future `copier update`
 ├── .gitattributes
@@ -884,7 +886,7 @@
   * `modules.py` manages shared Prefect ownership, installs the selected module, drains Jobs on shutdown and submits module checks.
   * `prefect_worker.py` registers the shared `apps/worker/job.yaml` template and starts the module worker. It also manages pause and resume.
   * `publish_flow.py` registers a project's Git commit, schedule and parameters directly with Prefect.
-  * `run_flow.py` reads mounted credentials and starts the run. The built-in `pool_check.py` flow tests the same execution path.
+  * `run_flow.py` reads mounted credentials and starts the run. After checkout, `project_dependencies.py` installs the project's locked PyPI wheels in the Job. The built-in `pool_check.py` flow tests the same execution path.
   * `tekton_run.py` starts a `core-test`, `code-quality` or `image-build` PipelineRun in `tekton-ci` and reports its result.
   * **`src/data_science_cluster/openbao_kmip_rotation.py`**: Issues a new KMIP certificate from OVHcloud KMS, restarts OpenBao on it, and retires the previous credential by ID once OpenBao unseals. It restores the previous certificate when OpenBao stays sealed. CronJob `openbao-kmip-rotation` runs it.
   * **`src/data_science_cluster/status.py`**: Reports Flux reconciliation, Prometheus alerts, node usage, pod requests, usage and phases, and CloudNativePG status and metrics. Takes section names as optional arguments.
@@ -918,4 +920,5 @@
   * **`python/test_network_policy.py`**: Checks that the rendered network policies admit the connections the manifests need and refuse others.
   * **`python/test_openbao_credential_output.py`**: Checks that the `openbao` role prints new credentials, even when provisioning fails.
   * **`python/test_openbao_kmip_rotation.py`**: Runs `openbao_kmip_rotation.py` against simulated OVHcloud and Kubernetes APIs. It checks that a rotation replaces the certificate, and that a sealed OpenBao or an unsigned certificate leaves the old one in use.
+  * `python/test_project_dependencies.py` checks lock requirements, approved sources and isolation from run credentials.
   * **`python/test_tekton_run.py`**: Runs `tekton_run.py` against a fake `kubectl`. It checks that a PipelineRun gets the requested revision, images and ServiceAccount, and that its result becomes the exit status.

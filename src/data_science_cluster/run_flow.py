@@ -19,4 +19,5 @@ def load_credentials(module, directory):
 
 if __name__ == "__main__":
     os.environ.update(load_credentials(os.environ["RUN_MODULE"], Path("/credentials")))
+    os.environ["PYTHONPATH"] = "/app"
     os.execvp("prefect", ["prefect", "flow-run", "execute"])

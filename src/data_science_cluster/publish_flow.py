@@ -75,10 +75,12 @@ async def publish(
         pull_steps=[
             {
                 GIT_CLONE: {
+                    "id": "checkout",
                     "repository": repository,
                     "commit_sha": revision,
                 }
-            }
+            },
+            {"project_dependencies.install": {"directory": "{{ checkout.directory }}"}},
         ],
     )
 

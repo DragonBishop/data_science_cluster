@@ -8,9 +8,10 @@ spec:
     matchLabels:
       app.kubernetes.io/name: prefect-run
   egress:
-    # Fetch the exact project commit via Git over HTTPS
     - toFQDNs:
         - matchName: github.com
+        - matchName: pypi.org
+        - matchName: files.pythonhosted.org
       toPorts:
         - ports:
             - port: "443"
