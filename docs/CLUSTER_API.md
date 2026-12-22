@@ -91,8 +91,8 @@ Both modules start off. Turning one on waits up to 15 minutes for every member t
 
 | Signature | Effect and execution context | Required dependencies | Optional dependencies / alternatives |
 | --- | --- | --- | --- |
-| `mise flows <on\|off\|test>` | Turn the [flows module](FLOWS.md#etlelt-data-flows) on or off, or run its test. It runs ETL/ELT data flows. Turning it off keeps its database. | `python3`, `kubectl`, authorized Kubernetes credentials | — |
-| `mise ml <on\|off\|test>` | Turn the [ML module](FLOWS.md#mlflow) on or off, or run its test. Turning it off keeps its database and bucket. | `python3`, `kubectl`, authorized Kubernetes credentials | — |
+| `mise flows <on\|off\|test>` | Turn the [flows module](FLOWS.md#etlelt-data-flows) on or off, or run its test. Runs ETL/ELT Jobs and checks dlt writes. | `python3`, `kubectl`, authorized Kubernetes credentials | — |
+| `mise ml <on\|off\|test>` | Turn the [ML module](FLOWS.md#mlflow) on or off, or verify its training worker and artifact access. Turning it off keeps its database and bucket. | `python3`, `kubectl`, authorized Kubernetes credentials | — |
 
 ### In-cluster commands and UI links
 
@@ -365,7 +365,7 @@ The CNPG plugin exposes interactive status, psql, and backup commands:
 | `seaweedfs` | `https://localhost:12003/` | SeaweedFS admin UI. Requires the bootstrap admin password. |
 | `grafana` | `https://grafana.<INTERNAL_DOMAIN>/` | Grafana dashboards, alerts, and Loki log queries. Requires Grafana login. |
 | `zot` | `https://zot.<INTERNAL_DOMAIN>/` | Zot registry UI. Read access is unauthenticated. |
-| `prefect` | `https://prefect.<INTERNAL_DOMAIN>/` | Prefect UI while the flows module is on. Requires the [Prefect login](FLOWS.md#turn-on-the-flows-module). |
+| `prefect` | `https://prefect.<INTERNAL_DOMAIN>/` | Prefect UI while either flows or ml is on. Requires the [Prefect login](FLOWS.md#turn-on-the-flows-module). |
 | `mlflow` | `https://mlflow.<INTERNAL_DOMAIN>/` | MLflow UI while the ML module is on. Requires the [MLflow login](FLOWS.md#sign-in-to-mlflow). |
 | PostgreSQL | `127.0.0.1:5432` | Database connection through the workstation redirect. Client CA: `.local/postgres/ca.crt`. |
 

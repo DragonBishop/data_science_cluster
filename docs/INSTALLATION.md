@@ -417,13 +417,14 @@ Flux follows `main` by default. To test another branch, set `FLUX_GIT_BRANCH=<br
 Workloads pull images through Zot. Start an image's first build yourself:
 
 ```bash
-mise image-build flux-system flows mlflow
+mise image-build flux-system prefect flows mlflow
 ```
 
-This builds the images `flows` and `mlflow` from this repository. Without image names, the command builds every image in the repository. Images build one at a time, and the command skips unchanged images that Zot already has.
+This builds the images `prefect`, `flows` and `mlflow` from this repository. Without image names, the command builds every image in the repository. Images build one at a time, and the command skips unchanged images that Zot already has.
 
 | Build this image | Before you |
 | --- | --- |
+| `prefect` | Start either module |
 | `flows` | Run `mise flows on` |
 | `mlflow` | Run `mise ml on` |
 | `cluster-devcontainer` | Run `mise devcontainer start` |

@@ -4,7 +4,7 @@
 [![tests on Ubuntu, Fedora and Arch](https://img.shields.io/github/actions/workflow/status/DragonBishop/data_science_cluster/tests.yml?label=tests%3A%20Ubuntu%20%7C%20Fedora%20%7C%20Arch)](https://github.com/DragonBishop/data_science_cluster/actions/workflows/tests.yml)
 [![Latest release](https://img.shields.io/github/v/release/DragonBishop/data_science_cluster)](https://github.com/DragonBishop/data_science_cluster/releases/latest)
 
-This repository provisions a Kubernetes cluster for data science and machine learning on a local workstation. The optional [flows module](docs/FLOWS.md#etlelt-data-flows) runs ETL/ELT data flows. The [ML module](docs/FLOWS.md#mlflow) tracks experiments and serves models with MLflow. The cluster uses PostgreSQL with the PostGIS, pgRouting and pgvector extensions on CloudNativePG, as well as using SeaweedFS to provide S3 object storage for the cluster. It achieves observability through Loki logs, Prometheus metrics, Grafana visualizations, Tetragon monitoring, and AlertManager alerts. It deploys an in-cluster Zot registry for OCI images.
+This repository provisions a Kubernetes cluster for data science and machine learning on a local workstation. The optional [flows module](docs/FLOWS.md#etlelt-data-flows) runs ETL/ELT data flows. The [ML module](docs/FLOWS.md#mlflow) runs training and batch inference, tracks experiments and serves models with MLflow. Either module starts a shared Prefect server. Each uses a worker to launch a Kubernetes Job per run. The cluster uses PostgreSQL with the PostGIS, pgRouting and pgvector extensions on CloudNativePG, as well as using SeaweedFS to provide S3 object storage for the cluster. It achieves observability through Loki logs, Prometheus metrics, Grafana visualizations, Tetragon monitoring, and AlertManager alerts. It deploys an in-cluster Zot registry for OCI images.
 
 The cluster runs production-quality infrastructure on a single node. Ansible bootstraps the host and installs each component in order, then Flux takes over and reconciles every component from this Git repository. Tekton tests the core after every change Flux applies.
 
@@ -218,7 +218,7 @@ The [Cluster API Reference](docs/CLUSTER_API.md) defines task arguments, executi
 | Tool | Version / package | Purpose |
 | --- | --- | --- |
 | [DuckDB CLI](https://duckdb.org/docs/stable/clients/cli/overview) | `mise.toml` pin | Optional local analytical SQL over project data, including Parquet files. |
-| [Prefect and dlt](docs/FLOWS.md#etlelt-data-flows) | `flows` group in `pyproject.toml` | Prefect schedules ETL/ELT data flows. dlt loads data into PostgreSQL. |
+| [Prefect and dlt](docs/FLOWS.md#etlelt-data-flows) | `flows` group in `pyproject.toml` | Prefect schedules ETL and ML workloads. dlt loads data into PostgreSQL. |
 | [MLflow](docs/FLOWS.md#mlflow) | `mlflow` group in `pyproject.toml` | Tracks experiments and runs in PostgreSQL, stores artifacts in SeaweedFS and serves models. |
 | [dbt](https://docs.getdbt.com/docs/core/installation-overview) | `dbt` group in `pyproject.toml` | Builds SQL models in Postgres. Install it with `uv sync --group dbt` and run it with `uv run --group dbt dbt`. |
 | [fzf](https://junegunn.github.io/fzf/) | `fzf` | Interactive pod picker for `mise fuzzypods`. |
