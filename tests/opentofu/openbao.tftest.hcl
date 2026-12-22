@@ -114,9 +114,11 @@ run "auth_roles_bound_narrowly" {
         vault_kubernetes_auth_backend_role.loki_s3,
         vault_kubernetes_auth_backend_role.zot,
         vault_kubernetes_auth_backend_role.devcontainer,
-        vault_kubernetes_auth_backend_role.flows,
         vault_kubernetes_auth_backend_role.prefect,
-        vault_kubernetes_auth_backend_role.ml,
+        vault_kubernetes_auth_backend_role.worker["flows"],
+        vault_kubernetes_auth_backend_role.worker["ml"],
+        vault_kubernetes_auth_backend_role.run["flows"],
+        vault_kubernetes_auth_backend_role.run["ml"],
         vault_kubernetes_auth_backend_role.model_reader,
         vault_kubernetes_auth_backend_role.mlflow,
         vault_kubernetes_auth_backend_role.seaweedfs_admin,
@@ -166,7 +168,8 @@ run "policies_read_only" {
         vault_policy.devcontainer,
         vault_policy.flows,
         vault_policy.prefect,
-        vault_policy.ml,
+        vault_policy.prefect_client,
+        vault_policy.trainer,
         vault_policy.model_reader,
         vault_policy.mlflow,
         vault_policy.seaweedfs_admin,
@@ -326,5 +329,38 @@ run "model_reader_only_reads_its_password" {
   assert {
     condition     = trimspace(vault_policy.model_reader.policy) == "path \"secret/data/mlflow/reader\" { capabilities = [\"read\"] }"
     error_message = "A model download only needs the reader password."
+  }
+}
+
+run "prefect_access_is_scoped_by_module" {
+  command = plan
+
+  assert {
+    condition = alltrue([
+      for module, role in vault_kubernetes_auth_backend_role.worker :
+      role.token_policies == toset([vault_policy.prefect_client.name]) &&
+      role.bound_service_account_namespaces == toset([module]) &&
+      role.bound_service_account_names == toset(["prefect-worker"])
+    ])
+    error_message = "Workers should receive only the Prefect login in their own module."
+  }
+
+  assert {
+    condition = alltrue([
+      for module, role in vault_kubernetes_auth_backend_role.run :
+      role.bound_service_account_namespaces == toset(["${module}-runs"]) &&
+      role.bound_service_account_names == toset(["prefect-run"]) &&
+      role.token_policies == toset([vault_policy.prefect_client.name, module == "flows" ? vault_policy.flows.name : vault_policy.trainer.name])
+    ])
+    error_message = "Run roles should grant the Prefect login and only the matching application policy."
+  }
+
+  assert {
+    condition = (
+      trimspace(vault_policy.prefect_client.policy) == "path \"secret/data/prefect/auth\" { capabilities = [\"read\"] }" &&
+      trimspace(vault_policy.trainer.policy) == "path \"secret/data/mlflow/trainer\" { capabilities = [\"read\"] }" &&
+      trimspace(vault_policy.flows.policy) == "path \"database/creds/flows-app-role\" { capabilities = [\"read\"] }"
+    )
+    error_message = "Check the Prefect, trainer and database credential paths."
   }
 }
