@@ -80,6 +80,9 @@ jobs:
       - name: Run pytest
         run: uv run pytest
 
+      - name: Exercise both work pools with a local Prefect server
+        run: PYTHONPATH=src uv run --isolated --frozen --only-group orchestration tests/integration/prefect_pools.py
+
       - name: Install Bats and promtool
         run: |
           sudo apt-get update
