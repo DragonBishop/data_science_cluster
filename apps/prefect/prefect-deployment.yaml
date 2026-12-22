@@ -79,7 +79,7 @@ spec:
               readOnly: true
       containers:
         - name: prefect-server
-          image: zot.${INTERNAL_DOMAIN}/images/flows:latest
+          image: zot.${INTERNAL_DOMAIN}/images/prefect:latest
           # prefect server start has no TLS option
           command: [uvicorn, --factory, "prefect.server.api.server:create_app"]
           args:

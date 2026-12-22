@@ -205,9 +205,9 @@ jobs:
           flux-github-app-installation-id: ${{ secrets.FLUX_GITHUB_APP_INSTALLATION_ID }}
           flux-github-app-private-key: ${{ secrets.FLUX_GITHUB_APP_PRIVATE_KEY }}
 
-      - name: Build the flows image
+      - name: Build the shared Prefect and flows images
         if: matrix.name == 'ubuntu'
-        run: python3 src/data_science_cluster/tekton_run.py image-build flux-system flows
+        run: python3 src/data_science_cluster/tekton_run.py image-build flux-system prefect flows
 
       - name: Turn the flows module on and test it
         if: matrix.name == 'ubuntu'

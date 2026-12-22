@@ -59,15 +59,19 @@ misconfigurations:
   - id: KSV-0013
     paths:
       - prefect.yaml
-    statement: Prefect pulls the latest flows image that image-build pushes to Zot.
+    statement: Prefect pulls the latest prefect image that image-build pushes to Zot.
   - id: KSV-0125
     paths:
       - prefect.yaml
     statement: Prefect uses the cluster's Zot registry and credential-watch uses alpine/k8s from Docker Hub.
   - id: DS-0026
     paths:
+      - prefect/Containerfile
+    statement: Kubernetes probes the Prefect API at /api/health and checks worker readiness via /tmp/pool-ready.
+  - id: DS-0026
+    paths:
       - flows/Containerfile
-    statement: Kubernetes probes Prefect at /api/health and the flows test runs to completion.
+    statement: ETL Jobs run to completion under Prefect.
   - id: KSV-0013
     paths:
       - mlflow.yaml

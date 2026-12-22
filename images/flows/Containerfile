@@ -3,7 +3,7 @@ FROM ghcr.io/astral-sh/uv:0.14.0 AS uv
 FROM python:3.14.11-slim
 # The base image's passwd fails the image scan
 RUN sed -i 's|http://|https://|' /etc/apt/sources.list.d/debian.sources \
- && apt-get update && apt-get install -y --no-install-recommends passwd && rm -rf /var/lib/apt/lists/*
+ && apt-get update && apt-get install -y --no-install-recommends passwd git ca-certificates && rm -rf /var/lib/apt/lists/*
 # pip's vendored setuptools fails the image scan
 RUN pip uninstall --yes pip
 WORKDIR /app
@@ -12,4 +12,6 @@ RUN --mount=type=bind,from=uv,source=/uv,target=/usr/local/bin/uv \
     uv sync --frozen --only-group flows --no-cache --compile-bytecode
 ENV PATH=/app/.venv/bin:$PATH
 COPY --chmod=0644 src/data_science_cluster/flows_test.py ./
+COPY --chmod=0644 src/data_science_cluster/run_flow.py ./
+COPY --chmod=0644 src/data_science_cluster/pool_check.py ./
 USER 65532
