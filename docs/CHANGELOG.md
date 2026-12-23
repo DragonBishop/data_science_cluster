@@ -26,6 +26,7 @@
 ### ♻️ Refactor
 
 - *(tekton)* Drop obsolete module roles and test settings ([26727dc](https://github.com/DragonBishop/data_science_cluster/commit/26727dc9c9fbc8a8beeff987c8dcc482e5c77f0a))
+- Read lock version changes from a single git diff ([c84823c](https://github.com/DragonBishop/data_science_cluster/commit/c84823c4f8ebdefa74065ac6a17a4bfb2c2217bc))
 
 ### 🧪 Testing
 
@@ -77,6 +78,9 @@
 ### ⚙️ Miscellaneous Tasks
 
 - *(template)* Update to python-copier-template-ds v2.8.0 ([eb19b5a](https://github.com/DragonBishop/data_science_cluster/commit/eb19b5ac151eef70281f98f7b67788e9f6405b97))
+- Record lock file version changes for the changelog ([70b21fe](https://github.com/DragonBishop/data_science_cluster/commit/70b21fefa616d96b7c394fbd9af2b366e50e0f83))
+- Derive lock updates directly in git-cliff during release ([1aaf617](https://github.com/DragonBishop/data_science_cluster/commit/1aaf61788cdcb9e8b5a5445fa4fdf56b5cc2c30e))
+- Handle legacy lock refreshes and ignore newly added packages ([0e1aef4](https://github.com/DragonBishop/data_science_cluster/commit/0e1aef47c36313c84db9c7a8b1e6ced54393090f))
 
 ## [4.0.0](https://github.com/DragonBishop/data_science_cluster/compare/v3.7.0...v4.0.0) - 2026-12-19
 
