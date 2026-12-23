@@ -93,3 +93,7 @@ def install(directory):
     sys.path[:0] = paths
     for key, path in (("PYTHONPATH", os.pathsep.join(paths)), ("PATH", target / "bin")):
         os.environ[key] = os.pathsep.join(filter(None, [str(path), os.getenv(key)]))
+
+
+if __name__ == "__main__":
+    install(Path.cwd())

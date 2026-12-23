@@ -118,6 +118,8 @@ Run the rest of the publishing commands from the **project root**. Choose one ex
 | Flow name | `numbers-demo` | Identifies the flow in Prefect. Keep it stable across releases and unique within the pool. |
 | Entrypoint | `example.py:load_numbers` | Path from the project root followed by the Python function decorated with `@flow`. |
 
+For projects with `pyproject.toml` and `uv.lock`, run `mise -C "$CLUSTER" cluster-check` from the project root after pushing. It checks the GitHub origin, local remote-tracking branches and committed manifests, then installs the locked dependencies in a temporary directory using the cluster Python version. It cannot verify public visibility or run the flow.
+
 #### ETL example
 
 Save this as `example.py`. Each run appends a row and logs the resulting count.

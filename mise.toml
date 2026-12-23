@@ -128,6 +128,33 @@ description = "Turn the ML module on or off, or run its test"
 usage = 'arg "<action>" { choices "on" "off" "test" }'
 run = 'python3 src/data_science_cluster/modules.py ml "$usage_action"'
 
+[tasks.cluster-check]
+description = "Check the Git release and install locked dependencies in a temporary directory"
+run = '''
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$MISE_ORIGINAL_CWD"
+origin=$(git remote get-url origin)
+if [[ ! $origin =~ ^(https://github\.com/|git@github\.com:)[a-zA-Z0-9_.-]+/[a-zA-Z0-9_.-]+$ ]]; then
+  echo "Expected a public GitHub origin (HTTPS or SSH)." >&2
+  exit 1
+fi
+if [[ -z $(git branch -r --contains HEAD --list 'origin/*') ]]; then
+  echo "Push HEAD to a branch on origin or fetch origin before publishing." >&2
+  exit 1
+fi
+for file in pyproject.toml uv.lock; do
+  if [[ ! -f $file || -L $file ]] || ! git cat-file -e "HEAD:$file" || ! git diff --quiet HEAD -- "$file"; then
+    echo "Commit $file as a regular file before publishing." >&2
+    exit 1
+  fi
+done
+scratch=$(mktemp -d)
+trap 'rm -rf "$scratch"' EXIT
+TMPDIR="$scratch" uv run --no-project --python "$(cat "$MISE_PROJECT_ROOT/.python-version")" \
+  python -I "$MISE_PROJECT_ROOT/src/data_science_cluster/project_dependencies.py"
+'''
+
 [tasks.publish-flow]
 description = "Publish the calling project's Git revision to a Prefect work pool"
 run = '''
