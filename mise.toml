@@ -15,30 +15,27 @@ lockfile_platforms = ["linux-x64"]
 "github:seaweedfs/seaweedfs" = "4.57"
 
 [env]
-ALERTMANAGER_HOST_PATH = "{{ vars.ALERTMANAGER_HOST_PATH }}"
-ALLOY_HOST_PATH = "{{ vars.ALLOY_HOST_PATH }}"
-CNPG_VERSION = "{{ vars.CNPG_VERSION }}"
-COREDNS_LAN_IP = "{{ vars.COREDNS_LAN_IP }}"
-DATA_SCIENCE_DB_NAME = "{{ vars.DATA_SCIENCE_DB_NAME }}"
-DEVCONTAINER_CPU_REQUEST = "{{ vars.DEVCONTAINER_CPU_REQUEST }}"
-DEVCONTAINER_EPHEMERAL_STORAGE_LIMIT = "{{ vars.DEVCONTAINER_EPHEMERAL_STORAGE_LIMIT }}"
-DEVCONTAINER_HOST_PATH = "{{ vars.DEVCONTAINER_HOST_PATH }}"
-DEVCONTAINER_MEM_LIMIT = "{{ vars.DEVCONTAINER_MEM_LIMIT }}"
-DEVCONTAINER_MEM_REQUEST = "{{ vars.DEVCONTAINER_MEM_REQUEST }}"
-DEVCONTAINER_STORAGE_SIZE = "{{ vars.DEVCONTAINER_STORAGE_SIZE }}"
-GATEWAY_IP = "{{ vars.GATEWAY_IP }}"
-INTERNAL_DOMAIN = "{{ vars.INTERNAL_DOMAIN }}"
-K3S_VERSION = "{{ vars.K3S_VERSION }}"
-KUBECTL_VERSION = "{{ vars.KUBECTL_VERSION }}"
-LAN_INTERFACE = "{{ vars.LAN_INTERFACE }}"
-LAN_LB_POOL_STOP = "{{ vars.LAN_LB_POOL_STOP }}"
-LOKI_HOST_PATH = "{{ vars.LOKI_HOST_PATH }}"
-POD_CIDR = "{{ vars.POD_CIDR }}"
-PROMETHEUS_HOST_PATH = "{{ vars.PROMETHEUS_HOST_PATH }}"
-SEAWEEDFS_HOST_PATH = "{{ vars.SEAWEEDFS_HOST_PATH }}"
-
-[vars]
-_.file = "{{ exec(command='python3 src/data_science_cluster/cluster_config.py') }}"
+ALERTMANAGER_HOST_PATH = "{{ read_yaml(path='infrastructure/cluster-config/storage.yaml')['data']['ALERTMANAGER_HOST_PATH'] }}"
+ALLOY_HOST_PATH = "{{ read_yaml(path='infrastructure/cluster-config/storage.yaml')['data']['ALLOY_HOST_PATH'] }}"
+CNPG_VERSION = "{{ read_yaml(path='infrastructure/cluster-config/versions.yaml')['data']['CNPG_VERSION'] }}"
+COREDNS_LAN_IP = "{{ read_yaml(path='infrastructure/cluster-config/networking.yaml')['data']['COREDNS_LAN_IP'] }}"
+DATA_SCIENCE_DB_NAME = "{{ read_yaml(path='infrastructure/cluster-config/databases.yaml')['data']['DATA_SCIENCE_DB_NAME'] }}"
+DEVCONTAINER_CPU_REQUEST = "{{ read_yaml(path='infrastructure/cluster-config/cpu-memory.yaml')['data']['DEVCONTAINER_CPU_REQUEST'] }}"
+DEVCONTAINER_EPHEMERAL_STORAGE_LIMIT = "{{ read_yaml(path='infrastructure/cluster-config/storage.yaml')['data']['DEVCONTAINER_EPHEMERAL_STORAGE_LIMIT'] }}"
+DEVCONTAINER_HOST_PATH = "{{ read_yaml(path='infrastructure/cluster-config/storage.yaml')['data']['DEVCONTAINER_HOST_PATH'] }}"
+DEVCONTAINER_MEM_LIMIT = "{{ read_yaml(path='infrastructure/cluster-config/cpu-memory.yaml')['data']['DEVCONTAINER_MEM_LIMIT'] }}"
+DEVCONTAINER_MEM_REQUEST = "{{ read_yaml(path='infrastructure/cluster-config/cpu-memory.yaml')['data']['DEVCONTAINER_MEM_REQUEST'] }}"
+DEVCONTAINER_STORAGE_SIZE = "{{ read_yaml(path='infrastructure/cluster-config/storage.yaml')['data']['DEVCONTAINER_STORAGE_SIZE'] }}"
+GATEWAY_IP = "{{ read_yaml(path='infrastructure/cluster-config/networking.yaml')['data']['GATEWAY_IP'] }}"
+INTERNAL_DOMAIN = "{{ read_yaml(path='infrastructure/cluster-config/networking.yaml')['data']['INTERNAL_DOMAIN'] }}"
+K3S_VERSION = "{{ read_yaml(path='infrastructure/cluster-config/versions.yaml')['data']['K3S_VERSION'] }}"
+KUBECTL_VERSION = "{{ read_yaml(path='infrastructure/cluster-config/versions.yaml')['data']['KUBECTL_VERSION'] }}"
+LAN_INTERFACE = "{{ read_yaml(path='infrastructure/cluster-config/networking.yaml')['data']['LAN_INTERFACE'] }}"
+LAN_LB_POOL_STOP = "{{ read_yaml(path='infrastructure/cluster-config/networking.yaml')['data']['LAN_LB_POOL_STOP'] }}"
+LOKI_HOST_PATH = "{{ read_yaml(path='infrastructure/cluster-config/storage.yaml')['data']['LOKI_HOST_PATH'] }}"
+POD_CIDR = "{{ read_yaml(path='infrastructure/cluster-config/networking.yaml')['data']['POD_CIDR'] }}"
+PROMETHEUS_HOST_PATH = "{{ read_yaml(path='infrastructure/cluster-config/storage.yaml')['data']['PROMETHEUS_HOST_PATH'] }}"
+SEAWEEDFS_HOST_PATH = "{{ read_yaml(path='infrastructure/cluster-config/storage.yaml')['data']['SEAWEEDFS_HOST_PATH'] }}"
 
 # --- Host setup and bootstrap --------------------------------------------
 
@@ -56,7 +53,12 @@ run = "uv run ansible-playbook --syntax-check ansible/ansible_collections/dragon
 
 [tasks.collection-install]
 description = "Install the dragonbishop.cluster collection where the playbooks find it"
-run = 'uv run ansible-galaxy collection install --upgrade -p "{{ vars.collections }}" ansible/ansible_collections/dragonbishop/cluster'
+run = '''
+#!/usr/bin/env bash
+set -euo pipefail
+source "$(python3 src/data_science_cluster/cluster_config.py)"
+uv run ansible-galaxy collection install --upgrade -p "$collections" ansible/ansible_collections/dragonbishop/cluster
+'''
 
 [tasks.provision]
 description = "Bootstrap with Ansible, prompting for sudo and passing extra flags to the playbook"
