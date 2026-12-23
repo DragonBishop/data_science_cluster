@@ -501,7 +501,9 @@
 │   ├── integration/
 │   │   └── prefect_pools.py             # Local Prefect server with mocked Job submission
 │   ├── opentofu/
-│   │   └── openbao.tftest.hcl           # mocked plan tests of terraform/openbao
+│   │   ├── openbao.tftest.hcl           # OpenBao resources with mocked providers
+│   │   ├── prefect.tftest.hcl           # Password changes, rollout failures and retries
+│   │   └── prefect/                     # Local Ansible and Kubernetes test fixtures
 │   ├── prometheus/
 │   │   ├── backups.yaml
 │   │   └── tetragon.yaml
@@ -914,6 +916,7 @@
   * **`prometheus/backups.yaml`**: Tests missing and stale backups and recovery on the primary.
   * **`prometheus/tetragon.yaml`** tests first-event alerting, expiry, expected reads, canary isolation, shell exceptions and reduced policy coverage.
   * **`opentofu/openbao.tftest.hcl`**: Mocked-provider tests of `terraform/openbao`'s roles, policies, TTLs and PKI generations, run by `tofu test` in the `opentofu-unit` job.
+  * `opentofu/prefect.tftest.hcl` exercises the Ansible password and rollout tasks through a test-only module. It uses simulated OpenBao responses and Kubernetes modules. From `terraform/openbao`, run `tofu init -backend=false -test-directory=../../tests/opentofu` followed by `tofu test -test-directory=../../tests/opentofu`.
   * **`python/conftest.py`**: Adds `.venv/bin` to `PATH` and stops if `kubectl` or `ansible-playbook` is missing.
   * **`python/test_cluster_config.py`**: Checks that `cluster_config.py` reads the values `kubectl kustomize` renders for Flux, and that it picks the shared collections folder when it exists.
   * **`python/test_image_tag.py`**: Checks that `image_tag.py` gives a new tag when an image's file or copied file changes, keeps it otherwise, and fails when a copied file is missing.

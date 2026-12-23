@@ -102,7 +102,7 @@ jobs:
       - name: Run tofu test
         working-directory: terraform/openbao
         run: |
-          tofu init -backend=false
+          tofu init -backend=false -test-directory=../../tests/opentofu
           tofu validate
           tofu test -test-directory=../../tests/opentofu
 
