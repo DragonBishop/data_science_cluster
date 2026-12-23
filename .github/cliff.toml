@@ -11,15 +11,19 @@ body = """
 {%- else -%}
     ## [unreleased]
 {%- endif %}
+{%- set records = commits | map(attribute="body") | join(sep="\n") %}
 {% for group, commits in commits | group_by(attribute="group") %}
     ### {{ group | striptags }}
     {% for commit in commits %}
         {%- set hash = commit.id | truncate(length=7, end="") %}
         {%- set link = repo ~ "/commit/" ~ commit.id %}
         {%- set updates = commit.body | default(value="") | find_regex(pat="\n[|].*[0-9].*") | join %}
+        {%- set lock_updates = records | find_regex(pat="\n[|] " ~ hash ~ " [|].*") | join %}
+        {%- if commit.message != "record lock file maintenance" %}
         - {% if commit.scope %}*({{ commit.scope }})* {% endif %}\
         {% if commit.breaking %}[**breaking**] {% endif %}\
-        {{ commit.message | upper_first }} ([{{ hash }}]({{ link }})){{ updates }}
+        {{ commit.message | upper_first }} ([{{ hash }}]({{ link }})){{ updates }}{{ lock_updates }}
+        {%- endif %}
     {%- endfor %}
 {% endfor %}\n
 """

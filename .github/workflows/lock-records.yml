@@ -1,0 +1,97 @@
+name: lock-records
+
+# Renovate lists a package table in the body of a version update, and the
+# changelog lists each package from it. Lock file maintenance refreshes
+# uv.lock and mise.lock without a version update, so Renovate writes no table
+# and the changelog lists nothing. This records the bumps it brought in.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - uv.lock
+      - mise.lock
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lock-records-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  records:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        id: app-token
+        with:
+          client-id: ${{ secrets.RELEASE_PLEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_PLEASE_APP_PRIVATE_KEY }}
+          permission-contents: write
+      # Push the records using the release app credentials.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 # zizmor: ignore[artipacked]
+        with:
+          ref: main
+          token: ${{ steps.app-token.outputs.token }}
+          fetch-depth: 0
+      - name: Record the version bumps
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+
+          python3 - <<'PY'
+          import subprocess
+          import tomllib
+
+          SUBJECT = "build(deps): record lock file maintenance"
+
+
+          def git(*args):
+              return subprocess.check_output(["git", *args], text=True)
+
+
+          def versions(revision, lockfile):
+              if not git("ls-tree", revision, "--", lockfile):
+                  return {}
+              locked = tomllib.loads(git("show", f"{revision}:{lockfile}"))
+              if lockfile == "uv.lock":
+                  return {
+                      package["name"]: package["version"]
+                      for package in locked.get("package", [])
+                      if "version" in package and "registry" in package.get("source", {})
+                  }
+              return {
+                  name: entries[0]["version"]
+                  for name, entries in locked.get("tools", {}).items()
+                  if entries and "version" in entries[0]
+              }
+
+
+          # git-cliff can only join records within a release. Scan that window
+          # so retries and overlapping pushes pick up any missing records.
+          tag = git("describe", "--tags", "--match", "v[0-9]*", "--abbrev=0").strip()
+          window = f"{tag}..HEAD"
+          recorded = git("log", window, "--format=%b", "--fixed-strings", f"--grep={SUBJECT}")
+          rows = []
+          for sha in git("rev-list", "--reverse", window, "--", "uv.lock", "mise.lock").split():
+              subject, body = git("show", "-s", "--format=%s%n%b", sha).split("\n", 1)
+              if subject != "build(deps): lock file maintenance" or "| datasource |" in body:
+                  continue
+              if f"| {sha[:7]} |" in recorded:
+                  continue
+              for lockfile in ("uv.lock", "mise.lock"):
+                  before = versions(f"{sha}^", lockfile)
+                  after = versions(sha, lockfile)
+                  for name in sorted(before.keys() & after.keys()):
+                      if before[name] != after[name]:
+                          rows.append(f"| {sha[:7]} | {name} | {before[name]} | {after[name]} |")
+
+          if rows:
+              table = ["| commit | package | from | to |", "| ------ | ------- | ---- | --- |", *rows]
+              git("commit", "--allow-empty", "-m", SUBJECT, "-m", "\n".join(table))
+          PY
+
+          if [ "$(git rev-parse HEAD)" != "$(git rev-parse origin/main)" ]; then
+            git push origin HEAD:main
+          fi
