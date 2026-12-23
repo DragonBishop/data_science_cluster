@@ -1,4 +1,14 @@
-## [4.0.0](https://github.com/DragonBishop/data_science_cluster/compare/v3.7.0...v4.0.0) - 2026-12-18
+## [4.1.0](https://github.com/DragonBishop/data_science_cluster/compare/v4.0.0...v4.1.0) - 2026-12-23
+
+### 🚀 Features
+
+- *(prefect)* Provision and rotate the shared administrator password ([67ab5dc](https://github.com/DragonBishop/data_science_cluster/commit/67ab5dcf9b69af4545c8cd14f6e61d8590159b28))
+
+### 🧪 Testing
+
+- *(openbao)* Check grants, stored credentials and login revocation ([6ea5354](https://github.com/DragonBishop/data_science_cluster/commit/6ea535420d9c5bb1a2910a11a63796d78bb504ac))
+
+## [4.0.0](https://github.com/DragonBishop/data_science_cluster/compare/v3.7.0...v4.0.0) - 2026-12-19
 
 ### 🚀 Features
 
