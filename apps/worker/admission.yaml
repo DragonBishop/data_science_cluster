@@ -1,0 +1,56 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: ${RUN_MODULE}-prefect-jobs
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [batch]
+        apiVersions: [v1]
+        operations: [CREATE]
+        resources: [jobs]
+  variables:
+    - name: pod
+      expression: object.spec.template.spec
+    - name: runner
+      expression: variables.pod.containers[0]
+  validations:
+    - expression: >-
+        request.userInfo.username == 'system:serviceaccount:${RUN_MODULE}:prefect-worker' &&
+        variables.pod.serviceAccountName == 'prefect-run' &&
+        variables.pod.automountServiceAccountToken == false
+      message: The module worker must use the run account without a Kubernetes token.
+    - expression: >-
+        size(variables.pod.containers) == 1 && !has(variables.pod.initContainers) &&
+        variables.runner.image == 'zot.${INTERNAL_DOMAIN}/images/${RUNTIME}:latest' &&
+        variables.runner.securityContext.readOnlyRootFilesystem
+      message: Use one approved runtime with a read-only root filesystem.
+    - expression: >-
+        !has(variables.runner.envFrom) &&
+        variables.runner.env.all(e, !has(e.valueFrom) && e.name != 'PREFECT_API_AUTH_STRING')
+      message: Mount credentials through CSI instead of environment references.
+    - expression: >-
+        variables.pod.volumes.all(v,
+          has(v.emptyDir) ||
+          (has(v.configMap) && v.configMap.name in ['openbao-root-ca', 'postgres-ca']) ||
+          (has(v.csi) && v.csi.driver == 'secrets-store.csi.k8s.io' &&
+           !has(v.csi.nodePublishSecretRef) &&
+           v.csi.volumeAttributes['secretProviderClass'] == 'prefect-run'))
+      message: Only scratch space, CA bundles and run credentials may be mounted.
+    - expression: >-
+        '${RUN_MODULE}' == 'flows' ||
+        !('data-cluster/postgres-client' in object.spec.template.metadata.labels)
+      message: Only ETL runs may request PostgreSQL access.
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: ${RUN_MODULE}-prefect-jobs
+spec:
+  policyName: ${RUN_MODULE}-prefect-jobs
+  validationActions: [Deny]
+  matchResources:
+    namespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: ${RUN_MODULE}-runs

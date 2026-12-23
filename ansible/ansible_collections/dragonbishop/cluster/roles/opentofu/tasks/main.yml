@@ -14,11 +14,17 @@
 - name: Compare the typed admin passwords with the current ones
   ansible.builtin.import_tasks: admin_logins.yml
 
+- name: Check whether the shared Prefect login can change
+  ansible.builtin.import_tasks: prefect_password.yml
+
 - name: Write the Postgres superuser Secret
   ansible.builtin.import_tasks: secrets.yml
 
 - name: Apply terraform/openbao
   ansible.builtin.import_tasks: apply.yml
+
+- name: Refresh Prefect before the other admin interfaces
+  ansible.builtin.import_tasks: prefect_rollout.yml
 
 - name: Move Grafana and the SeaweedFS admin UI to changed passwords
   ansible.builtin.import_tasks: rollout.yml

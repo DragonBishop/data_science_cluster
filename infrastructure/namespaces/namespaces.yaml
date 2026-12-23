@@ -145,3 +145,19 @@ metadata:
     data-cluster/ca-bundles: "true"
     data-cluster/gateway-access: "true"
     pod-security.kubernetes.io/enforce: restricted
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: flows-runs
+  labels:
+    data-cluster/ca-bundles: "true"
+    pod-security.kubernetes.io/enforce: restricted
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ml-runs
+  labels:
+    data-cluster/ca-bundles: "true"
+    pod-security.kubernetes.io/enforce: restricted

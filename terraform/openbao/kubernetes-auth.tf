@@ -192,19 +192,7 @@ resource "vault_policy" "flows" {
   name   = "flows-policy"
   policy = <<EOT
 path "database/creds/flows-app-role" { capabilities = ["read"] }
-path "secret/data/prefect/auth" { capabilities = ["read"] }
 EOT
-}
-
-resource "vault_kubernetes_auth_backend_role" "flows" {
-  backend                          = vault_auth_backend.kubernetes.path
-  role_name                        = "flows-role"
-  bound_service_account_names      = ["flows"]
-  bound_service_account_namespaces = ["flows"]
-  audience                         = "openbao"
-  token_policies                   = [vault_policy.flows.name]
-  token_ttl                        = vault_database_secret_backend_role.flows_app_role.default_ttl
-  token_max_ttl                    = vault_database_secret_backend_role.flows_app_role.max_ttl
 }
 
 resource "vault_policy" "prefect" {
@@ -224,23 +212,6 @@ resource "vault_kubernetes_auth_backend_role" "prefect" {
   token_policies                   = [vault_policy.prefect.name]
   token_ttl                        = vault_database_secret_backend_role.prefect_app_role.default_ttl
   token_max_ttl                    = vault_database_secret_backend_role.prefect_app_role.max_ttl
-}
-
-resource "vault_policy" "ml" {
-  name   = "ml-policy"
-  policy = <<EOT
-path "secret/data/mlflow/admin" { capabilities = ["read"] }
-EOT
-}
-
-resource "vault_kubernetes_auth_backend_role" "ml" {
-  backend                          = vault_auth_backend.kubernetes.path
-  role_name                        = "ml-role"
-  bound_service_account_names      = ["ml"]
-  bound_service_account_namespaces = ["ml"]
-  audience                         = "openbao"
-  token_policies                   = [vault_policy.ml.name]
-  token_ttl                        = 3600
 }
 
 resource "vault_policy" "model_reader" {
@@ -266,6 +237,7 @@ resource "vault_policy" "mlflow" {
 path "database/creds/mlflow-app-role" { capabilities = ["read"] }
 path "seaweedfs/creds/mlflow" { capabilities = ["read"] }
 path "secret/data/mlflow/reader" { capabilities = ["read"] }
+path "secret/data/mlflow/trainer" { capabilities = ["read"] }
 path "secret/data/mlflow/admin" { capabilities = ["read"] }
 EOT
 }
@@ -279,4 +251,44 @@ resource "vault_kubernetes_auth_backend_role" "mlflow" {
   token_policies                   = [vault_policy.mlflow.name]
   token_ttl                        = vault_database_secret_backend_role.mlflow_app_role.default_ttl
   token_max_ttl                    = vault_database_secret_backend_role.mlflow_app_role.max_ttl
+}
+
+resource "vault_policy" "prefect_client" {
+  name   = "prefect-client"
+  policy = <<EOT
+path "secret/data/prefect/auth" { capabilities = ["read"] }
+EOT
+}
+
+resource "vault_policy" "trainer" {
+  name   = "trainer"
+  policy = <<EOT
+path "secret/data/mlflow/trainer" { capabilities = ["read"] }
+EOT
+}
+
+resource "vault_kubernetes_auth_backend_role" "worker" {
+  for_each                         = toset(["flows", "ml"])
+  backend                          = vault_auth_backend.kubernetes.path
+  role_name                        = "${each.key}-worker"
+  bound_service_account_names      = ["prefect-worker"]
+  bound_service_account_namespaces = [each.key]
+  audience                         = "openbao"
+  token_policies                   = [vault_policy.prefect_client.name]
+  token_ttl                        = 3600
+}
+
+resource "vault_kubernetes_auth_backend_role" "run" {
+  for_each = {
+    flows = [vault_policy.prefect_client.name, vault_policy.flows.name]
+    ml    = [vault_policy.prefect_client.name, vault_policy.trainer.name]
+  }
+  backend                          = vault_auth_backend.kubernetes.path
+  role_name                        = "${each.key}-run"
+  bound_service_account_names      = ["prefect-run"]
+  bound_service_account_namespaces = ["${each.key}-runs"]
+  audience                         = "openbao"
+  token_policies                   = each.value
+  token_ttl                        = each.key == "flows" ? vault_database_secret_backend_role.flows_app_role.default_ttl : 3600
+  token_max_ttl                    = each.key == "flows" ? vault_database_secret_backend_role.flows_app_role.max_ttl : 3600
 }

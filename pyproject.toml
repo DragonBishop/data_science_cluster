@@ -36,7 +36,7 @@ dev = [
 ]
 flows = [
   "dlt[postgres]>=1.33.0",
-  "prefect>=3.9.8",
+  {include-group = "prefect"},
 ]
 mlflow = [
   "boto3>=1.44.22",
@@ -48,6 +48,12 @@ lint = [
 ]
 notebook = [
   "ipykernel>=7.4.0",
+]
+prefect = [
+  "prefect>=3.9.8",
+]
+orchestration = [
+  "prefect-kubernetes>=0.8.4",
 ]
 
 [build-system]

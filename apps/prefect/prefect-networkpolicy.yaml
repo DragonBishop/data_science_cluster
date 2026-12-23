@@ -14,10 +14,19 @@ spec:
         - ports:
             - port: "4200"
               protocol: TCP
-    # Pipelines
     - fromEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: flows
+            io.cilium.k8s.policy.serviceaccount: prefect-worker
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: ml
+            io.cilium.k8s.policy.serviceaccount: prefect-worker
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: ml-runs
+            io.cilium.k8s.policy.serviceaccount: prefect-run
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: flows-runs
+            io.cilium.k8s.policy.serviceaccount: prefect-run
       toPorts:
         - ports:
             - port: "4200"

@@ -4,7 +4,7 @@ metadata:
   name: prefect
   namespace: flux-system
   labels:
-    data-cluster/module: flows
+    data-cluster/module: shared
 spec:
   interval: 1h
   retryInterval: 1m

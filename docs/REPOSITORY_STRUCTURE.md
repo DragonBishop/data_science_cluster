@@ -121,12 +121,10 @@
 │   │   ├── devcontainer-networkpolicy.yaml
 │   │   ├── devcontainer-rbac.yaml
 │   │   └── kustomization.yaml
-│   ├── flows/                           # Pipelines in the flows module
-│   │   ├── flows-config.yaml
-│   │   ├── flows-credentials.yaml
-│   │   ├── flows-test-pipeline.yaml
-│   │   └── kustomization.yaml
-│   ├── ml/                              # Model serving and the ML module test
+│   ├── flows/                           # ETL pool and run credentials
+│   │   ├── kustomization.yaml
+│   │   └── run-credentials.yaml
+│   ├── ml/                              # Model serving and training
 │   │   ├── model/                       # Template each served model applies
 │   │   │   ├── kustomization.yaml
 │   │   │   ├── model-deployment.yaml
@@ -137,7 +135,7 @@
 │   │   ├── kustomization.yaml
 │   │   ├── ml-credentials.yaml
 │   │   ├── ml-networkpolicy.yaml
-│   │   └── ml-test-pipeline.yaml
+│   │   └── run-credentials.yaml
 │   ├── mlflow/                          # Tracking server in the ML module
 │   │   ├── kustomization.yaml
 │   │   ├── mlflow-config.yaml
@@ -145,24 +143,32 @@
 │   │   ├── mlflow-deployment.yaml
 │   │   ├── mlflow-networkpolicy.yaml
 │   │   └── mlflow-tls.yaml
-│   ├── prefect/                         # Prefect server in the flows module
+│   ├── prefect/                         # Shared Prefect server
 │   │   ├── kustomization.yaml
 │   │   ├── prefect-credentials.yaml
 │   │   ├── prefect-deployment.yaml
 │   │   ├── prefect-networkpolicy.yaml
 │   │   └── prefect-tls.yaml
-│   └── seaweedfs/                       # SeaweedFS S3 backup store, Ready before databases-objectstore
+│   ├── seaweedfs/                       # SeaweedFS S3 backup store, Ready before databases-objectstore
+│   │   ├── kustomization.yaml
+│   │   ├── seaweedfs-admin.yaml
+│   │   ├── seaweedfs-localhost.yaml
+│   │   ├── seaweedfs-monitors.yaml
+│   │   ├── seaweedfs-release.yaml
+│   │   ├── seaweedfs-tls.yaml
+│   │   └── seaweedfs-values.yaml
+│   └── worker/                          # Both modules reuse these resources
+│       ├── admission.yaml
+│       ├── job.yaml                     # Template delivered to the worker as a ConfigMap
 │       ├── kustomization.yaml
-│       ├── seaweedfs-admin.yaml
-│       ├── seaweedfs-localhost.yaml
-│       ├── seaweedfs-monitors.yaml
-│       ├── seaweedfs-release.yaml
-│       ├── seaweedfs-tls.yaml
-│       └── seaweedfs-values.yaml
+│       ├── permissions.yaml
+│       ├── runs-networkpolicy.yaml
+│       └── worker.yaml
 ├── clusters/
 │   ├── modules/                         # Optional Flux Kustomizations
 │   │   ├── flows/
-│   │   │   ├── flows.yaml               # Kustomization → apps/flows/
+│   │   │   └── flows.yaml               # Kustomization → apps/flows/
+│   │   ├── shared/
 │   │   │   └── prefect.yaml             # Kustomization → apps/prefect/
 │   │   └── ml/
 │   │       ├── ml.yaml                  # Kustomization → apps/ml/
@@ -220,7 +226,9 @@
 │   │   └── Containerfile
 │   ├── mlflow/
 │   │   └── Containerfile
-│   └── openbao-kmip-rotation/
+│   ├── openbao-kmip-rotation/
+│   │   └── Containerfile
+│   └── prefect/
 │       └── Containerfile
 ├── infrastructure/                      # Cluster-wide platform components
 │   ├── alloy/                           # Pod logs to Loki
@@ -453,10 +461,14 @@
 │   └── data_science_cluster/
 │       ├── __init__.py                  # Package version, bumped by release-please
 │       ├── cluster_config.py            # Gives mise the cluster-config values
-│       ├── flows_test.py                # Prefect flow that mise flows test runs
 │       ├── image_tag.py                 # Prints an image's content-hash tag
 │       ├── modules.py                   # Turns the flows or ML module on or off, or runs its test
 │       ├── openbao_kmip_rotation.py     # Replaces OpenBao's KMIP certificate
+│       ├── pool_check.py                # Module service checks
+│       ├── prefect_worker.py            # Pool setup, dispatch and pause state
+│       ├── project_dependencies.py      # Install locked wheels for a Prefect run
+│       ├── publish_flow.py              # Register a project commit with Prefect
+│       ├── run_flow.py                  # Load credentials and run the flow
 │       ├── status.py                    # Flux, Prometheus and PostgreSQL snapshot
 │       └── tekton_run.py                # Starts a PipelineRun and returns its result
 ├── terraform/                           # OpenTofu module configuring OpenBao's internals
@@ -486,8 +498,12 @@
 │   │   ├── uninstall-cluster.bats       # Checks the state an uninstall keeps or removes
 │   │   ├── uninstall-storage.bats       # Checks which storage an uninstall deletes
 │   │   └── test_helper.bash             # Isolates PATH and creates fake host commands
+│   ├── integration/
+│   │   └── prefect_pools.py             # Local Prefect server with mocked Job submission
 │   ├── opentofu/
-│   │   └── openbao.tftest.hcl           # mocked plan tests of terraform/openbao
+│   │   ├── openbao.tftest.hcl           # OpenBao resources with mocked providers
+│   │   ├── prefect.tftest.hcl           # Password changes, rollout failures and retries
+│   │   └── prefect/                     # Local Ansible and Kubernetes test fixtures
 │   ├── prometheus/
 │   │   ├── backups.yaml
 │   │   └── tetragon.yaml
@@ -500,6 +516,7 @@
 │       ├── test_network_policy.py
 │       ├── test_openbao_credential_output.py
 │       ├── test_openbao_kmip_rotation.py
+│       ├── test_project_dependencies.py
 │       └── test_tekton_run.py
 ├── .copier-answers.yml                  # Records copier template + answers, for future `copier update`
 ├── .gitattributes
@@ -546,7 +563,7 @@
   * **`workflows/tests.yml`**: Calls the lint and Semgrep workflows for each pull request. Changes to cluster inputs, tools, workflows or tests also run the cluster tests. Manual runs include all three test stages.
     * **`unit`**: Runs `pytest`, the Bats tests in `tests/bats/` with the `weed` release the cluster runs, the Tetragon and backup alerts with `promtool`, and `tofu validate` and `tofu test` on `terraform/openbao`.
     * **`integration`**: Runs every Molecule unit scenario against root's podman (`molecule test --all --exclude full-playbook`).
-    * **`e2e`**: After lint, Semgrep, unit and integration checks pass, bootstraps the cluster with the Flux GitHub App's `FLUX_GITHUB_APP_*` secrets on Ubuntu 26.04 on the runner, in a Fedora 44 Lima VM with firewalld on, and in an Arch Lima VM upgraded and rebooted with ufw on. Each runs `full-playbook`, `core-test` and `code-quality`. Ubuntu also builds the `flows` image with `image-build`, tests the flows module and checks that its data survives turning it off and on. A manual run with the `zap` input checked scans Ubuntu's web UIs with ZAP. A failed job prints the cluster's state, plus SELinux denials on Fedora and ufw's rules and blocked packets on Arch.
+    * **`e2e`**: After lint, Semgrep, unit and integration checks pass, bootstraps the cluster with the Flux GitHub App's `FLUX_GITHUB_APP_*` secrets on Ubuntu 26.04 on the runner, in a Fedora 44 Lima VM with firewalld on, and in an Arch Lima VM upgraded and rebooted with ufw on. Each runs `full-playbook`, `core-test` and `code-quality`. Ubuntu also builds the `prefect` and `flows` images with `image-build`, tests the flows module and checks that its data survives turning it off and on. A manual run with the `zap` input checked scans Ubuntu's web UIs with ZAP. A failed job prints the cluster's state, plus SELinux denials on Fedora and ufw's rules and blocked packets on Arch.
 
 ### Ansible
 
@@ -582,14 +599,12 @@
   * **`devcontainer-credentials.yaml`**: SecretProviderClass `devcontainer`, which logs in as `devcontainer-role` and mounts a temporary login for `data_science` from OpenBao role `flows-app-role` and the MLflow login from `secret/mlflow/admin`.
   * **`devcontainer-networkpolicy.yaml`**: `CiliumNetworkPolicy` `devcontainer`, which lets pods labelled `app.kubernetes.io/name: devcontainer` reach GitHub, PyPI and the VS Code tunnel and extension hosts over HTTPS.
   * **`devcontainer-rbac.yaml`**: ServiceAccount `devcontainer`, ClusterRoleBinding `devcontainer-view` to `view`, and Role and RoleBinding `devcontainer-role` in `databases` for the `kubectl cnpg` diagnostic commands.
-* **`apps/flows/`**: The flows module's pipelines in namespace `flows`.
-  * **`flows-config.yaml`**: Sets the Prefect API address, PostgreSQL connection settings and dlt options in ConfigMap `flows-env`.
-  * **`flows-credentials.yaml`**: ServiceAccount `flows` for pipelines and SecretProviderClass `flows-test` for the test.
-  * **`flows-test-pipeline.yaml`**: Pipeline `flows-test`, which `mise flows test` runs as ServiceAccount `flows`.
-* **`apps/ml/`**: Model serving and the ML module's test in namespace `ml`.
-  * **`ml-credentials.yaml`**: The test uses `ml-login`. The `model-reader` ServiceAccount and SecretProviderClass give the registry downloader its own password.
-  * **`ml-networkpolicy.yaml`**: Admits pods in `ml` and the cluster devcontainer to every served model on port 5000.
-  * **`ml-test-pipeline.yaml`**: Pipeline `ml-test`, which `mise ml test` runs as ServiceAccount `ml`.
+* **`apps/worker/`** supplies the common worker Deployment, namespace-scoped Job permissions, admission policy and GitHub egress rule. Each module sets its own pool name, runtime and limits.
+* **`apps/flows/`** installs the ETL worker in `flows`. Its `run-credentials.yaml` supplies PostgreSQL and Prefect logins in `flows-runs`.
+* **`apps/ml/`** installs the ML worker and model serving resources in `ml`.
+  * **`run-credentials.yaml`** supplies Prefect and trainer logins in `ml-runs`.
+  * **`ml-credentials.yaml`** supplies the registry downloader with the `model-reader` identity.
+  * **`ml-networkpolicy.yaml`** admits pods in `ml` and the cluster devcontainer to every served model on port 5000.
   * **`model/`**: The template each `clusters/modules/ml/model-<name>.yaml` applies with its `MODEL_NAME`, `MODEL_URI` and `MODEL_IMAGE`.
     * **`model-deployment.yaml`**: The Service and Deployment that run `mlflow models serve` on the model over HTTPS.
     * **`model-tls.yaml`**: Requests a certificate for `<MODEL_NAME>.ml.svc.cluster.local`.
@@ -597,13 +612,13 @@
 * **`apps/mlflow/`**: The ML module's tracking server in namespace `mlflow`.
   * **`mlflow-config.yaml`**: ConfigMap `mlflow-auth` with MLflow's login settings.
   * **`mlflow-credentials.yaml`**: ServiceAccount and SecretProviderClass `mlflow` for the server's OpenBao logins.
-  * **`mlflow-deployment.yaml`**: The Service and Deployment `mlflow`. The server sets the admin password from OpenBao before it starts.
-  * **`mlflow-networkpolicy.yaml`**: Admits the Gateway, pods in `ml` and the cluster devcontainer to the server on port 5000.
+  * **`mlflow-deployment.yaml`**: The Service and Deployment `mlflow`. The server configures admin, reader and trainer accounts from OpenBao before it starts.
+  * **`mlflow-networkpolicy.yaml`**: Admits the Gateway, pods in `ml`, the trainer in `ml-runs` and the cluster devcontainer to the server on port 5000.
   * **`mlflow-tls.yaml`**: Requests a certificate for `mlflow.mlflow.svc.cluster.local` and configures the HTTPRoute and BackendTLSPolicy for `mlflow.${INTERNAL_DOMAIN}`.
-* **`apps/prefect/`**: The flows module's Prefect server in namespace `prefect`.
+* **`apps/prefect/`**: The shared Prefect server in namespace `prefect`.
   * **`prefect-credentials.yaml`**: ServiceAccount and SecretProviderClass `prefect-server` for the server's OpenBao logins.
   * **`prefect-deployment.yaml`**: The Service and Deployment `prefect-server`.
-  * **`prefect-networkpolicy.yaml`**: Admits the Gateway and pods in `flows` to the server on port 4200.
+  * **`prefect-networkpolicy.yaml`**: Admits the Gateway, workers and runs to the server on port 4200.
   * **`prefect-tls.yaml`**: Requests a certificate for `prefect-server.prefect.svc.cluster.local` and configures the HTTPRoute and BackendTLSPolicy for `prefect.${INTERNAL_DOMAIN}`.
 * **`apps/seaweedfs/`**: The SeaweedFS S3 backup store, in its own Flux `Kustomization` (`clusters/local/seaweedfs.yaml`). `databases-objectstore` starts after it creates the `cnpg-backups` bucket.
   * **`seaweedfs-admin.yaml`**: ServiceAccount `seaweedfs-admin` and SecretProviderClass `seaweedfs-admin`, which logs in as `seaweedfs-admin-role` and mirrors the admin UI's login from `secret/data/seaweedfs/admin` into Secret `seaweedfs-admin`.
@@ -616,10 +631,10 @@
 ### Flux Kustomizations
 
 * **`clusters/modules/`**: One directory per optional module.
-  * **`flows/prefect.yaml`**: Tells Flux to apply `apps/prefect/`.
+  * **`shared/prefect.yaml`**: Tells Flux to apply `apps/prefect/`.
   * **`flows/flows.yaml`**: Tells Flux to apply `apps/flows/` once `prefect` is Ready.
   * **`ml/mlflow.yaml`**: Tells Flux to apply `apps/mlflow/`.
-  * **`ml/ml.yaml`**: Tells Flux to apply `apps/ml/` once `mlflow` is Ready.
+  * **`ml/ml.yaml`**: Tells Flux to apply `apps/ml/` once `mlflow` and `prefect` are Ready.
 * **`clusters/local/`**: Flux's own root, pointed at by `flux bootstrap --path=clusters/local`. Each Kustomization below points at one directory under `infrastructure/` or `apps/`.
   * **`alloy.yaml`**: Kustomization → `infrastructure/alloy/`
   * **`cert-manager.yaml`**: Kustomization → `infrastructure/cert-manager/`
@@ -669,10 +684,11 @@
 ### Images
 
 * **`images/`**: One folder per image. `image-build` builds each `images/<name>/Containerfile` from the repository root and pushes it to Zot as `images/<name>`, tagged by `image_tag.py`, and as `latest`.
-  * **`flows/`**: The image the Prefect server and the flows module's test run.
+  * **`prefect/`** builds the shared server and worker image from the `orchestration` dependency group.
+  * **`flows/`**: The shared ETL runtime and flows test image.
     * **`Containerfile`**: Installs dependency group `flows` from `uv.lock` onto the Python base image and runs as UID 65532.
-  * **`mlflow/`**: The image the MLflow server, the ML module's test and models from the MLflow registry run.
-    * **`Containerfile`**: Installs dependency group `mlflow` from `uv.lock` onto the Python base image and runs as UID 65532.
+  * **`mlflow/`**: The runtime for MLflow, training Jobs and models served from the registry.
+    * **`Containerfile`**: Installs dependency groups `mlflow` and `prefect` from `uv.lock` onto the Python base image and runs as UID 65532.
   * **`openbao-kmip-rotation/`**: The image CronJob `openbao-kmip-rotation` runs.
     * **`Containerfile`**: Copies `openbao_kmip_rotation.py` onto the Python base image and runs it as UID 65532.
 
@@ -812,7 +828,7 @@
       * **`image-build-rbac.yaml`**: ServiceAccount `image-build` and ClusterRole `image-build-view`, which lets `fetch-artifact` and the plan read GitRepositories.
   * **`tasks/`**: The Tasks that Pipelines share, applied into `tekton-ci` by the `pipelines/` kustomization.
     * **`ca-bundles.yaml`**: Checks every labelled namespace's CA ConfigMaps and the OpenBao, SeaweedFS and Postgres certificates against them, one check per step.
-    * **`client-login.yaml`**: Logs in the way the data-science client does. It issues a token for ServiceAccount `databases-openbao-auth`, logs in to OpenBao's Kubernetes auth as `databases-role`, reads one PostgreSQL login from `database/creds/ds-app-role` and connects with it over `verify-full`. It checks that OpenBao refuses the same login from ServiceAccount `core-test` and that PostgreSQL refuses a connection without TLS, even for `postgres`.
+    * **`client-login.yaml`** checks Kubernetes authentication, temporary PostgreSQL access over TLS, denial of the Prefect secret and revocation of the OpenBao token and database login. See [OpenBao access and revocation](VERIFICATION.md#openbao-access-and-revocation).
     * **`delete-probes.yaml`**: Deletes every `core-test/probe` pod in `tekton-ci`.
     * **`fetch-artifact.yaml`**: Downloads a GitRepository's stored artifact from source-controller over SPIFFE mTLS with the pod's SVID, checks the server's `flux-system.metrics.spiffe` name and the artifact's digest, and unpacks it into the `source` workspace.
     * **`fetch-source.yaml`**: Reads a GitRepository's URL and the given Flux revision (or the GitRepository's stored one when none is given) and clones that commit into the `source` workspace with the `git-clone` StepAction, which the git resolver fetches from `tektoncd-catalog/git-clone`. It returns the revision.
@@ -869,9 +885,11 @@
   * **`src/data_science_cluster/__init__.py`**: The project package and its `__version__`, which release-please bumps.
   * **`src/data_science_cluster/cluster_config.py`**: Writes the values in `infrastructure/cluster-config` and the Ansible collections folder to `.local/cluster-config.env`, which `mise.toml` and the scripts run without mise load. `tekton_run.py` reads a value through it.
   * **`src/data_science_cluster/image_tag.py`**: Prints the tag of the image in a given folder, a hash of the folder and the repository files its Containerfile or Dockerfile copies. `image-build` and `devcontainer.yml` both tag the cluster devcontainer with it, so the Zot and GHCR copies of one source share a tag.
-  * **`src/data_science_cluster/flows_test.py`**: A Prefect flow that loads one row into schema `flows_test` with dlt and prints the row count.
-  * **`src/data_science_cluster/modules.py`**: Run by `mise flows` and `mise ml`. `on` applies the Flux Kustomizations in the module's folder under `clusters/modules/` and waits until they are Ready. `off` deletes them, and Flux removes what it installed. `test` runs the module's test Pipeline.
-  * **`src/data_science_cluster/tekton_run.py`**: Creates a `core-test`, `code-quality`, `image-build`, `flows-test` or `ml-test` PipelineRun, waits for it, prints its pod logs and fails when it fails. `mise core-test`, `mise image-build`, `modules.py` and the e2e workflows run it.
+  * `modules.py` manages shared Prefect ownership, installs the selected module, drains Jobs on shutdown and submits module checks.
+  * `prefect_worker.py` registers the shared `apps/worker/job.yaml` template and starts the module worker. It also manages pause and resume.
+  * `publish_flow.py` registers a project's Git commit, schedule and parameters directly with Prefect.
+  * `run_flow.py` reads mounted credentials and starts the run. After checkout, `project_dependencies.py` installs the project's locked PyPI wheels in the Job. The built-in `pool_check.py` flow tests the same execution path.
+  * `tekton_run.py` starts a `core-test`, `code-quality` or `image-build` PipelineRun in `tekton-ci` and reports its result.
   * **`src/data_science_cluster/openbao_kmip_rotation.py`**: Issues a new KMIP certificate from OVHcloud KMS, restarts OpenBao on it, and retires the previous credential by ID once OpenBao unseals. It restores the previous certificate when OpenBao stays sealed. CronJob `openbao-kmip-rotation` runs it.
   * **`src/data_science_cluster/status.py`**: Reports Flux reconciliation, Prometheus alerts, node usage, pod requests, usage and phases, and CloudNativePG status and metrics. Takes section names as optional arguments.
 
@@ -897,11 +915,13 @@
   * **`bats/uninstall-storage.bats`**: Answers `uninstall-cluster.sh`'s storage prompts in a simulated terminal. It checks that only the storage answered with `y` is deleted, and that an early end, a failed k3s uninstall, an overlapping path or a symlink keeps all of it.
   * **`prometheus/backups.yaml`**: Tests missing and stale backups and recovery on the primary.
   * **`prometheus/tetragon.yaml`** tests first-event alerting, expiry, expected reads, canary isolation, shell exceptions and reduced policy coverage.
-  * **`opentofu/openbao.tftest.hcl`**: Mocked-provider tests of `terraform/openbao`'s roles, policies, TTLs and PKI generations, run by `tofu test` in the `opentofu-unit` job.
+  * **`opentofu/openbao.tftest.hcl`** uses mocked providers to check Kubernetes identities, policy paths and capabilities, database grants, bucket permissions, lease durations, PKI generations and write-only credential versions. The [live checks](VERIFICATION.md#openbao-access-and-revocation) cover stored administrator logins and enforcement for the database client.
+  * `opentofu/prefect.tftest.hcl` exercises the Ansible password and rollout tasks through a test-only module. It uses simulated OpenBao responses and Kubernetes modules. From `terraform/openbao`, run `tofu init -backend=false -test-directory=../../tests/opentofu` followed by `tofu test -test-directory=../../tests/opentofu`.
   * **`python/conftest.py`**: Adds `.venv/bin` to `PATH` and stops if `kubectl` or `ansible-playbook` is missing.
   * **`python/test_cluster_config.py`**: Checks that `cluster_config.py` reads the values `kubectl kustomize` renders for Flux, and that it picks the shared collections folder when it exists.
   * **`python/test_image_tag.py`**: Checks that `image_tag.py` gives a new tag when an image's file or copied file changes, keeps it otherwise, and fails when a copied file is missing.
   * **`python/test_network_policy.py`**: Checks that the rendered network policies admit the connections the manifests need and refuse others.
   * **`python/test_openbao_credential_output.py`**: Checks that the `openbao` role prints new credentials, even when provisioning fails.
   * **`python/test_openbao_kmip_rotation.py`**: Runs `openbao_kmip_rotation.py` against simulated OVHcloud and Kubernetes APIs. It checks that a rotation replaces the certificate, and that a sealed OpenBao or an unsigned certificate leaves the old one in use.
-  * **`python/test_tekton_run.py`**: Runs `tekton_run.py` and `modules.py` against a fake `kubectl`. It checks that a PipelineRun gets the requested revision, images and ServiceAccount, and that its result becomes the exit status.
+  * `python/test_project_dependencies.py` checks lock requirements, approved sources and isolation from run credentials.
+  * **`python/test_tekton_run.py`**: Runs `tekton_run.py` against a fake `kubectl`. It checks that a PipelineRun gets the requested revision, images and ServiceAccount, and that its result becomes the exit status.

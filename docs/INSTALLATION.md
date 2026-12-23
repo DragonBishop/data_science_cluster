@@ -374,7 +374,9 @@ Installs the collections that the `dragonbishop.cluster` `galaxy.yml` depends on
 
 ### Step 3: Secure OpenBao Credentials and Recovery Keys
 
-The bootstrap script prompts for an OpenTofu state-encryption passphrase and the Postgres superuser, Grafana admin and SeaweedFS admin passwords at the start of the run.
+The bootstrap script prompts for an OpenTofu state-encryption passphrase and the Postgres superuser, Grafana admin, Prefect admin and SeaweedFS admin passwords at the start of the run.
+
+Choose the Prefect password during provisioning even if both modules are off. Use printable ASCII characters and save the password for the `admin` account. Enter the same password on subsequent runs to keep it. To replace an existing login, follow [Change the Prefect password](FLOWS.md#change-the-prefect-password).
 
 At the end of provisioning, the `openbao` role's handler prints any generated static seal key and any freshly initialized recovery keys and root token, including when a provisioning task fails.
 
@@ -417,13 +419,14 @@ Flux follows `main` by default. To test another branch, set `FLUX_GIT_BRANCH=<br
 Workloads pull images through Zot. Start an image's first build yourself:
 
 ```bash
-mise image-build flux-system flows mlflow
+mise image-build flux-system prefect flows mlflow
 ```
 
-This builds the images `flows` and `mlflow` from this repository. Without image names, the command builds every image in the repository. Images build one at a time, and the command skips unchanged images that Zot already has.
+This builds the images `prefect`, `flows` and `mlflow` from this repository. Without image names, the command builds every image in the repository. Images build one at a time, and the command skips unchanged images that Zot already has.
 
 | Build this image | Before you |
 | --- | --- |
+| `prefect` | Start either module |
 | `flows` | Run `mise flows on` |
 | `mlflow` | Run `mise ml on` |
 | `cluster-devcontainer` | Run `mise devcontainer start` |

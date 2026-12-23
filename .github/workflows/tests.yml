@@ -80,6 +80,9 @@ jobs:
       - name: Run pytest
         run: uv run pytest
 
+      - name: Exercise both work pools with a local Prefect server
+        run: PYTHONPATH=src uv run --isolated --frozen --only-group orchestration tests/integration/prefect_pools.py
+
       - name: Install Bats and promtool
         run: |
           sudo apt-get update
@@ -99,7 +102,7 @@ jobs:
       - name: Run tofu test
         working-directory: terraform/openbao
         run: |
-          tofu init -backend=false
+          tofu init -backend=false -test-directory=../../tests/opentofu
           tofu validate
           tofu test -test-directory=../../tests/opentofu
 
@@ -202,9 +205,9 @@ jobs:
           flux-github-app-installation-id: ${{ secrets.FLUX_GITHUB_APP_INSTALLATION_ID }}
           flux-github-app-private-key: ${{ secrets.FLUX_GITHUB_APP_PRIVATE_KEY }}
 
-      - name: Build the flows image
+      - name: Build the shared Prefect and flows images
         if: matrix.name == 'ubuntu'
-        run: python3 src/data_science_cluster/tekton_run.py image-build flux-system flows
+        run: python3 src/data_science_cluster/tekton_run.py image-build flux-system prefect flows
 
       - name: Turn the flows module on and test it
         if: matrix.name == 'ubuntu'

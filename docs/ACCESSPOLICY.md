@@ -19,7 +19,7 @@ Access to namespaced Kubernetes resources uses a Role and RoleBinding in the res
 
 ### Pipeline Access
 
-`flows-test` and `ml-test` run in namespaces `flows` and `ml` as the ServiceAccount of the same name, without RBAC grants. Every other pipeline uses a ServiceAccount in `tekton-ci`. ClusterRoleBindings grant read access. Roles grant changes in the namespace where they happen, including token requests in an application's namespace.
+Tekton uses dedicated ServiceAccounts in `tekton-ci`. ClusterRoleBindings grant read access. Roles grant changes in the namespace where they happen, including token requests in an application’s namespace.
 
 | ServiceAccount | Scope | RBAC grant | Permissions |
 | --- | --- | --- | --- |
@@ -33,6 +33,14 @@ Access to namespaced Kubernetes resources uses a Role and RoleBinding in the res
 Tekton runs a PipelineRun as the named ServiceAccount without checking the creator's permissions. ValidatingAdmissionPolicy `run-serviceaccounts` ([`infrastructure/tekton/pipelines/tekton-ci-admission.yaml`](../infrastructure/tekton/pipelines/tekton-ci-admission.yaml)) restricts runs naming `core-test`, `code-quality` or `image-build` to `system:admin`, EventListener `el-flux-events`, the Tekton Pipelines controller and the Tekton Dashboard. The Dashboard's ServiceAccount `tekton-dashboard` can create, change and delete Tekton objects in every namespace.
 
 Credentials travel in Secrets or CSI mounts. A Pipeline that can create pods in `tekton-ci` can mount that namespace's Secrets and run as any of its ServiceAccounts. `tekton-ci` holds only the Secrets and ServiceAccounts its Pipelines use. Tekton's controllers, their ServiceAccounts and their webhook keys live in `tekton-pipelines`. Pipelines and Tasks come from `main` through Flux, and a run tests a branch's revision with them.
+
+### Prefect workers and runs
+
+The `prefect-worker` ServiceAccount in `flows` can manage Jobs and observe Pods and logs only in `flows-runs`. Its counterpart in `ml` has the same role in `ml-runs`. The [Role](../apps/worker/permissions.yaml) grants neither Secret access nor direct Pod creation. Run Pods use `prefect-run`, with no token automount or application RBAC grants. The [network baseline](NETWORKPOLICY.md#the-baseline) still allows API server connectivity.
+
+Kubernetes [workload creation permissions](https://kubernetes.io/docs/concepts/security/rbac-good-practices/) can indirectly grant access to credentials. The [admission policy](../apps/worker/admission.yaml) checks the Job creator, run identity, approved runtime, credential sources and PostgreSQL access label. Restricted Pod Security applies to both run namespaces. The local worker template controls the command, limits, deadline and cleanup. Changes to the server-side template or per-run Job overrides are rejected by the worker.
+
+Both pools share Prefect Basic Auth. Anyone with the login can change deployments. Only run mutually trusted projects. Provisioning restarts installed workers after rotating the login. Run Pods load their own mounted credentials at startup.
 
 ### Devcontainer Access
 
@@ -117,10 +125,13 @@ If permitted, `bao list database/roles` and `bao list seaweedfs/roles` show the 
 | Grafana's admin login | The same CSI mount, from `secret/grafana/admin`, which OpenTofu writes from the password you type at the bootstrap prompt. | Static. A different password typed at a later bootstrap replaces it in OpenBao, and the run resets Grafana's stored password and restarts Grafana. |
 | The SeaweedFS admin UI's login | The OpenBao CSI provider, as ServiceAccount `seaweedfs-admin` through `seaweedfs-admin-role`, from `secret/seaweedfs/admin`, which OpenTofu writes from the password you type at the bootstrap prompt. The CSI driver mirrors it into Secret `seaweedfs-admin`, which the chart reads at start. | Static. A different password typed at a later bootstrap replaces it in OpenBao, and the run restarts the admin UI. |
 | Prefect's database login | OpenBao CSI provider in the `prefect-server` pod in namespace `prefect`, as ServiceAccount `prefect-server` through `prefect-role`. | Four-day database lease. Its `credential-watch` sidecar restarts the pod's containers when the login or certificate changes. |
-| Database and Prefect logins for [ETL/ELT data flows](FLOWS.md#etlelt-data-flows) | OpenBao CSI provider in the pipeline's pod in namespace `flows`, as ServiceAccount `flows` through `flows-role`. | Four-day database lease. The Prefect login is static. |
+| Shared Prefect login | Provisioning writes the supplied admin password to `secret/prefect/auth` as `admin:<password>`. The server reads the CSI-mirrored Secret. Workers and Jobs use CSI-mounted files. | [Changing the password](FLOWS.md#change-the-prefect-password) restarts the server and installed workers. New Jobs use the updated login. |
+| Worker Prefect login | `prefect-worker` through `flows-worker` or `ml-worker` in the matching module namespace. | Static Prefect login only. |
+| ETL database and Prefect logins | `prefect-run` in `flows-runs` through `flows-run`. | Four-day database lease and static Prefect login. |
+| Training and Prefect logins | `prefect-run` in `ml-runs` through `ml-run`. MLflow also reads `secret/mlflow/trainer` at startup. | Static non-admin trainer password and Prefect login. |
 | MLflow's database login and S3 key pair | OpenBao CSI provider in the `mlflow` pod in namespace `mlflow`, as ServiceAccount `mlflow` through `mlflow-role` | Four-day database and S3 leases. Its `credential-watch` sidecar restarts the pod's containers when either login or the certificate changes. |
 | MLflow registry downloads | ServiceAccount `model-reader` in namespace `ml` reads `secret/mlflow/reader` through `model-reader-role`. The init container downloads the model with MLflow's default read permission. | The tracking server sets the reader password at startup. |
-| MLflow's admin login | OpenTofu generates `secret/mlflow/admin`. The OpenBao CSI provider mounts it for the server through `mlflow-role`, the test as ServiceAccount `ml` in namespace `ml` through `ml-role`, and the devcontainer through `devcontainer-role`. | Static. MLflow sets the admin password from it at every start. |
+| MLflow's admin login | OpenTofu generates `secret/mlflow/admin`. The OpenBao CSI provider mounts it for the server through `mlflow-role` and the devcontainer through `devcontainer-role`. | Static. MLflow sets the admin password from it at every start. |
 | Zot S3 key pair and push htpasswd | OpenBao CSI provider, as ServiceAccount `zot` through `zot-role` (`seaweedfs/creds/zot` for the key pair and `secret/data/zot-push` for the htpasswd). | Four-day S3 lease. The issuing token covers that lease. A `credential-watch` sidecar restarts the pod when the S3 key pair rotates. |
 | `image-build`'s Zot push login | The build pod's SVID logs in to OpenBao's `cert` auth as role `image-build`, which reads `secret/data/zot-push`. The pod then runs `buildah login` as `tekton-builder`. | One build: a ten-minute OpenBao token in a memory-backed `emptyDir`. |
 | `image-build`'s source download | The `fetch-artifact` pod presents its SVID to source-controller, which accepts `image-build`'s SPIFFE ID as an artifact client. The pod verifies that the server's SVID names `flux-system.metrics.spiffe`, the Flux controllers' DNS name. | One artifact download |

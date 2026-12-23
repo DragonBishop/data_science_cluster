@@ -11,6 +11,7 @@ This reference defines the project-specific commands, access rules, routes, and 
 * [Task reference](#task-reference)
   * [Host setup and bootstrap](#host-setup-and-bootstrap)
   * [Cluster session and deployment](#cluster-session-and-deployment)
+  * [Module commands](#module-commands)
   * [Optional pod inspection](#optional-pod-inspection)
   * [In-cluster commands and UI links](#in-cluster-commands-and-ui-links)
   * [Database operations](#database-operations)
@@ -91,8 +92,9 @@ Both modules start off. Turning one on waits up to 15 minutes for every member t
 
 | Signature | Effect and execution context | Required dependencies | Optional dependencies / alternatives |
 | --- | --- | --- | --- |
-| `mise flows <on\|off\|test>` | Turn the [flows module](FLOWS.md#etlelt-data-flows) on or off, or run its test. It runs ETL/ELT data flows. Turning it off keeps its database. | `python3`, `kubectl`, authorized Kubernetes credentials | — |
-| `mise ml <on\|off\|test>` | Turn the [ML module](FLOWS.md#mlflow) on or off, or run its test. Turning it off keeps its database and bucket. | `python3`, `kubectl`, authorized Kubernetes credentials | — |
+| `mise flows <on\|off\|test>` | Turn the [flows module](FLOWS.md#etlelt-data-flows) on or off, or run its test. Runs ETL/ELT Jobs and checks dlt writes. | `python3`, `kubectl`, authorized Kubernetes credentials | — |
+| `mise ml <on\|off\|test>` | Turn the [ML module](FLOWS.md#mlflow) on or off, or verify its training worker and artifact access. Turning it off keeps its database and bucket. | `python3`, `kubectl`, authorized Kubernetes credentials | — |
+| `mise -C "$CLUSTER" publish-flow <pool> <name> <file.py:function> [--cron <expression>] [--parameters <json>]` | [Publish the current project commit](FLOWS.md#publish-a-project) to Prefect. Run from the project root with `CLUSTER` pointing to the cluster checkout. | Git, uv, public GitHub origin and Prefect login | `PREFECT_ADMIN_PASSWORD` for automation, `PREFECT_API_URL` and `PREFECT_API_SSL_CERT_FILE` for connection overrides |
 
 ### In-cluster commands and UI links
 
@@ -259,7 +261,7 @@ mise stops with `Field ... is not defined` when `[env]` names a value that clust
 | `OPENBAO_KMIP_DIR` / `openbao_kmip_dir` | Environment variable or Ansible variable. The folder with the KMIP endpoint, the key ID, the KMS ID, the certificates' identity and the OVHcloud login that issues them. Defaults to `.local/okms`. Without these files OpenBao uses the static seal. |
 | `OPENBAO_ROOT_TOKEN` / `openbao_root_token` | Environment variable or Ansible variable. Used when OpenBao is initialized. Otherwise, the playbook prompts for it. |
 | `opentofu_state_encryption_passphrase` | Ansible extra variable. The playbook prompts when it is absent. Existing encrypted state requires the original passphrase. |
-| `opentofu_postgres_superuser_password`, `opentofu_grafana_admin_password`, `opentofu_seaweedfs_admin_password` | Ansible extra variables. The playbook prompts when they are absent, then passes the values to OpenTofu and OpenBao. |
+| `opentofu_postgres_superuser_password`, `opentofu_grafana_admin_password`, `opentofu_prefect_admin_password`, `opentofu_seaweedfs_admin_password` | Ansible extra variables. The playbook prompts when they are absent, then passes the values to OpenTofu and OpenBao. |
 | `workstation_trust_install` | Ansible extra variable. The prompt defaults to `yes`. Set it to `no` to remove workstation trust and host mappings. |
 | `GITHUB_APP_ID`, `GITHUB_APP_INSTALLATION_ID`, `GITHUB_APP_PRIVATE_KEY_PATH` | Environment variables for Flux bootstrap. If `GITHUB_APP_ID` is unset, bootstrap uses `gh auth token`. |
 | `FLUX_GIT_BRANCH` | Environment variable for Flux bootstrap. Defaults to `main`. |
@@ -365,7 +367,7 @@ The CNPG plugin exposes interactive status, psql, and backup commands:
 | `seaweedfs` | `https://localhost:12003/` | SeaweedFS admin UI. Requires the bootstrap admin password. |
 | `grafana` | `https://grafana.<INTERNAL_DOMAIN>/` | Grafana dashboards, alerts, and Loki log queries. Requires Grafana login. |
 | `zot` | `https://zot.<INTERNAL_DOMAIN>/` | Zot registry UI. Read access is unauthenticated. |
-| `prefect` | `https://prefect.<INTERNAL_DOMAIN>/` | Prefect UI while the flows module is on. Requires the [Prefect login](FLOWS.md#turn-on-the-flows-module). |
+| `prefect` | `https://prefect.<INTERNAL_DOMAIN>/` | Prefect UI while either flows or ml is on. Requires the [Prefect login](FLOWS.md#prefect-login). |
 | `mlflow` | `https://mlflow.<INTERNAL_DOMAIN>/` | MLflow UI while the ML module is on. Requires the [MLflow login](FLOWS.md#sign-in-to-mlflow). |
 | PostgreSQL | `127.0.0.1:5432` | Database connection through the workstation redirect. Client CA: `.local/postgres/ca.crt`. |
 

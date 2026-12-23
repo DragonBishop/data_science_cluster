@@ -1,5 +1,4 @@
 ---
-# The run restarts both UIs after a change, so their mirrored Secrets hold the current values
 - name: Read Grafana's mirrored admin login
   kubernetes.core.k8s_info:
     kind: Secret
@@ -28,4 +27,18 @@
     opentofu_seaweedfs_admin_changed: >-
       {{ opentofu_seaweedfs_admin_current.resources | length == 0
          or opentofu_seaweedfs_admin_current.resources[0].data['admin-password'] | b64decode != opentofu_seaweedfs_admin_password }}
+  no_log: true
+
+# The mirrored Secret disappears when both modules are off.
+- name: Read the current Prefect login from OpenBao
+  ansible.builtin.uri:
+    url: https://127.0.0.1:8210/v1/secret/data/prefect/auth
+    ca_path: "{{ openbao_local_dir }}/certs/openbao-internal-ca.crt"
+    headers:
+      X-Vault-Token: "{{ openbao_root_token }}"
+    follow_redirects: none
+    use_proxy: false
+    use_netrc: false
+    status_code: [200, 404]
+  register: opentofu_prefect_current
   no_log: true

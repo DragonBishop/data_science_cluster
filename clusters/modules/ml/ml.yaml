@@ -11,9 +11,9 @@ spec:
   dependsOn:
     - name: cluster-config
     - name: mlflow
+    - name: prefect
     - name: openbao
     - name: secrets-store-csi-driver
-    - name: tekton-config
     - name: zot
   sourceRef:
     kind: GitRepository
@@ -26,3 +26,9 @@ spec:
     substituteFrom:
       - kind: ConfigMap
         name: cluster-config
+    substitute:
+      RUN_MODULE: ml
+      WORK_POOL: ml-kubernetes
+      RUNTIME: mlflow
+      RUN_CPU: "1000m"
+      RUN_MEMORY: "1Gi"

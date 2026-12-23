@@ -1,0 +1,17 @@
+---
+- name: Restart the Prefect server before its workers
+  when: opentofu_prefect_admin_changed or opentofu_prefect_pending.stat.exists
+  block:
+    - name: Restart each installed Prefect Deployment in order
+      ansible.builtin.include_tasks: restart_prefect.yml
+      loop:
+        - { namespace: prefect, name: prefect-server }
+        - { namespace: flows, name: prefect-worker }
+        - { namespace: ml, name: prefect-worker }
+      loop_control:
+        loop_var: opentofu_prefect_target
+
+    - name: Clear the completed Prefect rollout
+      ansible.builtin.file:
+        path: "{{ opentofu_prefect_pending_file }}"
+        state: absent

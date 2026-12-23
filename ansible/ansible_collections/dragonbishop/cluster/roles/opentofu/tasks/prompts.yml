@@ -41,6 +41,20 @@
   when: opentofu_grafana_admin_password_prompt is not skipped
   no_log: true
 
+- name: Prompt for Prefect's admin password
+  ansible.builtin.pause:
+    prompt: "Prefect admin password"
+    echo: false
+  register: opentofu_prefect_admin_password_prompt
+  when: opentofu_prefect_admin_password | default('') | length == 0
+  no_log: true
+
+- name: Use the prompted Prefect admin password
+  ansible.builtin.set_fact:
+    opentofu_prefect_admin_password: "{{ opentofu_prefect_admin_password_prompt.user_input }}"
+  when: opentofu_prefect_admin_password_prompt is not skipped
+  no_log: true
+
 - name: Prompt for the SeaweedFS admin UI password
   ansible.builtin.pause:
     prompt: "SeaweedFS admin UI password"

@@ -1,0 +1,18 @@
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: prefect-run
+  namespace: ${RUN_MODULE}-runs
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: prefect-run
+  egress:
+    - toFQDNs:
+        - matchName: github.com
+        - matchName: pypi.org
+        - matchName: files.pythonhosted.org
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
