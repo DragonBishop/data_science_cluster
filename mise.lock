@@ -114,12 +114,12 @@ url_api = "https://api.github.com/repos/ovh/okms-cli/releases/assets/688130250"
 provenance = "github-attestations"
 
 [[tools."github:seaweedfs/seaweedfs"]]
-version = "4.57"
+version = "4.58"
 backend = "github:seaweedfs/seaweedfs"
-specifiers = ["4.57"]
+specifiers = ["4.58"]
 
 [tools."github:seaweedfs/seaweedfs"."platforms.linux-x64"]
-checksum = "sha256:e20d33496bb982551add00186127794731c61933f49d50e3c37ffbc80853cee9"
+checksum = "sha256:3cb3b788cd8fee3405599af32ac06a47f19d9087b4beed57239befe765f2b7d7"
 checksum_source = "mise-versions"
-url = "https://github.com/seaweedfs/seaweedfs/releases/download/4.57/linux_amd64.tar.gz"
-url_api = "https://api.github.com/repos/seaweedfs/seaweedfs/releases/assets/847177846"
+url = "https://github.com/seaweedfs/seaweedfs/releases/download/4.58/linux_amd64.tar.gz"
+url_api = "https://api.github.com/repos/seaweedfs/seaweedfs/releases/assets/882860693"
