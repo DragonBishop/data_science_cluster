@@ -138,6 +138,25 @@ description = "Turn the ML module on or off, or run its test"
 usage = 'arg "<action>" { choices "on" "off" "test" }'
 run = 'python3 src/data_science_cluster/modules.py ml "$usage_action"'
 
+[tasks.publish-flow]
+description = "Publish the calling project's Git revision to a Prefect work pool"
+run = '''
+#!/usr/bin/env bash
+set -euo pipefail
+export PREFECT_API_URL="${PREFECT_API_URL:-https://prefect.$INTERNAL_DOMAIN/api}"
+if [[ -z ${PREFECT_API_AUTH_STRING:-} ]]; then
+  if [[ -z ${PREFECT_ADMIN_PASSWORD:-} && -t 0 ]]; then
+    IFS= read -rsp "Prefect admin password for $PREFECT_API_URL> " PREFECT_ADMIN_PASSWORD
+    echo
+  fi
+  export PREFECT_API_AUTH_STRING="admin:${PREFECT_ADMIN_PASSWORD:?Supply the Prefect admin password}"
+fi
+unset PREFECT_ADMIN_PASSWORD
+exec uv run --isolated --frozen --only-group prefect \
+  --directory "$MISE_ORIGINAL_CWD" --project "$MISE_PROJECT_ROOT" \
+  "$MISE_PROJECT_ROOT/src/data_science_cluster/publish_flow.py" "$@"
+'''
+
 # --- In-cluster tools and access -----------------------------------------
 
 [tasks.devcontainer]

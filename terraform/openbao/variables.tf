@@ -20,6 +20,13 @@ variable "grafana_admin_password" {
   description = "Grafana's admin password, typed at the bootstrap prompt."
 }
 
+variable "prefect_admin_password" {
+  type        = string
+  sensitive   = true
+  ephemeral   = true
+  description = "Prefect's admin password, typed at the bootstrap prompt."
+}
+
 variable "seaweedfs_admin_password" {
   type        = string
   sensitive   = true

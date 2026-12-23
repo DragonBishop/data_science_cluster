@@ -40,7 +40,7 @@ The `prefect-worker` ServiceAccount in `flows` can manage Jobs and observe Pods 
 
 Kubernetes [workload creation permissions](https://kubernetes.io/docs/concepts/security/rbac-good-practices/) can indirectly grant access to credentials. The [admission policy](../apps/worker/admission.yaml) checks the Job creator, run identity, approved runtime, credential sources and PostgreSQL access label. Restricted Pod Security applies to both run namespaces. The local worker template controls the command, limits, deadline and cleanup. Changes to the server-side template or per-run Job overrides are rejected by the worker.
 
-Both pools share Prefect Basic Auth. Anyone with the login can change deployments. Only run mutually trusted projects. The worker reads the login at startup. Restart workers after rotating it. Run Pods load their own mounted credentials at startup.
+Both pools share Prefect Basic Auth. Anyone with the login can change deployments. Only run mutually trusted projects. Provisioning restarts installed workers after rotating the login. Run Pods load their own mounted credentials at startup.
 
 ### Devcontainer Access
 
@@ -125,6 +125,7 @@ If permitted, `bao list database/roles` and `bao list seaweedfs/roles` show the 
 | Grafana's admin login | The same CSI mount, from `secret/grafana/admin`, which OpenTofu writes from the password you type at the bootstrap prompt. | Static. A different password typed at a later bootstrap replaces it in OpenBao, and the run resets Grafana's stored password and restarts Grafana. |
 | The SeaweedFS admin UI's login | The OpenBao CSI provider, as ServiceAccount `seaweedfs-admin` through `seaweedfs-admin-role`, from `secret/seaweedfs/admin`, which OpenTofu writes from the password you type at the bootstrap prompt. The CSI driver mirrors it into Secret `seaweedfs-admin`, which the chart reads at start. | Static. A different password typed at a later bootstrap replaces it in OpenBao, and the run restarts the admin UI. |
 | Prefect's database login | OpenBao CSI provider in the `prefect-server` pod in namespace `prefect`, as ServiceAccount `prefect-server` through `prefect-role`. | Four-day database lease. Its `credential-watch` sidecar restarts the pod's containers when the login or certificate changes. |
+| Shared Prefect login | Provisioning writes the supplied admin password to `secret/prefect/auth` as `admin:<password>`. The server reads the CSI-mirrored Secret. Workers and Jobs use CSI-mounted files. | [Changing the password](FLOWS.md#change-the-prefect-password) restarts the server and installed workers. New Jobs use the updated login. |
 | Worker Prefect login | `prefect-worker` through `flows-worker` or `ml-worker` in the matching module namespace. | Static Prefect login only. |
 | ETL database and Prefect logins | `prefect-run` in `flows-runs` through `flows-run`. | Four-day database lease and static Prefect login. |
 | Training and Prefect logins | `prefect-run` in `ml-runs` through `ml-run`. MLflow also reads `secret/mlflow/trainer` at startup. | Static non-admin trainer password and Prefect login. |

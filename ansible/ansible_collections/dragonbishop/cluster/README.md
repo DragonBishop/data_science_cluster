@@ -26,7 +26,7 @@ The playbook runs them in this order.
 | `cert_manager` | Installs cert-manager with Helm. |
 | `trust_manager` | Installs trust-manager with Helm. |
 | `openbao` | Installs OpenBao with its certificates, Bundles, network policy and local redirect, writes its seal to Secret `openbao-seal` so it unseals itself, and initializes it. The seal is OVHcloud KMS over KMIP when the KMIP files exist, and a static key otherwise. It generates a random static key on fresh installations. Its handler prints a generated seal key, fresh recovery keys and root token at the end of the play for external storage. A missing static key with existing storage requires the original key. |
-| `opentofu` | Prompts for the secrets it writes, writes the Postgres superuser Secret, then applies `terraform/openbao`, which sets up OpenBao's secrets engines, PKI and Kubernetes authentication, SeaweedFS's admin identity, and the Grafana and SeaweedFS admin logins you typed. When a typed admin password differs from the current one, it resets Grafana's stored password and restarts Grafana and the SeaweedFS admin UI. A changed password gets a new write-only version. OpenTofu sends it to OpenBao on the same run. |
+| `opentofu` | Prompts for the secrets it writes, writes the Postgres superuser Secret, then applies `terraform/openbao`, which sets up OpenBao's secrets engines, PKI and Kubernetes authentication, SeaweedFS's admin identity, and the supplied Grafana, Prefect and SeaweedFS admin logins. Changed passwords advance the write-only version. The role resets Grafana's stored password when needed and restarts affected services. A Prefect password change waits for the server rollout before restarting installed workers. |
 | `spire` | Installs SPIRE, whose CA OpenBao's PKI root signs. The Flux controllers then have identities when they start. |
 | `flux` | Installs Flux, its Git credentials and the network policy Flux needs to fetch its first source. |
 | `zot_mirror` | Tagged `flux`. Waits for Flux to deploy Zot, then configures k3s's containerd to mirror docker.io, ghcr.io, quay.io and registry.k8s.io through `zot.${INTERNAL_DOMAIN}`. |
@@ -83,7 +83,7 @@ Each role has its own tag, except `zot_mirror`, `module_hostnames` and `core_tes
 mise provision --tags opentofu
 ```
 
-The `opentofu` role prompts for the state-encryption passphrase and the Postgres superuser, Grafana admin and SeaweedFS admin passwords, so a run asks for them only when it includes that role (`--tags opentofu` or `--tags openbao`, or no tags). On a cluster where OpenBao is already initialized, the `openbao` role asks for the root token on the same runs. Fresh installations generate a seal key automatically. Recovering a missing seal Secret with existing storage requires the original seal key. Bootstrap preserves an existing Secret and skips that input.
+The `opentofu` role prompts for the state-encryption passphrase and the Postgres superuser, Grafana admin, Prefect admin and SeaweedFS admin passwords, so a run asks for them only when it includes that role (`--tags opentofu` or `--tags openbao`, or no tags). On a cluster where OpenBao is already initialized, the `openbao` role asks for the root token on the same runs. Fresh installations generate a seal key automatically. Recovering a missing seal Secret with existing storage requires the original seal key. Bootstrap preserves an existing Secret and skips that input.
 
 | Input | Source | Used for |
 | --- | --- | --- |
@@ -92,6 +92,7 @@ The `opentofu` role prompts for the state-encryption passphrase and the Postgres
 | `opentofu_state_encryption_passphrase` | `opentofu` prompt, or `-e` | Encrypting the `terraform/openbao` state |
 | `opentofu_postgres_superuser_password` | `opentofu` prompt, or `-e` | The Postgres superuser password OpenTofu writes to OpenBao |
 | `opentofu_grafana_admin_password` | `opentofu` prompt, or `-e` | Grafana's admin password, which OpenTofu writes to OpenBao |
+| `opentofu_prefect_admin_password` | `opentofu` prompt or protected extra variables | Shared Prefect admin password, supplied without the username |
 | `opentofu_seaweedfs_admin_password` | `opentofu` prompt, or `-e` | The SeaweedFS admin UI's password, which OpenTofu writes to OpenBao |
 | `openbao_root_token` | prompt, or `OPENBAO_ROOT_TOKEN` | Logging in to an initialized OpenBao |
 | `workstation_trust_install` | `workstation_trust` prompt (default `yes`), or `-e workstation_trust_install=yes` | Installing (`yes` or `y`) or removing (`no` or `n`) the desktop and OpenBao CAs in the system trust store, VS Code and Flatpak Firefox. Any other answer stops the run at the start |
@@ -114,6 +115,7 @@ The role defaults:
 | `k3s_install_script_url` | `https://get.k3s.io` | `k3s` |
 | `opentofu_binary` | `/usr/bin/tofu` | `opentofu` |
 | `opentofu_secrets_dir` | `~/.config/data_science_cluster` | `opentofu` |
+| `opentofu_prefect_pending_file` | `{{ opentofu_secrets_dir }}/prefect-rollout-pending` | `opentofu` |
 | `opentofu_secrets_wo_version_file` | `{{ opentofu_secrets_dir }}/openbao-secrets-wo-version` | `opentofu` |
 
 ## State on the Host

@@ -2,3 +2,4 @@
 opentofu_binary: /usr/bin/tofu
 opentofu_secrets_dir: "{{ ansible_facts.env.HOME }}/.config/data_science_cluster"
 opentofu_secrets_wo_version_file: "{{ opentofu_secrets_dir }}/openbao-secrets-wo-version"
+opentofu_prefect_pending_file: "{{ opentofu_secrets_dir }}/prefect-rollout-pending"

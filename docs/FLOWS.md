@@ -1,85 +1,101 @@
 # ETL/ELT Data Flows and Machine Learning
 
-Turn on either module or both. The first module starts a shared Prefect server and the last one to stop removes it. Each module has one worker. The worker starts a Kubernetes Job for each run, so adding a project requires no new worker, policy or Flux manifest when it uses existing permissions.
+Use Prefect to run a Python function on demand or on a schedule. Each run gets its own Kubernetes Job. The module you choose determines which packages and service credentials the Job receives.
 
-| Module | Purpose | Start | Test | Stop |
-| --- | --- | --- | --- | --- |
-| [ETL/ELT data flows](#etlelt-data-flows) | Schedule ETL/ELT data flows on Prefect and track their runs. | `mise flows on` | `mise flows test` | `mise flows off` |
-| [MLflow](#mlflow) | Run training and batch inference, track experiments and serve models. | `mise ml on` | `mise ml test` | `mise ml off` |
+| Workflow | Section |
+| --- | --- |
+| Load data into PostgreSQL | [Enable the flows module](#etlelt-data-flows) |
+| Train a model, run batch inference or track an experiment | [Enable the ML module](#mlflow) |
+| Run a project on an existing worker | [Publish a project](#publish-a-project) |
+| Add a Python package to a flow | [Manage project dependencies](#manage-project-dependencies) |
+| Accept prediction requests over HTTPS | [Serve a model](#serve-a-model) |
+| Stop, restart or upgrade the modules | [Operate the pools](#operate-the-pools) |
 
-## Upgrade an existing installation
+## Set up a module
 
-Stop active modules using the old commands before rolling out the new manifests. Retire any project-specific `serve()` processes before enabling equivalent Prefect schedules. Apply the updated OpenBao roles and namespace definitions through normal provisioning. Rebuild `prefect` and the selected runtime, then use the updated module commands on every workstation. Restart an existing MLflow server after the trainer credential becomes available. The new tests use no MLflow administrator credentials.
+Run setup commands from the **cluster repository** on a [provisioned workstation](INSTALLATION.md). If you're upgrading an existing installation, [read the upgrade steps](#upgrade-an-existing-installation) first.
+
+The first module you enable starts the shared Prefect server. Each module has its own worker and work pool. If the module you need is already running, go straight to [publishing](#publish-a-project).
+
+Before first use, follow [Build and use images](INSTALLATION.md#build-and-use-images) to make the required images available in Zot. Both modules use `prefect`. The flows module also needs `flows`, and the ML module needs `mlflow`. You can restart a module or publish changes to a project without rebuilding these images.
 
 ## ETL/ELT data flows
 
-Prefect schedules ETL and ELT flows and records their runs. Each project owns its code and release schedule.
-
-The ETL runtime includes dlt and PostgreSQL support. For ELT, load with dlt first. A flow that also runs dbt can declare the dbt packages in its project.
+Choose the flows module to load data into PostgreSQL with dlt. The worker supplies the connection settings and login. For transformations after loading, you can add dbt packages to [your project](#manage-project-dependencies).
 
 ### Turn on the flows module
 
 ```bash
-mise image-build flux-system prefect flows
 mise flows on
 mise flows test
-mise ui prefect
 ```
 
-`mise flows test` sends a check through `etl-kubernetes` to a Job in `flows-runs`. It appends one row with dlt and prints the row count in `flows_test.runs`.
+The test submits a built-in flow to `etl-kubernetes`. It appends one row to `flows_test.runs` and prints the row count. Each successful test adds a row. Once you see the count, [publish your ETL flow](#publish-a-project).
 
-Prefect asks for a login. Read it in OpenBao with `mise bao-shell --login`, then `bao kv get -field=auth-string secret/prefect/auth`. It prints `<username>:<password>`.
+## MLflow
 
-## Publish ETL and ML workloads
+Choose the ML module for training and batch inference. Prefect runs your code. MLflow records experiment details and metrics in PostgreSQL and stores artifacts in SeaweedFS. You can [serve a saved model](#serve-a-model) separately.
 
-Use a trusted workstation with Bash, Git, uv and a checkout of this cluster repository. Your flow lives in its own public GitHub repository. Review the code and dependencies before publishing. Runs share the Prefect login and can access their module's services, so use these pools only for mutually trusted projects.
-
-### Publish a project
-
-Publishing creates a **deployment** in Prefect. It records which Git commit to fetch, which Python function to call and which worker pool will run it. You can publish once, run it manually to check the result, then add a schedule.
-
-#### 1. Choose a module and check its worker
-
-Start in the **cluster repository** on a [trusted workstation](ACCESSPOLICY.md#workstation-trust). Choose the module that provides the access your flow needs. If the module is already running, skip the setup and run its test.
-
-| Your flow needs | One-time setup | Check the worker | Pool to publish to |
-| --- | --- | --- | --- |
-| PostgreSQL through dlt | [Turn on flows](#turn-on-the-flows-module) | `mise flows test` | `etl-kubernetes` |
-| MLflow experiment tracking | [Turn on ML](#turn-on-the-ml-module) | `mise ml test` | `ml-kubernetes` |
-
-A successful test prints a row count or a run count. It uses a built-in flow. You'll check your own code separately after publishing.
-
-#### 2. Connect the publisher to Prefect
-
-From the **cluster repository root**, run these commands in Bash. Keep this shell open for the rest of the walkthrough.
+### Turn on the ML module
 
 ```bash
-CLUSTER=$(git rev-parse --show-toplevel)
-DOMAIN=$(mise exec -- printenv INTERNAL_DOMAIN)
-export PREFECT_API_URL="https://prefect.$DOMAIN/api"
-mise ui prefect
+mise ml on
+mise ml test
 ```
 
-Use the Prefect login for both the UI and the publisher. If your release environment already supplies `PREFECT_API_AUTH_STRING`, skip the next two blocks. Otherwise, run `mise bao-shell --login` and sign in with an OpenBao token that can read the Prefect login. In the OpenBao shell, run these commands.
+The test submits a built-in flow to `ml-kubernetes`. It checks that MLflow rejects an unauthenticated request, then uses the trainer login to write and read an artifact. Look for the run count in the `prefect-pool-check` experiment. You can now [publish an ML flow](#publish-a-project).
+
+### Sign in to MLflow
+
+From the cluster repository, run `mise ui mlflow` to open the tracking UI. To retrieve the administrator login, run `mise bao-shell --login` with an authorized OpenBao token. In that shell, run the following commands.
 
 ```bash
-bao kv get -field=auth-string secret/prefect/auth
+bao kv get -field=admin-user secret/mlflow/admin
+bao kv get -field=admin-password secret/mlflow/admin
 exit
 ```
 
-Back in your workstation shell, paste the entire `username:password` value at the hidden prompt. Keep it out of Git and command history.
+Keep the administrator credentials out of your project. The ML worker supplies the trainer login to each Job. If the trainer cannot write to an existing experiment, grant it write access in MLflow or use a new experiment.
+
+### Log a run from the cluster devcontainer
+
+To test tracking interactively, open a new Bash shell in the [cluster devcontainer](INSTALLATION.md#use-the-cluster-devcontainer) with the ML module running. The shell loads the MLflow administrator login. From the cluster checkout, run this example and look for `tracking-check` in the default experiment.
 
 ```bash
-read -rsp 'Prefect username:password> ' PREFECT_API_AUTH_STRING
-echo
-export PREFECT_API_AUTH_STRING
+uv run python - <<'PY'
+import mlflow
+
+with mlflow.start_run(run_name="tracking-check"):
+    mlflow.log_metric("accuracy", 0.9)
+PY
 ```
 
-If Python cannot verify the gateway certificate, set `PREFECT_API_SSL_CERT_FILE` to the absolute path of the desktop CA installed by `mise workstation-trust`. On Ubuntu this is `/usr/local/share/ca-certificates/data-science-cluster-desktop-ca.crt`.
+## Publish a project
 
-#### 3. Switch to your project
+Publishing tells Prefect which Git commit to fetch, which function to call and which pool to use. Prefect saves these settings as a **deployment**. Starting a **run** asks the worker to execute that deployment. The examples below register a manual deployment so you can check the result before scheduling it.
 
-Use a separate public GitHub repository for your flow. If you already have one, change to its root directory and check the remote with `git remote get-url origin`. Otherwise, create an empty public repository called `my-pipelines` on GitHub. Replace `your-org` with your GitHub account or organization and clone it alongside the cluster checkout.
+Use a public GitHub repository for your project. Only publish code and dependencies you trust. Runs share a Prefect login and can use their module's service credentials. See [Prefect workers and runs](ACCESSPOLICY.md#prefect-workers-and-runs).
+
+### 1. Connect to Prefect
+
+Start in the **cluster repository** on a [trusted workstation](ACCESSPOLICY.md#workstation-trust) with mise, Bash and Git. Save the cluster checkout's location and open the UI. Keep this shell open so you can use `$CLUSTER` from your project.
+
+```bash
+CLUSTER=$(git rev-parse --show-toplevel)
+mise ui prefect
+```
+
+In **Work Pools**, check that your pool is online and unpaused. Use `etl-kubernetes` for PostgreSQL or `ml-kubernetes` for MLflow. If the pool is missing, ask the operator to enable the corresponding module.
+
+#### Prefect login
+
+Sign in to the UI as `admin` with the Prefect password you chose during `mise provision`. When `publish-flow` prompts you later, check the address and enter **only the password**. The task hides your input and supplies the username. Both modules use this login.
+
+If the cluster still uses a generated login, [set the Prefect password](#change-the-prefect-password) before publishing.
+
+### 2. Open your project
+
+If you have a project, change to its root and check `git remote get-url origin`. Otherwise, create an empty public repository named `my-pipelines` on GitHub. Replace `your-org` with your account or organization.
 
 ```bash
 cd "$CLUSTER/.."
@@ -88,24 +104,23 @@ cd my-pipelines
 git remote get-url origin
 ```
 
-Check that `origin` points to your project. An SSH remote such as `git@github.com:your-org/my-pipelines.git` also works. The worker fetches the code over HTTPS without GitHub credentials.
+Check that `origin` points to the project you intend to publish. Both `https://github.com/your-org/my-pipelines.git` and `git@github.com:your-org/my-pipelines.git` work. The Job always checks out the commit over HTTPS without GitHub credentials.
 
-Define this Bash function once in the same shell. It uses the cluster checkout for the publisher and its Python environment. The publisher reads `origin` and `HEAD` from your **current project checkout** and checks that the file you specify exists in that commit.
+### 3. Commit, push and publish a flow
 
-```bash
-publish_flow() {
-  uv run --isolated --project "$CLUSTER" --frozen --only-group prefect \
-    "$CLUSTER/src/data_science_cluster/publish_flow.py" "$@"
-}
-```
+Run the rest of the publishing commands from the **project root**. Choose one example below. Each works with just the Python file. If your project already has a `pyproject.toml`, include its matching [uv.lock](#manage-project-dependencies).
 
-The arguments are `publish_flow POOL NAME FILE.py:FUNCTION`. Choose a stable name unique to your project in that pool. The file path starts at the project root. The function must be decorated with `@flow`. Choose **one** of the examples below.
+`mise -C "$CLUSTER"` loads the publishing task from the cluster checkout. The task runs the publisher in an isolated uv environment and reads Git metadata from the directory where you invoked mise. It takes three arguments.
 
-Both examples use packages already in the runtime image. For a new repository, the flow file is enough. If your project has a `pyproject.toml`, [commit its matching `uv.lock`](#manage-project-dependencies) in the same directory at the repository root. The Job installs those dependencies after checkout.
+| Argument | ETL example | Meaning |
+| --- | --- | --- |
+| Pool | `etl-kubernetes` | Selects the worker and its service access. |
+| Flow name | `numbers-demo` | Identifies the flow in Prefect. Keep it stable across releases and unique within the pool. |
+| Entrypoint | `example.py:load_numbers` | Path from the project root followed by the Python function decorated with `@flow`. |
 
-#### 4a. Publish an ETL flow
+#### ETL example
 
-Save this as `example.py` at the project root. The flows module provides dlt and the PostgreSQL connection. The flow appends one row and writes the resulting row count to the Prefect run log.
+Save this as `example.py`. Each run appends a row and logs the resulting count.
 
 ```python
 import dlt
@@ -130,14 +145,14 @@ git add example.py
 git commit -m "feat: load sample numbers into PostgreSQL"
 git push -u origin HEAD
 git rev-parse HEAD
-publish_flow etl-kubernetes numbers-demo example.py:load_numbers
+mise -C "$CLUSTER" publish-flow etl-kubernetes numbers-demo example.py:load_numbers
 ```
 
-This registers `numbers-demo/etl-kubernetes`. The worker will call `load_numbers()` from `example.py` in a Job in `flows-runs`. Continue to step 5.
+This creates the Prefect deployment `numbers-demo/etl-kubernetes`. [Start a run](#4-run-and-verify-the-deployment) to load the first row.
 
-#### 4b. Publish an ML flow
+#### ML example
 
-Save this as `train.py` at the project root. The ML module supplies the tracking URL and trainer login. Choose an experiment name your project owns.
+Save this as `train.py`. This example logs a sample metric and a text artifact so you can verify tracking before adding training code. To serve predictions later, your training code must also save a model.
 
 ```python
 import mlflow
@@ -157,121 +172,88 @@ git add train.py
 git commit -m "feat: record a sample training run in MLflow"
 git push -u origin HEAD
 git rev-parse HEAD
-publish_flow ml-kubernetes training-demo train.py:train
+mise -C "$CLUSTER" publish-flow ml-kubernetes training-demo train.py:train
 ```
 
-This registers `training-demo/ml-kubernetes`. The worker will call `train()` from `train.py` in a Job in `ml-runs`.
+This creates the Prefect deployment `training-demo/ml-kubernetes`. [Start a run](#4-run-and-verify-the-deployment) to create the MLflow experiment.
 
-#### 5. Run the deployment and verify the result
+### 4. Run and verify the deployment
 
-The publisher prints a deployment ID. Neither example has a schedule yet, so start the first run yourself.
+A successful publish prints the deployment ID. You can close the publishing shell once the deployment is registered.
 
-1. In the Prefect UI, open **Deployments**. Find your flow by name (`numbers-demo` or `training-demo`) and select the deployment named after your pool.
-2. Choose **Run**, accept the defaults and open the new flow run. The worker creates a Job, checks out the published commit and calls your function.
-3. Wait for **Completed**. For ETL, look in **Logs** for `Rows in numbers_demo.numbers: 1` on the first run against a new table. For ML, [sign in to MLflow](#sign-in-to-mlflow), open **Experiments**, select `training-demo` and check the latest run for the `accuracy` metric and `summary.txt` artifact.
+1. In the Prefect UI, open **Deployments** and find your flow. Select the deployment named after its pool.
+2. Choose **Run**, accept the defaults and open the new run. The worker starts a Job that checks out the published commit, installs any locked dependencies and calls the entrypoint.
+3. Wait for **Completed** and check the result below.
 
-If the run stays scheduled, check that the pool is unpaused and its worker is online. Each pool runs one Job at a time. If checkout fails, check that the repository is public and the commit printed by `git rev-parse HEAD` is on GitHub.
+| Deployment | Expected result |
+| --- | --- |
+| `numbers-demo/etl-kubernetes` | In the Prefect run logs, look for `Rows in numbers_demo.numbers: 1` on the first run against a new table. Run it again and the count should increase by one. |
+| `training-demo/ml-kubernetes` | [Open MLflow](#sign-in-to-mlflow), select **Experiments** and open the latest run in `training-demo`. Check for `accuracy` of `0.92` and the artifact `summary.txt`. |
 
-#### 6. Schedule or update the flow
+### 5. Schedule and release changes
 
-To run the ETL example every day at 09:00 UTC, publish again with the same name and pool.
+From the project root, publish again with the same pool and name to update the deployment. This example runs the ETL flow every day at 09:00 UTC.
 
 ```bash
-publish_flow etl-kubernetes numbers-demo example.py:load_numbers --cron '0 9 * * *'
+mise -C "$CLUSTER" publish-flow etl-kubernetes numbers-demo example.py:load_numbers --cron '0 9 * * *'
 ```
 
-For code changes, commit, push and repeat the publish command. Pushing alone leaves Prefect on the previous commit. Include `--cron` on each release to keep the schedule. Omit it to return to manual runs. If your function accepts inputs, pass non-secret defaults as JSON, for example `--parameters '{"days": 7}'` for a function with a `days` argument.
+For each release, commit your changes, push them to GitHub and repeat the publish command. The publisher pins the local `HEAD`. Uncommitted edits stay local, and pushing alone leaves the deployment on its previous commit.
 
-The publisher rejects a name already owned by another repository in the same pool. The name `cluster-pool-check` is reserved for module tests. When you finish, run `unset PREFECT_API_AUTH_STRING` or close the shell.
+Include `--cron` on every release that should keep the schedule. Omit it to return to manual runs. For a function that accepts a `days` argument, for example, add `--parameters '{"days": 7}'` to set the default. Keep secrets out of parameters.
+
+For automated releases, supply `PREFECT_ADMIN_PASSWORD` from your secret store. Existing automation that supplies the full `PREFECT_API_AUTH_STRING` continues to work and takes precedence. The task defaults to `https://prefect.<INTERNAL_DOMAIN>/api`. Set `PREFECT_API_URL` to override it.
 
 ### Manage project dependencies
 
-For both pools, commit `pyproject.toml` and `uv.lock` at the project root. Omit both files to use only the runtime packages. For example, to add a dependency to a new project, run these commands in its repository.
+Both pools support project dependencies. To add a package, run these commands in your project. Skip `uv init` if the project already has a `pyproject.toml`.
 
 ```bash
 uv init --bare --python 3.14
 uv add --no-sync humanize
 git add pyproject.toml uv.lock
+git commit -m "feat: add humanize to the flow"
+git push
 ```
 
-Commit, push and [publish the project](#publish-a-project). For later changes, use `uv add` or `uv remove`, commit both files and republish. The cluster repository and shared images stay unchanged.
+[Republish the flow](#5-schedule-and-release-changes) to use the new commit. For later changes, use `uv add` or `uv remove` and commit both files. To use only the image packages, omit both files.
 
-After checkout, the Job checks the lock offline and installs the main dependencies into a temporary directory before importing the flow. A missing or stale lock fails the run. Use public PyPI packages with Python 3.14 compatible wheels. The installer verifies hashes, skips development groups and never builds the project or its dependencies. Keep flow code importable from the checkout. Git dependencies, local paths, custom indexes and source builds are unsupported.
+Each Job checks the lock offline and installs the main dependencies into its own temporary directory. It verifies hashes and accepts Python 3.14 compatible wheels from public PyPI. It skips development groups and does not build the project or its dependencies. Keep your code importable from the checkout. Git dependencies, local paths, custom indexes and source builds are unsupported.
 
-Prefect already runs in the same Python process. Keep dependencies compatible with the runtime, especially packages Prefect imports at startup. Each Job downloads its own wheels and shares the 2 GiB scratch limit with the checkout and flow. Review dependency changes alongside the code because imported packages have the flow's access to credentials.
+Prefect imports packages before loading your flow. Choose versions compatible with the shared runtime. Each Job downloads its own wheels and shares 2 GiB of scratch space with the checkout and flow. These dependencies apply only to the Job. A [model server](#serve-a-model) uses the packages in its own image.
 
-For clusters already running these workers, deploy the updated shared network policy and rebuild the selected runtime images once to include uv and the pull step. Republish existing deployments to enable the step. This applies to Prefect Jobs only. Model serving has its own environment.
+### Troubleshoot a release
 
-### Operate the pools
-
-Each module uses one worker and a pool concurrency limit of one. The [shared Job template](../apps/worker/job.yaml) and [worker](../src/data_science_cluster/prefect_worker.py) fixes the execution account, mounts, command and resources. Kustomize packages the template in a ConfigMap and updates the worker reference when the template changes. A template edit requires no image rebuild. Change module defaults in [flows](../clusters/modules/flows/flows.yaml) or [ml](../clusters/modules/ml/ml.yaml). The [shared run policy](../apps/worker/runs-networkpolicy.yaml) permits GitHub checkout and PyPI wheel downloads. Review additional external destinations once for the workloads that need them. The existing cluster network baseline still applies. Run accounts have no token automount or application RBAC grants.
-
-Turning a module off pauses its pool and active deployments and waits up to ten minutes for Jobs to finish. A timeout leaves the module installed. Retry off after the Jobs finish or use on to resume. Previously paused deployments stay paused. Leave the reserved `data-cluster-paused-<pool>` tags and `module_pause_*` Prefect variables intact during shutdown. Avoid submitting work during a transition. Review queued manual runs before resuming. The last module to stop removes the shared server. PostgreSQL retains deployments and history.
-
-The commands serialize changes with ConfigMap `prefect-module-operation` in `flux-system`. If an operator process is killed, inspect the ConfigMap and confirm no operation is running before deleting that stale lock. Rerun the interrupted command.
-
-Both module tests submit a built-in flow, reject an unexpected service account token and wait up to ten minutes for completion. They exercise the worker and mounted credentials. Use the example deployments to verify Git checkout. The publisher pins the Git commit, while the cluster currently uses mutable Zot image tags.
-
-Tekton builds images and runs infrastructure checks. Module tests and project releases go through Prefect. See [access policy](ACCESSPOLICY.md#prefect-workers-and-runs) for the division of permissions.
-
-## MLflow
-
-The ML module runs the MLflow server in namespace `mlflow`. The server records experiments and runs in PostgreSQL. It stores artifacts in SeaweedFS. The module serves each model you add in namespace `ml`.
-
-### Turn on the ML module
-
-```bash
-mise image-build flux-system prefect mlflow
-mise ml on
-mise ml test
-mise ui mlflow
-```
-
-`mise ml test` sends a check through `ml-kubernetes` to a Job in `ml-runs`. It expects HTTP 401 without a login. Using the non-admin trainer login, it writes and reads back an artifact and prints the run count in the `prefect-pool-check` experiment.
-
-### Sign in to MLflow
-
-Run `mise bao-shell --login` on the workstation. In the OpenBao shell, read the admin username and password.
-
-```bash
-bao kv get -field=admin-user secret/mlflow/admin
-bao kv get -field=admin-password secret/mlflow/admin
-```
-
-Use these credentials at `https://mlflow.<INTERNAL_DOMAIN>`, the address that `mise ui mlflow` opens.
-
-### Log a run from the cluster devcontainer
-
-Each new Bash shell in the [cluster devcontainer](INSTALLATION.md#use-the-cluster-devcontainer) is already logged in to MLflow at `https://mlflow.mlflow.svc.cluster.local:5000`. While the module is on, run this in the devcontainer to log a metric in the default experiment.
-
-```bash
-uv run python - <<'PY'
-import mlflow
-
-with mlflow.start_run():
-    mlflow.log_metric("accuracy", 0.9)
-PY
-```
-
-### Serve a model
-
-Each served model is one Flux Kustomization in `clusters/modules/ml/`, named `model-<name>.yaml`. It applies the shared template in [`apps/ml/model/`](../apps/ml/model/) with three values:
-
-| Value | Meaning |
+| Symptom | What to check |
 | --- | --- |
-| `MODEL_NAME` | The Deployment, Service and certificate name. The model answers at `https://<MODEL_NAME>.ml.svc.cluster.local:5000/invocations`. |
-| `MODEL_URI` | The local directory or registered model URI. |
-| `MODEL_IMAGE` | The image in Zot that runs it, without the registry host. |
+| mise cannot find `publish-flow` | Check that `$CLUSTER` points to the cluster checkout containing the updated `mise.toml`. In a new shell set it to the absolute path of that checkout. |
+| Certificate verification fails | Set `PREFECT_API_SSL_CERT_FILE` to the desktop CA installed by `mise workstation-trust`. On Ubuntu use `/usr/local/share/ca-certificates/data-science-cluster-desktop-ca.crt`. |
+| The publisher rejects the flow name | Another repository may own that deployment in the pool. Choose a unique name. `cluster-pool-check` is reserved for module tests. |
+| The run stays scheduled | Check the schedule time in UTC and the worker status. Each pool runs one Job at a time. |
+| Checkout fails | Check that `origin` is public and the commit printed by `git rev-parse HEAD` is on GitHub. |
+| Dependency installation fails | Check both files are regular files at the repository root. Run `uv lock --check`, update a stale lock with `uv lock`, and check wheel availability for Python 3.14. |
 
-Keep the Kustomization name and filename stem identical. Keep the `data-cluster/module: ml` label so `mise ml off` can remove the model even after its file is gone.
+## Serve a model
 
-Pods in `ml` and the cluster devcontainer can call a served model without an MLflow login. `mise ml on` turns on every model with the module, and `mise ml off` removes them.
+Use the ML module's worker for scheduled batch inference. For applications that send prediction requests over HTTPS, deploy a long-running model server. Each server needs **one Flux Kustomization in the cluster repository**. The examples use a model named `churn`.
 
-#### From the MLflow registry
+Choose where the model files come from.
 
-The [registry overlay](../apps/ml/registry/) downloads the model as `model-reader` before the server starts. The server receives read-only files and no MLflow credentials.
+| Source | Use it when | How to release a new version |
+| --- | --- | --- |
+| [MLflow registry](#from-the-mlflow-registry) | The shared `mlflow` image already contains the packages your model needs. | Move the `serving` alias and restart the Deployment. |
+| [Git repository](#from-a-git-repository) | The model needs its own packages or system libraries. | Build a new image tag, update `MODEL_IMAGE` and reapply the Kustomization. |
 
-Register the model in MLflow and give it the alias `serving`. Then add its Kustomization, here for a model named `churn`:
+### From the MLflow registry
+
+Register a saved MLflow model as `churn` and assign the alias `serving` to the version you want to deploy. The URI `models:/churn@serving` selects that version. The shared [MLflow image](../images/mlflow/Containerfile) includes the `mlflow` and `prefect` dependency groups. The server uses that environment directly.
+
+The [registry overlay](../apps/ml/registry/registry-deployment.yaml) separates downloading the model from serving predictions.
+
+1. At pod startup, the `download` init container reads the `model-reader` password from OpenBao through a CSI mount at `/login/password`. It downloads the selected version into a volume local to the pod and points `/models/current` at the downloaded directory.
+2. Once the download succeeds, the `model` container mounts `/models` read-only and serves predictions from `/models/current`. Only the downloader mounts `/login`. The serving process receives no MLflow password and uses its local copy for requests.
+
+In the cluster repository, save this file as `clusters/modules/ml/model-churn.yaml`.
 
 ```yaml
 apiVersion: kustomize.toolkit.fluxcd.io/v1
@@ -303,24 +285,97 @@ spec:
         name: cluster-config
 ```
 
-The `mlflow` image includes the `mlflow` and `prefect` dependency groups. A model that needs other packages comes from a git repository instead. Moving the `serving` alias to another version takes effect when the pod restarts: `kubectl rollout restart deployment/churn -n ml`.
+Keep the filename stem and `metadata.name` identical. The `data-cluster/module: ml` label lets `mise ml off` find the server even after you delete its file. Continue to [deploy and test the server](#deploy-and-test-the-server).
 
-#### From a git repository
+### From a Git repository
 
-The model's repository holds `images/<name>/Containerfile`. The image installs MLflow and the model's packages, and contains the MLflow model directory, for example at `/model`. Tag a release and [add the repository to the cluster](INSTALLATION.md#build-and-use-images) as a GitRepository with `ref.tag`. Run `mise image-build <repository> <name>` to push the image to Zot as `images/<repository>/<name>:<tag>`. Use `path: ./apps/ml/model` for this image. Set the following substitutions in its Kustomization.
+Start with the Kustomization above. Change `spec.path` to `./apps/ml/model` so the server loads the model from the image. The registry download step is omitted.
+
+1. In the model repository, add `images/churn/Containerfile`. Install MLflow and your model's dependencies and copy the saved MLflow model directory into `/model`. The directory must contain the `MLmodel` file.
+2. Tag and push a release. [Register the repository](INSTALLATION.md#build-and-use-images) in `flux-system` with that tag in `ref.tag`.
+3. In the cluster repository, run `mise image-build <repository> churn`. Replace `<repository>` with the GitRepository name.
+4. Set `spec.postBuild.substitute` in `model-churn.yaml` to the following values, replacing the repository and tag with the ones you built.
 
 ```yaml
-      MODEL_NAME: churn
-      MODEL_URI: /model
-      MODEL_IMAGE: images/<repository>/churn:<tag>
+MODEL_NAME: churn
+MODEL_URI: /model
+MODEL_IMAGE: images/<repository>/churn:<tag>
 ```
 
-A new release is a new tag in `MODEL_IMAGE`.
+### Deploy and test the server
 
-#### Resources
+From the **cluster repository**, run the following commands. Run `mise ml on` even if ML is already running. It applies the local files in `clusters/modules/ml/` and waits for Flux to reconcile them. It also enables every other model in that directory.
 
-Each model gets the `MODEL_*` requests and limits in `cpu-memory.yaml`. Set `MODEL_CPU_REQUEST`, `MODEL_CPU_LIMIT`, `MODEL_MEM_REQUEST` or `MODEL_MEM_LIMIT` under `substitute` to change them for one model.
+```bash
+mise ml on
+kubectl rollout status deployment/churn -n ml
+```
 
-### Turn off the ML module
+The model inherits its CPU and memory settings from [cpu-memory.yaml](../infrastructure/cluster-config/cpu-memory.yaml). To override them for one model, set `MODEL_CPU_REQUEST`, `MODEL_CPU_LIMIT`, `MODEL_MEM_REQUEST` or `MODEL_MEM_LIMIT` under `spec.postBuild.substitute`.
 
-`mise ml off` removes the training worker, tracking server and every served model. It keeps the experiments, runs and artifacts.
+The Service accepts requests from pods in `ml` and the [cluster devcontainer](INSTALLATION.md#use-the-cluster-devcontainer). Callers do not need an MLflow login. Run this health check **inside the cluster devcontainer** and look for HTTP 200.
+
+```bash
+curl --fail --silent --show-error --output /dev/null --write-out '%{http_code}\n' \
+  --cacert /etc/openbao-root-ca/ca.crt \
+  https://churn.ml.svc.cluster.local:5000/health
+```
+
+To verify a prediction, send a known input to `/invocations` and compare the response with the expected result. The following example assumes the model accepts a single numeric column called `tenure`. Adapt the column names and values to your model's input signature.
+
+```bash
+curl --fail-with-body --cacert /etc/openbao-root-ca/ca.crt \
+  --json '{"dataframe_records":[{"tenure":12}]}' \
+  https://churn.ml.svc.cluster.local:5000/invocations
+```
+
+If a registry deployment fails to start, run `kubectl logs -n ml deployment/churn -c download` from the workstation to check the download. If the download succeeded, inspect the server with `kubectl logs -n ml deployment/churn -c model`.
+
+### Update a served model
+
+For a registry model, moving the alias leaves running pods on their existing copy. After changing `serving`, replace the pods from the workstation and repeat the prediction check.
+
+```bash
+kubectl rollout restart deployment/churn -n ml
+kubectl rollout status deployment/churn -n ml
+```
+
+For a model packaged in an image, build the new tag, change `MODEL_IMAGE` and run `mise ml on` again.
+
+## Operate the pools
+
+### Stop and resume a module
+
+Run `mise flows off` or `mise ml off` from the cluster repository. The command pauses the pool and its active deployments, then waits up to ten minutes for Jobs to finish. Avoid submitting runs during the transition. If the wait times out, the module stays installed. Retry `off` after the Jobs finish or run `on` to resume.
+
+Stopping ML removes its worker, tracking server and all served models. Experiments, runs and artifacts persist. The last module to stop removes the shared Prefect server. PostgreSQL retains deployment definitions and history.
+
+Before restarting, review queued runs. Run `mise flows on` or `mise ml on` to restore the module. Deployments you had already paused stay paused. The commands use the reserved tag prefix `data-cluster-paused-` and Prefect variables named `module_pause_*` to track that state.
+
+If a module command was interrupted, check whether another operation is running before removing a stale `prefect-module-operation` ConfigMap in `flux-system`.
+
+### Change the Prefect password
+
+Run this procedure once to replace a generated password, or whenever you want to rotate the shared login. You can also set the password while both modules are off.
+
+1. If Prefect is running, pause its active work pools, wait for running Jobs to finish and avoid submitting runs during the change. Provisioning stops before changing the password if it finds an unfinished Job.
+2. In the cluster repository, run `mise provision --tags opentofu`. Enter your existing OpenBao root token, state passphrase and other service passwords. At **Prefect admin password**, enter a new password using printable ASCII characters. Save it in your password manager.
+3. Provisioning writes the new login to OpenBao, restarts the Prefect server and waits for it to become ready before restarting each installed worker. The API is briefly unavailable. If a rollout fails, fix the reported issue and repeat the command with the same password.
+4. Sign in again as `admin`, update any automation secrets and resume the pools you paused. Run `mise flows test` or `mise ml test` for each enabled module to check the new login.
+
+On later provisioning runs, enter the same password to keep it. You do not need to republish your flows.
+
+### Inspect a run
+
+The ETL worker runs in `flows` and creates Jobs in `flows-runs`. The ML worker runs in `ml` and creates Jobs in `ml-runs`. Kubernetes removes finished Jobs after ten minutes. Use the Prefect run logs for older runs.
+
+The [worker](../src/data_science_cluster/prefect_worker.py) supplies the module settings to the [shared Job template](../apps/worker/job.yaml). Kustomize delivers the template through a ConfigMap. Template changes take effect without rebuilding the worker image. The project commit is pinned, but the runtime image follows Zot's `latest` tag.
+
+Change module defaults in [flows](../clusters/modules/flows/flows.yaml) or [ml](../clusters/modules/ml/ml.yaml). The [shared policy](../apps/worker/runs-networkpolicy.yaml) allows GitHub checkout and PyPI downloads. Review additional destinations at the module level. Run accounts have no application RBAC grants and Kubernetes does not automatically mount a service account token.
+
+### Upgrade an existing installation
+
+1. Before replacing the old manifests, stop active modules using the commands from the installed revision. Retire project-specific `serve()` processes before enabling matching schedules in Prefect.
+2. Update the cluster checkout on each workstation. Apply the namespace, OpenBao role and network policy changes through [cluster provisioning](INSTALLATION.md).
+3. Rebuild the shared Prefect image and each runtime you use. Follow the [flows](#turn-on-the-flows-module) or [ML](#turn-on-the-ml-module) setup steps. If an existing MLflow server is still running, restart it after the trainer credential becomes available.
+4. [Republish existing projects](#publish-a-project) to enable locked dependency installation. Run each deployment manually to verify checkout and imports before restoring its schedule.

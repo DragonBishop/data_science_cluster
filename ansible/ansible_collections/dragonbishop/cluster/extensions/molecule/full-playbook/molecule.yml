@@ -8,6 +8,7 @@ ansible:
         - --extra-vars=opentofu_postgres_superuser_password={{ 'full-playbook-superuser' | hash('sha256') }}
         - --extra-vars=opentofu_grafana_admin_password={{ 'full-playbook-grafana' | hash('sha256') }}
         - --extra-vars=opentofu_seaweedfs_admin_password={{ 'full-playbook-seaweedfs' | hash('sha256') }}
+        - --extra-vars=opentofu_prefect_admin_password={{ 'full-playbook-prefect' | hash('sha256') }}
         - --extra-vars=opentofu_binary=${OPENTOFU_BINARY}
         - --extra-vars=workstation_trust_install=yes
 

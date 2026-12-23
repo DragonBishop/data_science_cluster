@@ -41,18 +41,13 @@ resource "vault_kv_secret_v2" "zot_push" {
   data_json_wo_version = 1
 }
 
-ephemeral "random_password" "prefect" {
-  length  = 32
-  special = false
-}
-
 resource "vault_kv_secret_v2" "prefect_auth" {
   mount = vault_mount.kv.path
   name  = "prefect/auth"
   data_json_wo = jsonencode({
-    auth-string = "admin:${ephemeral.random_password.prefect.result}"
+    auth-string = "admin:${var.prefect_admin_password}"
   })
-  data_json_wo_version = 1
+  data_json_wo_version = var.secrets_wo_version
 }
 
 ephemeral "random_password" "mlflow_admin" {
