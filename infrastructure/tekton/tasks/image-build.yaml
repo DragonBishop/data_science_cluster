@@ -13,6 +13,7 @@ spec:
       type: string
   workspaces:
     - name: source
+      readOnly: true
   results:
     - name: image
       description: The pushed image, as workloads pull it

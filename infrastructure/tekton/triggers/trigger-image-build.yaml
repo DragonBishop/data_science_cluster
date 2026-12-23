@@ -56,13 +56,16 @@ spec:
               podTemplate:
                 hostUsers: false
                 affinity:
-                  # Images build one at a time
                   podAntiAffinity:
                     requiredDuringSchedulingIgnoredDuringExecution:
                       - topologyKey: kubernetes.io/hostname
-                        labelSelector:
+                        matchLabelKeys: [tekton.dev/pipelineTask]
+                        labelSelector: &image-build
                           matchLabels:
                             tekton.dev/pipeline: image-build
+                      - topologyKey: kubernetes.io/hostname
+                        mismatchLabelKeys: [tekton.dev/pipelineRun]
+                        labelSelector: *image-build
                 securityContext:
                   fsGroup: 1000
             workspaces:

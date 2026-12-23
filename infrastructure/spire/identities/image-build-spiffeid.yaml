@@ -15,6 +15,6 @@ spec:
     matchLabels:
       tekton.dev/pipeline: image-build
     matchExpressions:
-      - key: tekton.dev/pipelineTask
+      - key: tekton.dev/task
         operator: In
-        values: [fetch-artifact, build]
+        values: [fetch-artifact, image-build]

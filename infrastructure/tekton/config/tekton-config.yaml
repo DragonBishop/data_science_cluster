@@ -59,6 +59,14 @@ spec:
               spec:
                 containers:
                   - name: webhook
+                    readinessProbe:
+                      httpGet:
+                        path: /readiness
+                        port: probes
+                      initialDelaySeconds: 1
+                      periodSeconds: 2
+                      timeoutSeconds: 2
+                      failureThreshold: 15
                     resources:
                       requests:
                         cpu: ${TEKTON_PIPELINES_WEBHOOK_CPU_REQUEST}

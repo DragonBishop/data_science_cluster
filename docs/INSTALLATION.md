@@ -422,7 +422,7 @@ Workloads pull images through Zot. Start an image's first build yourself:
 mise image-build flux-system prefect flows mlflow
 ```
 
-This builds the images `prefect`, `flows` and `mlflow` from this repository. Without image names, the command builds every image in the repository. Images build one at a time, and the command skips unchanged images that Zot already has.
+This builds the images `prefect`, `flows` and `mlflow` from this repository. Without image names, the command builds every image in the repository. The planner skips unchanged images already in Zot. Manual and Flux-triggered runs can build two images at a time on the node. Additional images wait for a build slot. A scheduling event about pod anti-affinity is expected while a slot is occupied.
 
 | Build this image | Before you |
 | --- | --- |

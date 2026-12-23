@@ -30,12 +30,17 @@ def source_workspace():
 
 
 def image_build_pod():
-    """Return the pod settings that let Buildah run and build one image at a time."""
-    other_builds = {
+    """Allow one pod per pipeline task and keep separate runs apart."""
+    builds = {
         "topologyKey": "kubernetes.io/hostname",
         "labelSelector": {"matchLabels": {"tekton.dev/pipeline": "image-build"}},
     }
-    avoid = {"requiredDuringSchedulingIgnoredDuringExecution": [other_builds]}
+    avoid = {
+        "requiredDuringSchedulingIgnoredDuringExecution": [
+            {**builds, "matchLabelKeys": ["tekton.dev/pipelineTask"]},
+            {**builds, "mismatchLabelKeys": ["tekton.dev/pipelineRun"]},
+        ]
+    }
     return {
         "hostUsers": False,
         "securityContext": {"fsGroup": 1000},

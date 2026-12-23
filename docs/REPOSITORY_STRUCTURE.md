@@ -756,7 +756,7 @@
     * **`flux-controllers-spiffeid.yaml`**: ClusterSPIFFEID `flux-controllers`, which gives the Flux controllers their identities. The `spire` Ansible role also applies it.
     * **`metrics-targets-spiffeid.yaml`**: ClusterSPIFFEID `metrics-targets`, which gives every pod labelled `data-cluster/metrics-tls: "true"` an SVID with DNS name `<namespace>.metrics.spiffe`, the name Prometheus verifies.
     * **`prometheus-spiffeid.yaml`**: ClusterSPIFFEID `prometheus`, the identity Prometheus presents to metrics targets.
-    * **`image-build-spiffeid.yaml`**: ClusterSPIFFEID `image-build`, the SVID of `image-build`'s `fetch-artifact` and `build` pods, with DNS name `image-build.tekton-ci.spiffe` as the CN OpenBao's cert login requires.
+    * **`image-build-spiffeid.yaml`**: ClusterSPIFFEID `image-build`, the SVID of `image-build`'s `fetch-artifact`, `build` and `build-parallel` pods, with DNS name `image-build.tekton-ci.spiffe` as the CN OpenBao's cert login requires.
   * **`security/`**: The namespace's network policy.
     * **`spire-networkpolicy.yaml`**: `spire`'s policy file. It admits Prometheus to the server's metrics on 9988 and denies every source, the host included, on the controller-manager's plaintext metrics port 8082.
 
@@ -824,7 +824,7 @@
       * **`core-test-rbac.yaml`**: ServiceAccount `core-test`, ClusterRoleBinding `core-test-view`, ClusterRole and binding `core-test-tetragon`, Role and RoleBinding `core-test-role` in `tekton-ci` (probe pods + self-token) and in `databases` (token for `databases-openbao-auth`).
     * **`image-build/`**: The `image-build` Pipeline, its RBAC and Buildah's configuration.
       * **`image-build-config.yaml`**: ConfigMap `image-build-config`: spiffe-helper's one-shot config, and Buildah's `storage.conf` (the `vfs` driver) and `registries.conf` (base images through Zot's pull-through cache).
-      * **`image-build-pipeline.yaml`**: Downloads the GitRepository's artifact with `fetch-artifact`, selects the named images, or all of them, to build or promote in Zot (`images/<name>` and the cluster devcontainer at the tag `image_tag.py` prints for `flux-system`, `images/<repository>/<name>` at `ref.tag` for any other GitRepository), and runs the `image-build` Task once per planned image.
+      * **`image-build-pipeline.yaml`**: Downloads the GitRepository's artifact with `fetch-artifact`, selects the named images, or all of them, to build or promote in Zot (`images/<name>` and the cluster devcontainer at the tag `image_tag.py` prints for `flux-system`, `images/<repository>/<name>` at `ref.tag` for any other GitRepository), and divides the remaining images between `build` and `build-parallel`. Both use the same `image-build` Task and mount the source read-only.
       * **`image-build-rbac.yaml`**: ServiceAccount `image-build` and ClusterRole `image-build-view`, which lets `fetch-artifact` and the plan read GitRepositories.
   * **`tasks/`**: The Tasks that Pipelines share, applied into `tekton-ci` by the `pipelines/` kustomization.
     * **`ca-bundles.yaml`**: Checks every labelled namespace's CA ConfigMaps and the OpenBao, SeaweedFS and Postgres certificates against them, one check per step.

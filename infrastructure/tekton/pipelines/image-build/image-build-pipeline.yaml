@@ -53,7 +53,8 @@ spec:
           - name: source
         results:
           - name: images
-            description: The images to build, each <name>|<tag>|<file>|<repo-ref>|<repo-sha>|<action>
+            type: array
+          - name: parallel-images
             type: array
         volumes:
           - name: plan
@@ -157,22 +158,38 @@ spec:
               done < /plan/images
 
           - name: write-results
+            workingDir: /plan
+            args: ["$(results.images.path)", "$(results.parallel-images.path)"]
             script: |
-              #!/usr/bin/env bash
-              set -eu
-              jq --raw-input --slurp 'split("\n")[:-1]' /plan/missing > "$(results.images.path)"
+              #!/usr/bin/env python3
+              import json
+              import sys
+              from pathlib import Path
 
-    # Tekton skips this when images is empty
+              images = list(dict.fromkeys(Path("missing").read_text().splitlines()))
+              first, second = map(Path, sys.argv[1:])
+              first.write_text(json.dumps(images[::2]))
+              second.write_text(json.dumps(images[1::2]))
+
     - name: build
-      taskRef:
+      taskRef: &builder
         name: image-build
-      params:
+      params: &build-params
         - name: repository
           value: $(params.repository)
+      workspaces: &build-source
+        - name: source
+          workspace: source
       matrix:
         params:
           - name: image
             value: $(tasks.plan.results.images[*])
-      workspaces:
-        - name: source
-          workspace: source
+
+    - name: build-parallel
+      taskRef: *builder
+      params: *build-params
+      workspaces: *build-source
+      matrix:
+        params:
+          - name: image
+            value: $(tasks.plan.results.parallel-images[*])

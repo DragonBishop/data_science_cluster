@@ -26,11 +26,10 @@ metadata:
   name: image-build
   namespace: tekton-ci
 spec:
-  # image-build's build pod
   endpointSelector:
     matchLabels:
       tekton.dev/pipeline: image-build
-      tekton.dev/pipelineTask: build
+      tekton.dev/task: image-build
   egress:
     - toFQDNs:
         - matchName: "pypi.org"

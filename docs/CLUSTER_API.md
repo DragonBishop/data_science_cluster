@@ -330,7 +330,7 @@ Pod-targeted tasks require the workload to be running. PostgreSQL tasks select t
 
 ### Tekton commands and permissions
 
-The `core-test` and `image-build` tasks create PipelineRuns with their matching service accounts. `core-test` leaves its `revision` parameter empty, so the Pipeline tests the revision stored by Flux. Its [Tetragon check](VERIFICATION.md#verify-tetragon) verifies that a single test read reaches Loki and triggers an informational Prometheus alert. `image-build <repository> [image...]` passes the repository and image names, creates a 1 GiB `ReadWriteOnce` source workspace, and sets `hostUsers: false` with `fsGroup: 1000` on its task pods. Both tasks wait up to two hours for the PipelineRun to finish, print task pod logs, and return a failure status when the run does not succeed.
+The `core-test` and `image-build` tasks create PipelineRuns with their matching service accounts. `core-test` leaves its `revision` parameter empty, so the Pipeline tests the revision stored by Flux. Its [Tetragon check](VERIFICATION.md#verify-tetragon) verifies that a single test read reaches Loki and triggers an informational Prometheus alert. `image-build <repository> [image...]` passes the repository and image names, creates a 1 GiB `ReadWriteOnce` source workspace, and sets `hostUsers: false` with `fsGroup: 1000` on its task pods. The CLI and Flux trigger allow two images to build concurrently on a node. Pod anti-affinity keeps those builds within one PipelineRun. Both tasks wait up to two hours for the PipelineRun to finish, print task pod logs, and return a failure status when the run does not succeed.
 
 The devcontainer service account has read-only access to Tekton objects and run pod logs. Inspect runs directly with `kubectl`:
 

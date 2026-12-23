@@ -77,6 +77,14 @@ Start with `mise snapshot` for cluster health. The [Cluster API Reference](CLUST
 
 ## Deploy and Reconcile
 
+* **Tekton reports `no endpoints available` for `config.webhook.pipeline.tekton.dev`**
+  * After K3s starts, the API can receive ConfigMap updates before the Pipelines webhook passes its readiness probe. Admission stays closed until a webhook endpoint is ready.
+  * Check `kubectl -n tekton-pipelines get endpointslice -l kubernetes.io/service-name=tekton-pipelines-webhook` and `kubectl -n tekton-pipelines rollout status deployment/tekton-pipelines-webhook`. Once the webhook is ready, confirm `flux get kustomization tekton-config` reports `Ready`. Retry any failed manual update.
+  * If errors continue after startup, check `kubectl -n tekton-pipelines describe deployment tekton-pipelines-webhook` and the webhook logs. A `SuccessfulRescale` event followed by pod termination is normal when CPU demand falls.
+
+* **Image builds wait with `didn't match pod anti-affinity rules`**
+  * Run `kubectl -n tekton-ci get pods -l tekton.dev/pipeline=image-build -L tekton.dev/pipelineRun,tekton.dev/pipelineTask`. The node can run one `build` and one `build-parallel` pod from the same run. A waiting image can start when the previous pod for its task finishes.
+
 * **`mise x -- flux reconcile helmrelease cilium` reports `RetriesExceeded` / `Stalled` and does nothing**
   * **What's happening:** After enough failed upgrade attempts, `helm-controller` hits its retry budget and marks the release `Stalled` with a **terminal** error. A plain reconcile re-checks that exhausted state and fails at once, without a new upgrade attempt.
 

@@ -297,22 +297,28 @@ def test_policies_name_existing_objects(
 def test_policies_name_existing_pipeline_tasks(
     manifests: list[dict], namespace_policies: list[dict]
 ):
-    """Every Pipeline task a policy names belongs to the Pipeline it names."""
+    """Check pipeline task names and referenced Tasks in network and identity policies."""
     cluster_policies = [
-        d for d in manifests if d["kind"] == "CiliumClusterwideNetworkPolicy"
+        d
+        for d in manifests
+        if d["kind"] in {"CiliumClusterwideNetworkPolicy", "ClusterSPIFFEID"}
     ]
     named = {
-        (pipeline, task)
+        (pipeline, key, task)
         for selector in selectors_in(cluster_policies + namespace_policies)
         for pipeline in label_values(selector, "tekton.dev/pipeline")
-        for task in label_values(selector, "tekton.dev/pipelineTask")
+        for key in ("tekton.dev/pipelineTask", "tekton.dev/task")
+        for task in label_values(selector, key)
     }
-    existing = {
-        (pipeline["metadata"]["name"], task["name"])
-        for pipeline in manifests
-        if pipeline["kind"] == "Pipeline"
-        for task in pipeline["spec"]["tasks"]
-    }
+    existing = set()
+    for pipeline in manifests:
+        if pipeline["kind"] != "Pipeline":
+            continue
+        name = pipeline["metadata"]["name"]
+        for task in pipeline["spec"]["tasks"]:
+            existing.add((name, "tekton.dev/pipelineTask", task["name"]))
+            if "taskRef" in task:
+                existing.add((name, "tekton.dev/task", task["taskRef"]["name"]))
     assert named <= existing
 
 
