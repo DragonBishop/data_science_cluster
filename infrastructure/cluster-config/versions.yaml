@@ -6,7 +6,7 @@ metadata:
   namespace: flux-system
 data:
   # renovate: datasource=helm depName=alloy registryUrl=https://grafana.github.io/helm-charts
-  ALLOY_VERSION: "1.16.1"
+  ALLOY_VERSION: "1.17.0"
   # renovate: datasource=pypi depName=bandit
   BANDIT_VERSION: "1.9.4"
   # renovate: datasource=helm depName=plugin-barman-cloud registryUrl=https://cloudnative-pg.github.io/charts
@@ -26,11 +26,11 @@ data:
   # renovate: datasource=github-releases depName=k3s-io/k3s
   K3S_VERSION: "v1.37.3+k3s1"
   # renovate: datasource=helm depName=kube-prometheus-stack registryUrl=https://prometheus-community.github.io/helm-charts
-  KUBE_PROMETHEUS_STACK_VERSION: "96.2.1"
+  KUBE_PROMETHEUS_STACK_VERSION: "96.3.0"
   # renovate: datasource=github-releases depName=kubernetes/kubernetes
   KUBECTL_VERSION: "v1.37.4"
   # renovate: datasource=docker depName=alpine/k8s
-  ALPINE_K8S_VERSION: "1.37.3"
+  ALPINE_K8S_VERSION: "1.37.4"
   # renovate: datasource=helm depName=loki registryUrl=https://grafana.github.io/helm-charts
   LOKI_VERSION: "7.7.0"
   # renovate: datasource=docker depName=openbao/openbao
@@ -53,7 +53,7 @@ data:
   # renovate: datasource=docker depName=python
   PYTHON_IMAGE_TAG: "3.14.11-slim"
   # renovate: datasource=helm depName=seaweedfs registryUrl=https://seaweedfs.github.io/seaweedfs/helm
-  SEAWEEDFS_VERSION: "4.57.0"
+  SEAWEEDFS_VERSION: "4.58.0"
   # renovate: datasource=helm depName=secrets-store-csi-driver registryUrl=https://kubernetes-sigs.github.io/secrets-store-csi-driver/charts
   SECRETS_STORE_CSI_DRIVER_VERSION: "1.6.2"
   # renovate: datasource=docker depName=ghcr.io/spiffe/spiffe-helper
@@ -71,4 +71,4 @@ data:
   # renovate: datasource=docker depName=aquasec/trivy
   TRIVY_VERSION: "0.77.0"
   # renovate: datasource=helm depName=zot registryUrl=https://zotregistry.dev/helm-charts
-  ZOT_VERSION: "0.2.0"
+  ZOT_VERSION: "0.2.2"

@@ -12,7 +12,7 @@ lockfile_platforms = ["linux-x64"]
 "github:ovh/okms-cli" = "0.6.0"
 "aqua:fluxcd/flux2" = "2.10.2"
 "github:cloudnative-pg/cloudnative-pg" = { version = "1.31.0", asset_pattern = "kubectl-cnpg_*_linux_x86_64.tar.gz" }
-"github:seaweedfs/seaweedfs" = "4.57"
+"github:seaweedfs/seaweedfs" = "4.58"
 
 [env]
 ALERTMANAGER_HOST_PATH = "{{ vars.ALERTMANAGER_HOST_PATH }}"
