@@ -33,30 +33,21 @@ postprocessors = [
 offline = true
 
 [git]
-# Removes the padding in Renovate's tables
 commit_preprocessors = [
     # For title-only lock refreshes, supply the rows Renovate normally writes.
     { pattern = '^build\(deps\): lock file maintenance$', replace_command = '''
 cat
 printf '\n\n| datasource | package | from | to |\n'
-for file in uv.lock mise.lock; do
-    {
-        git show "$COMMIT_SHA^:$file"
-        echo '---'
-        git show "$COMMIT_SHA:$file"
-    } | awk -F'"' -v file="$file" '
-        /^---$/         { current = 1 }
-        /^name = "/     { name = $2 }
-        /^\[\[tools\./  { name = $2 }
-        /^version = "/ && name {
-            if (!current) old[name] = $2
-            else if (name in old && old[name] != $2)
-                printf "| %s | %s | %s | %s |\n", file, name, old[name], $2
-            name = ""
-        }
-    '
-done
+git diff -U1 "$COMMIT_SHA^" "$COMMIT_SHA" -- uv.lock mise.lock | awk -F'"' '
+    /^@@/ { name = old = "" }
+    /^ (name = "|\[\[tools\.)/ { name = $2; old = "" }
+    /^-version = "/ { old = $2 }
+    /^\+version = "/ && name && old {
+        printf "| lock | %s | %s | %s |\n", name, old, $2
+    }
+'
 ''' },
+    # Remove padding in Renovate tables.
     { pattern = ' +\|', replace = " |" },
 ]
 # <!-- N --> sorts the sections
