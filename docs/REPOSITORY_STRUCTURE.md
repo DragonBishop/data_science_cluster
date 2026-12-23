@@ -828,7 +828,7 @@
       * **`image-build-rbac.yaml`**: ServiceAccount `image-build` and ClusterRole `image-build-view`, which lets `fetch-artifact` and the plan read GitRepositories.
   * **`tasks/`**: The Tasks that Pipelines share, applied into `tekton-ci` by the `pipelines/` kustomization.
     * **`ca-bundles.yaml`**: Checks every labelled namespace's CA ConfigMaps and the OpenBao, SeaweedFS and Postgres certificates against them, one check per step.
-    * **`client-login.yaml`**: Logs in the way the data-science client does. It issues a token for ServiceAccount `databases-openbao-auth`, logs in to OpenBao's Kubernetes auth as `databases-role`, reads one PostgreSQL login from `database/creds/ds-app-role` and connects with it over `verify-full`. It checks that OpenBao refuses the same login from ServiceAccount `core-test` and that PostgreSQL refuses a connection without TLS, even for `postgres`.
+    * **`client-login.yaml`** checks Kubernetes authentication, temporary PostgreSQL access over TLS, denial of the Prefect secret and revocation of the OpenBao token and database login. See [OpenBao access and revocation](VERIFICATION.md#openbao-access-and-revocation).
     * **`delete-probes.yaml`**: Deletes every `core-test/probe` pod in `tekton-ci`.
     * **`fetch-artifact.yaml`**: Downloads a GitRepository's stored artifact from source-controller over SPIFFE mTLS with the pod's SVID, checks the server's `flux-system.metrics.spiffe` name and the artifact's digest, and unpacks it into the `source` workspace.
     * **`fetch-source.yaml`**: Reads a GitRepository's URL and the given Flux revision (or the GitRepository's stored one when none is given) and clones that commit into the `source` workspace with the `git-clone` StepAction, which the git resolver fetches from `tektoncd-catalog/git-clone`. It returns the revision.
@@ -915,7 +915,7 @@
   * **`bats/uninstall-storage.bats`**: Answers `uninstall-cluster.sh`'s storage prompts in a simulated terminal. It checks that only the storage answered with `y` is deleted, and that an early end, a failed k3s uninstall, an overlapping path or a symlink keeps all of it.
   * **`prometheus/backups.yaml`**: Tests missing and stale backups and recovery on the primary.
   * **`prometheus/tetragon.yaml`** tests first-event alerting, expiry, expected reads, canary isolation, shell exceptions and reduced policy coverage.
-  * **`opentofu/openbao.tftest.hcl`**: Mocked-provider tests of `terraform/openbao`'s roles, policies, TTLs and PKI generations, run by `tofu test` in the `opentofu-unit` job.
+  * **`opentofu/openbao.tftest.hcl`** uses mocked providers to check Kubernetes identities, policy paths and capabilities, database grants, bucket permissions, lease durations, PKI generations and write-only credential versions. The [live checks](VERIFICATION.md#openbao-access-and-revocation) cover stored administrator logins and enforcement for the database client.
   * `opentofu/prefect.tftest.hcl` exercises the Ansible password and rollout tasks through a test-only module. It uses simulated OpenBao responses and Kubernetes modules. From `terraform/openbao`, run `tofu init -backend=false -test-directory=../../tests/opentofu` followed by `tofu test -test-directory=../../tests/opentofu`.
   * **`python/conftest.py`**: Adds `.venv/bin` to `PATH` and stops if `kubectl` or `ansible-playbook` is missing.
   * **`python/test_cluster_config.py`**: Checks that `cluster_config.py` reads the values `kubectl kustomize` renders for Flux, and that it picks the shared collections folder when it exists.

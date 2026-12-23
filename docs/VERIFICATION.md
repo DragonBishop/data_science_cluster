@@ -10,6 +10,7 @@
   * [Database Extensions](#database-extensions)
   * [Database Ownership](#database-ownership)
   * [PgBouncer Pooler](#pgbouncer-pooler)
+  * [OpenBao access and revocation](#openbao-access-and-revocation)
   * [Gateway TCPRoute Binding](#gateway-tcproute-binding)
   * [Restored Schemas (if migrating data)](#restored-schemas-if-migrating-data)
 * [Verify Gateway Routing](#verify-gateway-routing)
@@ -83,6 +84,20 @@ kubectl -n observability rollout status deployment/kube-prometheus-stack-grafana
 The deployments should report successful rollouts. Grafana's health check verifies its database through the session pool. The `pooler-login` step in the `core-test` pipeline's `client-login` task queries the transaction pool using the short Service DNS name that Cluster Connect plans to use, a temporary OpenBao login, and full TLS hostname verification. The query should return `app_readwrite`. To run it from an application pod, follow [Connecting through PgBouncer](ACCESSPOLICY.md#connecting-through-pgbouncer).
 
 Confirm that the PostgreSQL replicas are streaming after the first reconciliation, when CloudNativePG switches replication to its managed client CA.
+
+### OpenBao access and revocation
+
+`mise core-test` runs the `client-login` Task in `tekton-ci`. It uses the existing Kubernetes permissions of the `core-test` ServiceAccount. It needs no OpenBao administrator token.
+
+1. The Task requests a Kubernetes token for `databases/databases-openbao-auth` and exchanges it for an OpenBao token under `databases-role`. It uses that token to obtain a temporary PostgreSQL login from `database/creds/ds-app-role`.
+2. The login must work both directly and through PgBouncer with TLS hostname verification. The pooled query must return `app_readwrite`.
+3. In `check-access-and-revoke`, reading `secret/data/prefect/auth` must return HTTP 403. The Task immediately looks up its own token and expects HTTP 200 to confirm the token was valid during the denied read. It discards both response bodies.
+4. The Task revokes its own OpenBao token and expects HTTP 204. Looking up the revoked token must now return HTTP 403.
+5. In `revoked-login-refused`, the Task retries a fresh connection directly to PostgreSQL up to 15 times, waiting two seconds between attempts. Only a password authentication failure confirms rejection. A network or TLS error fails the check.
+
+The Task also checks that OpenBao rejects the `tekton-ci/core-test` identity for `databases-role` and that PostgreSQL refuses an unencrypted connection. The revocation check covers new direct connections. It leaves existing sessions and pooled connections untested after revocation.
+
+The other checks cover different parts of provisioning. The OpenTofu tests use mocked providers to check role bindings, policy grants, lease durations and credential versions. Write-only password values are unavailable to those assertions. The `full-playbook` Molecule scenario reads the Grafana, SeaweedFS and Prefect logins from OpenBao and compares them with the supplied values before and after trust rotation. Ansible suppresses the credential output.
 
 ### Gateway TCPRoute Binding
 

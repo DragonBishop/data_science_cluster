@@ -258,6 +258,30 @@
         that: live_openbao_roots | length == 1
         fail_msg: "openbao-root-cas holds {{ live_openbao_roots | length }} roots"
 
+    - name: Check the administrator logins stored in OpenBao
+      vars:
+        expected_logins:
+          grafana/admin:
+            admin-user: admin
+            admin-password: "{{ opentofu_grafana_admin_password }}"
+          seaweedfs/admin:
+            admin-user: admin
+            admin-password: "{{ opentofu_seaweedfs_admin_password }}"
+          prefect/auth:
+            auth-string: "admin:{{ opentofu_prefect_admin_password }}"
+      ansible.builtin.uri:
+        url: "https://127.0.0.1:8210/v1/secret/data/{{ item }}"
+        ca_path: "{{ openbao_local_dir }}/certs/openbao-internal-ca.crt"
+        headers:
+          X-Vault-Token: "{{ openbao_root_token }}"
+        follow_redirects: none
+        use_proxy: false
+        use_netrc: false
+      loop: "{{ expected_logins.keys() | list }}"
+      register: stored_login
+      failed_when: stored_login.status != 200 or stored_login.json.data.data != expected_logins[item]
+      no_log: true
+
     - name: List the issuers each PKI mount keeps
       ansible.builtin.uri:
         url: "https://localhost:8210/v1/{{ item.key }}/issuers?list=true"

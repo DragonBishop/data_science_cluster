@@ -43,19 +43,21 @@ spec:
         response=$(curl --silent --show-error --fail --cacert /ca/openbao/ca.crt \
           --json "{\"role\": \"databases-role\", \"jwt\": \"$(< /login/token)\"}" \
           "$OPENBAO_URL/auth/kubernetes/login")
-        jq --raw-output .auth.client_token <<< "$response" > /login/openbao-token
+        jq -er '.auth.client_token | select(length > 0) | "X-Vault-Token: " + .' <<< "$response" > /login/header
     - name: read-database-login
       script: |
         #!/usr/bin/env bash
         set -eu
         response=$(curl --silent --show-error --fail --cacert /ca/openbao/ca.crt \
-          --header "X-Vault-Token: $(< /login/openbao-token)" \
+          --header @/login/header \
           "$OPENBAO_URL/database/creds/ds-app-role")
-        jq --raw-output .data.username <<< "$response" > /login/username
-        jq --raw-output .data.password <<< "$response" > /login/password
+        jq -er .data.username <<< "$response" > /login/username
+        jq -er .data.password <<< "$response" > /login/password
     - name: database-login
       image: ghcr.io/cloudnative-pg/postgresql:${POSTGRES_IMAGE_TAG}
-      env:
+      env: &directDatabase
+        - name: PGCONNECT_TIMEOUT
+          value: "5"
         - name: PGHOST
           value: postgres-cluster-rw.databases.svc.cluster.local
         - name: PGDATABASE
@@ -88,6 +90,47 @@ spec:
           --no-password --no-psqlrc --tuples-only --no-align --set ON_ERROR_STOP=1 \
           --command 'SELECT current_user')
         [[ $role == app_readwrite ]]
+    - name: check-access-and-revoke
+      script: |
+        #!/usr/bin/env bash
+        set -eu
+        status() {
+          curl --silent --show-error --cacert /ca/openbao/ca.crt --header @/login/header \
+            --output /dev/null --write-out '%{http_code}' --request "$1" "$OPENBAO_URL/$2"
+        }
+        expect_status() {
+          if [[ $1 != "$2" ]]; then
+            echo "$3 returned HTTP $1, expected $2" >&2
+            exit 1
+          fi
+        }
+        prefect_status=$(status GET secret/data/prefect/auth)
+        token_status=$(status GET auth/token/lookup-self)
+        revoke_status=$(status POST auth/token/revoke-self)
+        expect_status "$revoke_status" 204 "Token revocation"
+        expect_status "$token_status" 200 "Token lookup before revocation"
+        expect_status "$prefect_status" 403 "Prefect secret read"
+        revoked_status=$(status GET auth/token/lookup-self)
+        expect_status "$revoked_status" 403 "Token lookup after revocation"
+    - name: revoked-login-refused
+      image: ghcr.io/cloudnative-pg/postgresql:${POSTGRES_IMAGE_TAG}
+      env: *directDatabase
+      script: |
+        #!/usr/bin/env bash
+        set -eu
+        export PGUSER PGPASSWORD LC_ALL=C
+        PGUSER=$(< /login/username)
+        PGPASSWORD=$(< /login/password)
+        for _ in {1..15}; do
+          if ! output=$(psql --no-password --no-psqlrc --command 'SELECT 1' 2>&1); then
+            [[ $output == *"password authentication failed"* ]] && exit 0
+            echo "PostgreSQL failed without rejecting the revoked password" >&2
+            exit 1
+          fi
+          sleep 2
+        done
+        echo "PostgreSQL still accepts the revoked login" >&2
+        exit 1
     - name: wrong-account-refused
       script: |
         #!/usr/bin/env bash
@@ -96,7 +139,6 @@ spec:
         output=$(curl --silent --show-error --cacert /ca/openbao/ca.crt \
           --json "{\"role\": \"databases-role\", \"jwt\": \"$token\"}" \
           "$OPENBAO_URL/auth/kubernetes/login")
-        echo "$output"
         [[ $output == *"service account name not authorized"* ]]
     - name: no-tls-refused
       image: ghcr.io/cloudnative-pg/postgresql:${POSTGRES_IMAGE_TAG}
