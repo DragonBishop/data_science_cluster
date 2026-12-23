@@ -90,3 +90,32 @@ def test_stale_lock_stops_before_install(tmp_path):
     with pytest.raises(subprocess.CalledProcessError) as error:
         install(tmp_path)
     assert "export" in error.value.cmd
+
+
+def test_template_project(tmp_path, monkeypatch):
+    project = tmp_path / "checkout"
+    src = project / "src"
+    src.mkdir(parents=True)
+    (src / "worker_example.py").write_text("value = 42")
+    (project / "pyproject.toml").write_text(
+        '[project]\nname="worker-example"\nversion="1"\nrequires-python=">=3.14"\n'
+        '[build-system]\nrequires=["hatchling"]\nbuild-backend="hatchling.build"\n'
+        '[tool.uv]\nexclude-newer="7 days"\n'
+    )
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr("tempfile.tempdir", str(tmp_path))
+    monkeypatch.setattr(sys, "path", sys.path.copy())
+    monkeypatch.setenv("PYTHONPATH", "")
+    monkeypatch.setenv("PATH", os.environ["PATH"])
+    subprocess.run(
+        ["uv", "lock", "--offline", "--no-cache", "--python", sys.executable],
+        cwd=project,
+        check=True,
+    )
+    install("checkout")
+    monkeypatch.chdir(project)
+    assert str(src) in sys.path
+    subprocess.run(
+        [sys.executable, "-c", "from worker_example import value; assert value == 42"],
+        check=True,
+    )

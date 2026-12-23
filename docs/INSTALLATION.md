@@ -223,6 +223,8 @@ Your copy's GitHub Actions workflows use GitHub Apps too. Each workflow reads it
 
 Renovate runs as Mend's hosted Renovate App. Install it from <https://github.com/apps/renovate> on your copy. It reads `.github/renovate.json`, and Mend holds the App's private key.
 
+Renovate’s native managers update `mise.lock` and `uv.lock` with their corresponding pins and share the monthly lockfile maintenance schedule. Keep `mise.toml` out of the regex manager. For local changes, run `mise lock` or `uv lock` and stage the updated lockfile. The commit hooks refresh the affected file, and CI checks both. Use `mise update` to upgrade Python packages and refresh both lockfiles.
+
 [Semgrep](https://semgrep.dev/docs/) runs as Semgrep's hosted App. Sign in at <https://semgrep.dev> with GitHub and add your copy, which installs the App on it. The `semgrep ci` job in `semgrep.yml` sends its findings to Semgrep with `SEMGREP_APP_TOKEN`.
 
 ### Host Firewall Configuration

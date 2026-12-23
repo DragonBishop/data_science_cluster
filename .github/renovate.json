@@ -107,8 +107,7 @@
         ".github/workflows/lint.yml",
         "infrastructure/cluster-config/versions.yaml",
         "clusters/local/flux-system/kustomization.yaml",
-        "README.md",
-        "mise.toml"
+        "README.md"
       ],
       "matchStrings": [
         "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)(?: registryUrl=(?<registryUrl>\\S+))?(?: extractVersion=(?<extractVersion>\\S+))?\\n[^\\n]*?(?<currentValue>v?\\d+\\.\\d+[^\\s\"@/]*)(?:@(?<currentDigest>sha256:[a-f0-9]+))?",

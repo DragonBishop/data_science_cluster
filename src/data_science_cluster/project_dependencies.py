@@ -23,7 +23,7 @@ def validate_sources(path):
 
 
 def install(directory):
-    project = Path(directory)
+    project = Path(directory).resolve()
     files = [project / name for name in MANIFESTS]
     if not any(path.exists() or path.is_symlink() for path in files):
         return
@@ -36,6 +36,12 @@ def install(directory):
         for path in files:
             (work / path.name).write_bytes(path.read_bytes())
         validate_sources(work / "uv.lock")
+
+        # Preserve only the lock cutoff under --no-config.
+        with (work / "pyproject.toml").open("rb") as stream:
+            settings = tomllib.load(stream).get("tool", {}).get("uv", {})
+        cutoff = settings.get("exclude-newer")
+        export_options = [] if cutoff is None else [f"--exclude-newer={cutoff}"]
 
         def uv(*args):
             subprocess.run(
@@ -54,6 +60,7 @@ def install(directory):
 
         uv(
             "export",
+            *export_options,
             "--offline",
             "--locked",
             "--no-build",
@@ -78,6 +85,11 @@ def install(directory):
             "requirements.txt",
         )
 
-    sys.path.insert(0, str(target))
-    for key, path in (("PYTHONPATH", target), ("PATH", target / "bin")):
+    # Prefect changes directory after checkout.
+    paths = [str(target)]
+    src = project / "src"
+    if src.is_dir() and not src.is_symlink():
+        paths.append(str(src))
+    sys.path[:0] = paths
+    for key, path in (("PYTHONPATH", os.pathsep.join(paths)), ("PATH", target / "bin")):
         os.environ[key] = os.pathsep.join(filter(None, [str(path), os.getenv(key)]))

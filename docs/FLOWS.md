@@ -218,7 +218,7 @@ git push
 
 [Republish the flow](#5-schedule-and-release-changes) to use the new commit. For later changes, use `uv add` or `uv remove` and commit both files. To use only the image packages, omit both files.
 
-Each Job checks the lock offline and installs the main dependencies into its own temporary directory. It verifies hashes and accepts Python 3.14 compatible wheels from public PyPI. It skips development groups and does not build the project or its dependencies. Keep your code importable from the checkout. Git dependencies, local paths, custom indexes and source builds are unsupported.
+Each Job checks the lock offline and installs the main dependencies into its own temporary directory. It verifies hashes and accepts Python 3.14 compatible wheels from public PyPI. It skips development groups and does not build the project or its dependencies. The worker adds the checkout’s `src/` directory to the Python import path, so flows can import your package without an editable install. It honors the project’s `[tool.uv]` setting `exclude-newer` when checking the lock. Git dependencies, local paths, custom indexes and source builds are unsupported.
 
 Prefect imports packages before loading your flow. Choose versions compatible with the shared runtime. Each Job downloads its own wheels and shares 2 GiB of scratch space with the checkout and flow. These dependencies apply only to the Job. A [model server](#serve-a-model) uses the packages in its own image.
 
@@ -377,5 +377,5 @@ Change module defaults in [flows](../clusters/modules/flows/flows.yaml) or [ml](
 
 1. Before replacing the old manifests, stop active modules using the commands from the installed revision. Retire project-specific `serve()` processes before enabling matching schedules in Prefect.
 2. Update the cluster checkout on each workstation. Apply the namespace, OpenBao role and network policy changes through [cluster provisioning](INSTALLATION.md).
-3. Rebuild the shared Prefect image and each runtime you use. Follow the [flows](#turn-on-the-flows-module) or [ML](#turn-on-the-ml-module) setup steps. If an existing MLflow server is still running, restart it after the trainer credential becomes available.
+3. Rebuild the shared Prefect image and each runtime you use. Support for the Copier template’s seven-day cutoff and `src/` imports requires updated `flows` and `mlflow` runtime images. Follow the [flows](#turn-on-the-flows-module) or [ML](#turn-on-the-ml-module) setup steps. If an existing MLflow server is still running, restart it after the trainer credential becomes available.
 4. [Republish existing projects](#publish-a-project) to enable locked dependency installation. Run each deployment manually to verify checkout and imports before restoring its schedule.
