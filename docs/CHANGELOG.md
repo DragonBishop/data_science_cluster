@@ -1,4 +1,40 @@
-## [4.0.0](https://github.com/DragonBishop/data_science_cluster/compare/v3.7.0...v4.0.0) - 2026-12-18
+## [4.1.0](https://github.com/DragonBishop/data_science_cluster/compare/v4.0.0...v4.1.0) - 2026-12-23
+
+### 🚀 Features
+
+- *(prefect)* Manage work pools and render isolated Jobs ([7951fa9](https://github.com/DragonBishop/data_science_cluster/commit/7951fa9e98f0909dbe64b1147fe4a0849a614d98))
+- *(flows)* Publish pinned project revisions to Prefect ([d07053a](https://github.com/DragonBishop/data_science_cluster/commit/d07053aaab048095db6df7dc5f210aaf59655b6f))
+- *(runtime)* Run ETL and ML checks with mounted credentials ([7dc4911](https://github.com/DragonBishop/data_science_cluster/commit/7dc4911636d402705debeca4d0bf3ec9a91a2cf6))
+- *(openbao)* Separate worker and run credentials ([e8b8fa1](https://github.com/DragonBishop/data_science_cluster/commit/e8b8fa1d9436ad980c6ff316b999aa8377d15237))
+- *(kubernetes)* Scope run identities and Job admission by module ([3b86c32](https://github.com/DragonBishop/data_science_cluster/commit/3b86c329ae25d9202e015fbe6a5e16c184741554))
+- *(kubernetes)* Deploy workers with a generated template ConfigMap ([744d547](https://github.com/DragonBishop/data_science_cluster/commit/744d547b40b6d435d2d6d91a0797b06675c77a02))
+- *(modules)* Share Prefect and drain Jobs before shutdown ([a836234](https://github.com/DragonBishop/data_science_cluster/commit/a836234daa909a86d741025f164442e12321f348))
+- *(prefect)* Install locked project dependencies per run ([727b268](https://github.com/DragonBishop/data_science_cluster/commit/727b26854efcf46dc721361eb29bf21fec049ef2))
+- *(prefect)* Provision and rotate the shared administrator password ([67ab5dc](https://github.com/DragonBishop/data_science_cluster/commit/67ab5dcf9b69af4545c8cd14f6e61d8590159b28))
+- *(tekton)* Build two images concurrently and tune webhook readiness and scaling ([c3ad347](https://github.com/DragonBishop/data_science_cluster/commit/c3ad347b2bf1c315843325e29ad12f3666b36cde))
+- *(cluster)* Check project releases with the worker dependency installer ([4c4a69a](https://github.com/DragonBishop/data_science_cluster/commit/4c4a69ae889bea01889d4f1033cabd789438e517))
+
+### 🐛 Bug Fixes
+
+- *(flows)* Respect uv lock cutoffs and import packages from src ([092bb9a](https://github.com/DragonBishop/data_science_cluster/commit/092bb9a69fe9789c68a04b3891746af7ac12a0dc))
+- *(mise)* Load cluster settings without Python during lock regeneration ([894a997](https://github.com/DragonBishop/data_science_cluster/commit/894a99774c84176dbcc40ae81d1a32c474bd86f1))
+
+### 📚 Documentation
+
+- *(flows)* Document shared workers, access and project releases ([5786589](https://github.com/DragonBishop/data_science_cluster/commit/57865894ab82bcdb2e207a7d32f64c09c64e6894))
+
+### ♻️ Refactor
+
+- *(tekton)* Drop obsolete module roles and test settings ([26727dc](https://github.com/DragonBishop/data_science_cluster/commit/26727dc9c9fbc8a8beeff987c8dcc482e5c77f0a))
+
+### 🧪 Testing
+
+- *(prefect)* Exercise publishing and worker dispatch in CI ([e83119f](https://github.com/DragonBishop/data_science_cluster/commit/e83119f9dc4612f87819209f24ddb312902becc3))
+- *(kubernetes)* Verify worker templates and run permissions ([f18bdca](https://github.com/DragonBishop/data_science_cluster/commit/f18bdca6cc1850082a3c57142ee4c41c7131ea7e))
+- *(prefect)* Cover password rollout safeguards and recovery ([b11ac34](https://github.com/DragonBishop/data_science_cluster/commit/b11ac3457f5c50caa446038e48848ba071b78523))
+- *(openbao)* Check grants, stored credentials and login revocation ([6ea5354](https://github.com/DragonBishop/data_science_cluster/commit/6ea535420d9c5bb1a2910a11a63796d78bb504ac))
+
+## [4.0.0](https://github.com/DragonBishop/data_science_cluster/compare/v3.7.0...v4.0.0) - 2026-12-19
 
 ### 🚀 Features
 
