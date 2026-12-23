@@ -35,11 +35,11 @@ offline = true
 [git]
 commit_preprocessors = [
     # For title-only lock refreshes, supply the rows Renovate normally writes.
-    { pattern = '^build\(deps\): lock file maintenance$', replace_command = '''
+    { pattern = '^(build|chore)\(deps\): lock file maintenance$', replace_command = '''
 cat
 printf '\n\n| datasource | package | from | to |\n'
 git diff -U1 "$COMMIT_SHA^" "$COMMIT_SHA" -- uv.lock mise.lock | awk -F'"' '
-    /^@@/ { name = old = "" }
+    /^@@|^[+-](name = "|\[\[tools\.)/ { name = old = "" }
     /^ (name = "|\[\[tools\.)/ { name = $2; old = "" }
     /^-version = "/ { old = $2 }
     /^\+version = "/ && name && old {
