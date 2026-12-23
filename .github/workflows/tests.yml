@@ -74,8 +74,12 @@ jobs:
         with:
           python-version-file: ".python-version"
 
+      - name: Check lockfiles
+        run: |
+          mise lock --check
+          uv lock --check
       - name: Install the project
-        run: uv sync --all-extras --all-groups --frozen
+        run: uv sync --all-extras --all-groups --locked
 
       - name: Run pytest
         run: uv run pytest
