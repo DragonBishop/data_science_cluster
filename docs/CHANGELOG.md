@@ -46,6 +46,30 @@
 - *(deps)* Update renovate/renovate docker tag to v45.39.1 ([6cc450a](https://github.com/DragonBishop/data_science_cluster/commit/6cc450a440b4597dcb6742e8396169d0909a3cdc))
   - `renovate/renovate` 45.30.1 → 45.39.1
 - *(deps)* Lock file maintenance ([7ca8196](https://github.com/DragonBishop/data_science_cluster/commit/7ca8196fa57815998fce78df60cad722129d3f27))
+  - `boto3` 1.44.23 → 1.45.1
+  - `botocore` 1.44.23 → 1.45.1
+  - `bracex` 3.2.4 → 3.3
+  - `croniter` 7.0.0 → 8.0.0
+  - `cyclopts` 5.7.5 → 5.7.6
+  - `databricks-sdk` 0.175.0 → 0.177.0
+  - `filelock` 4.5.1 → 4.6.1
+  - `google-auth` 2.63.5 → 2.63.7
+  - `jsonpatch` 1.48 → 1.49
+  - `jsonpath-ng` 1.17.0 → 1.18.0
+  - `markdown-it-py` 4.3.0 → 4.4.0
+  - `multidict` 7.2.1 → 7.3.0
+  - `platformdirs` 4.14.10 → 4.15.1
+  - `prometheus-client` 0.26.0 → 0.27.0
+  - `pydocket` 0.34.0 → 0.36.1
+  - `pyparsing` 3.3.3 → 3.3.4
+  - `pyyaml` 6.0.4 → 6.0.5
+  - `redis` 8.2.0 → 8.2.1
+  - `s3transfer` 0.19.3 → 0.19.4
+  - `semver` 3.2.1 → 3.2.2
+  - `uncalled-for` 0.6.4 → 0.7.0
+  - `urllib3` 2.8.0 → 2.8.1
+  - `uvicorn` 0.56.0 → 0.58.0
+  - `wcmatch` 13.0 → 13.0.1
 - *(deps)* Update kubernetes ([ed1eeb5](https://github.com/DragonBishop/data_science_cluster/commit/ed1eeb5a2607cf206d334234563577ac8552b0ff))
   - `k3s-io/k3s` v1.37.3+k3s1 → v1.37.4+k3s1
   - `kubernetes/kubernetes` v1.37.4 → v1.38.0
@@ -120,6 +144,30 @@
 - *(deps)* Add an mlflow dependency group ([60c8f5e](https://github.com/DragonBishop/data_science_cluster/commit/60c8f5ea3e7c62546a8a7f75f383b6a5061db9a4))
 - *(deps)* Update CloudNativePG, uv and gh ([8553fa3](https://github.com/DragonBishop/data_science_cluster/commit/8553fa3360f372f64aea5f5d9e6cfd8069ac1b3e))
 - *(deps)* Lock file maintenance ([a201ed2](https://github.com/DragonBishop/data_science_cluster/commit/a201ed20e231cd9ad9ed0100245ce93ecbed04a4))
+  - `ansible-core` 2.22.0 → 2.22.1
+  - `black` 26.10.1 → 26.12.0
+  - `coverage` 7.17.5 → 7.18.0
+  - `cyclopts` 5.7.4 → 5.7.5
+  - `filelock` 4.3.2 → 4.5.1
+  - `geopandas` 1.2.0 → 1.2.1
+  - `huey` 3.5.4 → 3.5.5
+  - `idna` 3.20 → 3.22
+  - `ipython-pygments-lexers` 1.1.1 → 1.2.0
+  - `jedi` 0.20.1 → 0.20.2
+  - `molecule` 26.11.1 → 26.12.0
+  - `pandas` 3.1.1 → 3.1.2
+  - `parso` 0.8.7 → 0.8.8
+  - `pgiscluster` 0.5.1 → 0.6.0
+  - `platformdirs` 4.14.9 → 4.14.10
+  - `prek` 0.6.0 → 0.6.1
+  - `psycopg` 3.3.9 → 3.3.10
+  - `psycopg-binary` 3.3.9 → 3.3.10
+  - `pydocket` 0.33.2 → 0.34.0
+  - `ruff` 0.17.6 → 0.17.7
+  - `sqlalchemy` 2.1.9 → 2.1.10
+  - `tornado` 6.6.1 → 6.6.2
+  - `wcmatch` 12.0.4 → 13.0
+  - `wcwidth` 0.9.5 → 0.9.6
 - *(deps)* Update tooling ([a3edf4c](https://github.com/DragonBishop/data_science_cluster/commit/a3edf4cf55edb6322b39d6f2b9660d0958d0195f))
   - `astral-sh/ruff-pre-commit` v0.17.6 → v0.17.7
   - `googleapis/release-please-action` v5.0.1 → v5.0.2

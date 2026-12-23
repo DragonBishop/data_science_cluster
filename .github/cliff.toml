@@ -11,19 +11,15 @@ body = """
 {%- else -%}
     ## [unreleased]
 {%- endif %}
-{%- set records = commits | map(attribute="body") | join(sep="\n") %}
 {% for group, commits in commits | group_by(attribute="group") %}
     ### {{ group | striptags }}
     {% for commit in commits %}
         {%- set hash = commit.id | truncate(length=7, end="") %}
         {%- set link = repo ~ "/commit/" ~ commit.id %}
         {%- set updates = commit.body | default(value="") | find_regex(pat="\n[|].*[0-9].*") | join %}
-        {%- set lock_updates = records | find_regex(pat="\n[|] " ~ hash ~ " [|].*") | join %}
-        {%- if commit.message != "record lock file maintenance" %}
         - {% if commit.scope %}*({{ commit.scope }})* {% endif %}\
         {% if commit.breaking %}[**breaking**] {% endif %}\
-        {{ commit.message | upper_first }} ([{{ hash }}]({{ link }})){{ updates }}{{ lock_updates }}
-        {%- endif %}
+        {{ commit.message | upper_first }} ([{{ hash }}]({{ link }})){{ updates }}
     {%- endfor %}
 {% endfor %}\n
 """
@@ -39,6 +35,28 @@ offline = true
 [git]
 # Removes the padding in Renovate's tables
 commit_preprocessors = [
+    # For title-only lock refreshes, supply the rows Renovate normally writes.
+    { pattern = '^build\(deps\): lock file maintenance$', replace_command = '''
+cat
+printf '\n\n| datasource | package | from | to |\n'
+for file in uv.lock mise.lock; do
+    {
+        git show "$COMMIT_SHA^:$file"
+        echo '---'
+        git show "$COMMIT_SHA:$file"
+    } | awk -F'"' -v file="$file" '
+        /^---$/         { current = 1 }
+        /^name = "/     { name = $2 }
+        /^\[\[tools\./  { name = $2 }
+        /^version = "/ && name {
+            if (!current) old[name] = $2
+            else if (name in old && old[name] != $2)
+                printf "| %s | %s | %s | %s |\n", file, name, old[name], $2
+            name = ""
+        }
+    '
+done
+''' },
     { pattern = ' +\|', replace = " |" },
 ]
 # <!-- N --> sorts the sections
