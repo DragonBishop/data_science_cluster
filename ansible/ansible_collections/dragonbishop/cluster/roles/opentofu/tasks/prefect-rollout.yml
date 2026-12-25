@@ -3,7 +3,7 @@
   when: opentofu_prefect_admin_changed or opentofu_prefect_pending.stat.exists
   block:
     - name: Restart each installed Prefect Deployment in order
-      ansible.builtin.include_tasks: restart_prefect.yml
+      ansible.builtin.include_tasks: restart-prefect.yml
       loop:
         - { namespace: prefect, name: prefect-server }
         - { namespace: flows, name: prefect-worker }

@@ -4,7 +4,7 @@
   gather_facts: false
   tasks:
     - name: Compare the bootstrap and Flux values
-      ansible.builtin.import_tasks: ../tasks/compare_helm_values.yml
+      ansible.builtin.import_tasks: ../tasks/compare-helm-values.yml
       vars:
         flux_values_file: cert-manager/cert-manager-values.yaml
         chart_values: "{{ cert_manager_values }}"

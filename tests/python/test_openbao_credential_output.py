@@ -71,7 +71,7 @@ def provision(
 
 def test_generated_seal_key_is_printed(tmp_path: Path, outcome: str):
     """A generated seal key is printed."""
-    assert "test-seal-key" in provision(tmp_path, "generate_seal_key.yml", outcome)
+    assert "test-seal-key" in provision(tmp_path, "generate-seal-key.yml", outcome)
 
 
 def test_new_root_token_is_printed(tmp_path: Path, outcome: str):

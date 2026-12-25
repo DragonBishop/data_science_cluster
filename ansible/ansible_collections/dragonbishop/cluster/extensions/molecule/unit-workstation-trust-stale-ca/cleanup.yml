@@ -4,4 +4,4 @@
   gather_facts: true
   tasks:
     - name: Remove the CAs, the NSS database and the test CAs
-      ansible.builtin.import_tasks: ../tasks/workstation_trust_cleanup.yml
+      ansible.builtin.import_tasks: ../tasks/workstation-trust-cleanup.yml

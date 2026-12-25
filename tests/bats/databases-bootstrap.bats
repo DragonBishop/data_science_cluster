@@ -1,6 +1,6 @@
 #!/usr/bin/env bats
 
-load test_helper
+load test-helper
 
 # The read-archive script runs as written in the Job, with its decision written under the test directory
 setup() {

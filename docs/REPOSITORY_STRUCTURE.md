@@ -70,7 +70,7 @@
 │   │       ├── action.yml
 │   │       └── zap-plan.yaml
 │   ├── ISSUE_TEMPLATE/                  # Bug/documentation/feature/tech-debt issue forms
-│   │   ├── bug_report.yml
+│   │   ├── bug-report.yml
 │   │   ├── config.yml
 │   │   ├── documentation-update.yml
 │   │   ├── feature-proposal.yml
@@ -497,7 +497,7 @@
 │   │   ├── stop-cluster.bats            # Checks hibernation, drain, force and stop behavior
 │   │   ├── uninstall-cluster.bats       # Checks the state an uninstall keeps or removes
 │   │   ├── uninstall-storage.bats       # Checks which storage an uninstall deletes
-│   │   └── test_helper.bash             # Isolates PATH and creates fake host commands
+│   │   └── test-helper.bash             # Isolates PATH and creates fake host commands
 │   ├── integration/
 │   │   └── prefect_pools.py             # Local Prefect server with mocked Job submission
 │   ├── opentofu/
@@ -901,7 +901,7 @@
 ### Tests
 
 * **`tests/`**
-  * **`bats/test_helper.bash`**: Gives each script the variables from `mise.toml`, restricts its `PATH` to test fakes and harmless system tools, then records each fake command call.
+  * **`bats/test-helper.bash`**: Gives each script the variables from `mise.toml`, restricts its `PATH` to test fakes and harmless system tools, then records each fake command call.
   * **`bats/devcontainer.bats`**: Checks that `start` keeps a running Pod and replaces a failed one, and that `stop` deletes it.
   * **`bats/devcontainer-workspace.bats`**: Checks that a confirmed deletion empties the workspace, and that a declined one or a running devcontainer keeps it.
   * **`bats/dump.bats`**: Runs a copy of `dump.sh` against a fake `kubectl`. It checks that a dump lands in the user's data folder, or in `.local/dumps/` with `--repo`, that an existing destination keeps its contents and that a dump that fails verification leaves no file.
