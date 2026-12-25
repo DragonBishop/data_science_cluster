@@ -106,7 +106,7 @@ The `opentofu` role prompts for the state-encryption passphrase and the Postgres
 
 * `ansible.yml`: `repo_root`, `kubeconfig_path`, `k3s_kubeconfig_path`, the OpenBao namespace and pod, and `cluster_config`, which merges every fragment of the repository's `infrastructure/cluster-config/`
 * `helm/` holds the five Helm values dictionaries. Each role passes its dictionary to Helm. Molecule compares it with the values Flux applies.
-* `certificates.yml`, `cpu_memory.yml`, `networking.yml`, `replicas.yml`, `retention.yml`, `storage.yml` and `versions.yml`: the cluster-config keys the roles use, one file per cluster-config category, routed to lowercase variables such as `k3s_version` and `cilium_version`. Flux reads the same keys. Ansible and Flux install the same versions and values.
+* `certificates.yml`, `cpu-memory.yml`, `networking.yml`, `replicas.yml`, `retention.yml`, `storage.yml` and `versions.yml`: the cluster-config keys the roles use, one file per cluster-config category, routed to lowercase variables such as `k3s_version` and `cilium_version`. Flux reads the same keys. Ansible and Flux install the same versions and values.
 
 The role defaults:
 
@@ -185,10 +185,10 @@ uv run ansible-lint --offline ansible/ansible_collections/dragonbishop/cluster
 │   │   ├── group_vars       # link to playbooks/group_vars
 │   │   └── hosts.yml        # the unit scenarios' podman container
 │   ├── tasks/
-│   │   ├── compare_helm_values.yml  # Compares the bootstrap values with Flux
-│   │   ├── install_render_tools.yml  # Helm and the Flux CLI for the chart-render scenarios
-│   │   ├── workstation_trust_cas.yml     # test CAs and certutil for the workstation_trust scenarios
-│   │   └── workstation_trust_cleanup.yml # removes what the workstation_trust scenarios trusted
+│   │   ├── compare-helm-values.yml  # Compares the bootstrap values with Flux
+│   │   ├── install-render-tools.yml  # Helm and the Flux CLI for the chart-render scenarios
+│   │   ├── workstation-trust-cas.yml     # test CAs and certutil for the workstation_trust scenarios
+│   │   └── workstation-trust-cleanup.yml # removes what the workstation_trust scenarios trusted
 │   └── unit-*/
 ├── galaxy.yml
 ├── LICENSE                  # link to the root LICENSE; the build ships the file
@@ -201,7 +201,7 @@ uv run ansible-lint --offline ansible/ansible_collections/dragonbishop/cluster
 │   │   └── all/
 │   │       ├── ansible.yml
 │   │       ├── certificates.yml    # one file per cluster-config category,
-│   │       ├── cpu_memory.yml      # routing the keys Ansible uses
+│   │       ├── cpu-memory.yml      # routing the keys Ansible uses
 │   │       ├── helm/               # One values dictionary per chart
 │   │       ├── networking.yml
 │   │       ├── replicas.yml
@@ -231,27 +231,27 @@ uv run ansible-lint --offline ansible/ansible_collections/dragonbishop/cluster
 * **`playbooks/data_cluster.yml`**: The bootstrap playbook, run as `ansible-playbook dragonbishop.cluster.data_cluster` on the implicit localhost. Runs roles in order: `k3s` → `cilium` → `cert_manager` → `trust_manager` → `openbao` → `opentofu` → `spire` → `flux` → `zot_mirror` → `module_hostnames` → `core_test`. Each role installs a release before Flux exists; Flux adopts it on first reconcile. The credentials print last, even after a failure. On a pull request branch, Ansible waits for the Trigger's `core-test-<sha>` run when it started first.
 * **`playbooks/trust_rotation.yml`**: The PKI rotation (`mise trust-rotate`): the `opentofu` role, the `trust_rotation` role, the `zot_mirror` role during a rollout, the `core_test` role, then the `workstation_trust` role during a rollout.
 * **`playbooks/workstation_trust.yml`**: The optional workstation playbook (`mise workstation-trust`). It runs the `workstation_trust` role.
-* **`playbooks/group_vars/all/`**: Variables Ansible loads beside the playbook. One file per `infrastructure/cluster-config/` fragment (`certificates.yml`, `cpu_memory.yml`, `networking.yml`, `replicas.yml`, `retention.yml`, `storage.yml`, `versions.yml`) lists the keys Ansible uses from it, lowercased. `ansible.yml` holds Ansible-only values and merges the fragments.
+* **`playbooks/group_vars/all/`**: Variables Ansible loads beside the playbook. One file per `infrastructure/cluster-config/` fragment (`certificates.yml`, `cpu-memory.yml`, `networking.yml`, `replicas.yml`, `retention.yml`, `storage.yml`, `versions.yml`) lists the keys Ansible uses from it, lowercased. `ansible.yml` holds Ansible-only values and merges the fragments.
 * **`roles/`**: The thirteen roles. A role with several parts imports one named task file per part from `tasks/main.yml`. The chart roles use the dictionaries in `playbooks/group_vars/all/helm/`.
   * **`zot_mirror/tasks/mirror.yml`** (tagged `flux`): Runs after Flux deploys Zot. Configures k3s's containerd to mirror docker.io, ghcr.io, quay.io and registry.k8s.io through `zot.${INTERNAL_DOMAIN}`, and to pull images named `zot.${INTERNAL_DOMAIN}/...`, such as `images/**`, trusting the Gateway's CA.
   * **`k3s/tasks/inotify.yml`**: Raises the host's inotify limits, which k3s and its pods share.
   * **`k3s/tasks/kubeconfig.yml`**: Waits for k3s to write `~/.kube/k3s.yaml`, then copies it to `~/.kube/config`.
   * **`trust_rotation/`**: Run by `trust_rotation.yml`.
     * **`vars/main.yml`**: The selections the steps read when they run: the live roots in Secret `openbao-root-cas`, the `openbao-root-ca` ConfigMaps that differ from them, the Certificates OpenBao issuers signed, and SPIRE's authorities.
-    * **`tasks/main.yml`**: Waits for every `openbao-root-ca` ConfigMap to hold exactly the live roots, then runs `roll_out.yml` for two live roots or `retire.yml` for one.
-    * **`tasks/roll_out.yml`**: Runs `spire_activate.yml`, `reissue_certificates.yml`, `restart_workloads.yml` and `restart_postgres.yml`.
-    * **`tasks/retire.yml`**: Runs `spire_revoke.yml`, `restart_workloads.yml` and `restart_postgres.yml`.
-    * **`tasks/spire_activate.yml`**: Prepares and activates a SPIRE CA from the newest root, then taints the old root.
-    * **`tasks/spire_revoke.yml`**: Revokes the old root from SPIRE's bundle.
-    * **`tasks/reissue_certificates.yml`**: Deletes the Secret of every Certificate an OpenBao issuer signed and waits for cert-manager to issue each new one.
-    * **`tasks/restart_workloads.yml`**: Restarts every Deployment, StatefulSet and DaemonSet with the annotation `kubectl rollout restart` sets, then waits for each rollout.
-    * **`tasks/restart_postgres.yml`**: Runs `kubectl cnpg restart`, waits until every instance carries the new restart time, then waits for the Cluster to be Ready.
+    * **`tasks/main.yml`**: Waits for every `openbao-root-ca` ConfigMap to hold exactly the live roots, then runs `roll-out.yml` for two live roots or `retire.yml` for one.
+    * **`tasks/roll-out.yml`**: Runs `spire-activate.yml`, `reissue-certificates.yml`, `restart-workloads.yml` and `restart-postgres.yml`.
+    * **`tasks/retire.yml`**: Runs `spire-revoke.yml`, `restart-workloads.yml` and `restart-postgres.yml`.
+    * **`tasks/spire-activate.yml`**: Prepares and activates a SPIRE CA from the newest root, then taints the old root.
+    * **`tasks/spire-revoke.yml`**: Revokes the old root from SPIRE's bundle.
+    * **`tasks/reissue-certificates.yml`**: Deletes the Secret of every Certificate an OpenBao issuer signed and waits for cert-manager to issue each new one.
+    * **`tasks/restart-workloads.yml`**: Restarts every Deployment, StatefulSet and DaemonSet with the annotation `kubectl rollout restart` sets, then waits for each rollout.
+    * **`tasks/restart-postgres.yml`**: Runs `kubectl cnpg restart`, waits until every instance carries the new restart time, then waits for the Cluster to be Ready.
   * **`workstation_trust/`**: Run by `workstation_trust.yml` and `trust_rotation.yml`.
     * **`tasks/cas.yml`**: Reads the desktop CA from OpenBao and `openbao-local-ca` from ConfigMap `openbao-ca-bundle`.
-    * **`tasks/system_trust.yml`**: Installs or removes both CAs as system anchors.
-    * **`tasks/vscode_trust.yml`**: Installs or removes both CAs in the NSS database VS Code reads.
+    * **`tasks/system-trust.yml`**: Installs or removes both CAs as system anchors.
+    * **`tasks/vscode-trust.yml`**: Installs or removes both CAs in the NSS database VS Code reads.
     * **`tasks/firefox.yml`**: Writes or removes the Flatpak Firefox policy.
-    * **`tasks/gateway_hosts.yml`**: Waits for every Flux Kustomization, then points each HTTPRoute hostname at `GATEWAY_IP` in one `/etc/hosts` block.
+    * **`tasks/gateway-hosts.yml`**: Waits for every Flux Kustomization, then points each HTTPRoute hostname at `GATEWAY_IP` in one `/etc/hosts` block.
 * **`extensions/molecule/`**: The Molecule scenarios. `config.yml` holds shared settings. `default/` creates and destroys the shared podman container. `molecule test --all --exclude full-playbook` runs the unit scenarios. `full-playbook/` runs the whole playbook for `tests.yml`'s `e2e` jobs. Its `verify.yml` checks the Cilium values Flux applies, the PKI chain, cert-manager token grants, WAL archiving and Gateway routing. Its `side_effect.yml` verifies static seal-key recovery, then adds a PKI generation, runs `trust_rotation.yml`, removes the old generation and runs it again.
 
 ## License

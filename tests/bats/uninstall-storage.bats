@@ -1,6 +1,6 @@
 #!/usr/bin/env bats
 
-load test_helper
+load test-helper
 
 setup() {
     # The script clears files in its own repo

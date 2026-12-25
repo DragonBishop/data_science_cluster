@@ -8,7 +8,7 @@
         - name: Validate an empty seal key
           ansible.builtin.include_role:
             name: dragonbishop.cluster.openbao
-            tasks_from: validate_seal_key
+            tasks_from: validate-seal-key
           vars:
             openbao_effective_seal_key: ""
 
@@ -26,7 +26,7 @@
         - name: Validate a malformed seal key
           ansible.builtin.include_role:
             name: dragonbishop.cluster.openbao
-            tasks_from: validate_seal_key
+            tasks_from: validate-seal-key
           vars:
             openbao_effective_seal_key: not-a-base64-key
 
@@ -44,7 +44,7 @@
         - name: Validate a seal key with a trailing newline
           ansible.builtin.include_role:
             name: dragonbishop.cluster.openbao
-            tasks_from: validate_seal_key
+            tasks_from: validate-seal-key
           vars:
             openbao_effective_seal_key: "{{ (('unit-openbao-seal' | hash('sha256'))[:32] | b64encode) + '\n' }}"
 
@@ -60,7 +60,7 @@
     - name: Accept a valid externally supplied seal key
       ansible.builtin.include_role:
         name: dragonbishop.cluster.openbao
-        tasks_from: validate_seal_key
+        tasks_from: validate-seal-key
       vars:
         openbao_effective_seal_key: "{{ ('unit-openbao-seal' | hash('sha256'))[:32] | b64encode }}"
 
@@ -69,7 +69,7 @@
         - name: Try generating a replacement key
           ansible.builtin.include_role:
             name: dragonbishop.cluster.openbao
-            tasks_from: generate_seal_key
+            tasks_from: generate-seal-key
           vars:
             openbao_storage_claims:
               resources:
@@ -90,7 +90,7 @@
         - name: Try generating a key for an initialized server
           ansible.builtin.include_role:
             name: dragonbishop.cluster.openbao
-            tasks_from: generate_seal_key
+            tasks_from: generate-seal-key
           vars:
             openbao_storage_claims:
               resources: []
@@ -109,7 +109,7 @@
     - name: Generate a seal key for a fresh installation
       ansible.builtin.include_role:
         name: dragonbishop.cluster.openbao
-        tasks_from: generate_seal_key
+        tasks_from: generate-seal-key
       vars:
         openbao_storage_claims:
           resources: []
@@ -119,4 +119,4 @@
     - name: Verify the generated seal key format
       ansible.builtin.include_role:
         name: dragonbishop.cluster.openbao
-        tasks_from: validate_seal_key
+        tasks_from: validate-seal-key

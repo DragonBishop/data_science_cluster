@@ -4,4 +4,4 @@
   gather_facts: false
   tasks:
     - name: Install Helm and the Flux CLI
-      ansible.builtin.import_tasks: ../tasks/install_render_tools.yml
+      ansible.builtin.import_tasks: ../tasks/install-render-tools.yml

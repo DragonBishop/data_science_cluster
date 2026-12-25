@@ -1,6 +1,6 @@
 # Troubleshooting Guide
 
-Start with `mise snapshot` for cluster health. The [Cluster API Reference](CLUSTER_API.md) lists the commands for each component.
+Start with `mise snapshot` for cluster health. The [Cluster API Reference](cluster-api.md) lists the commands for each component.
 
 ## Table of Contents
 
@@ -121,7 +121,7 @@ Start with `mise snapshot` for cluster health. The [Cluster API Reference](CLUST
 
 * **`kubectl kustomize apps/databases/objectstore` fails with `security; file '.../cluster/databases-cluster.yaml' is not in or below '.../objectstore'`**
   * **What's happening:** `apps/databases/objectstore/kustomization.yaml` generates ConfigMap `postgres-bootstrap-cluster` from `../cluster/databases-cluster.yaml`. `kubectl kustomize` refuses files outside the Kustomization's directory by default. Flux builds the directory without that restriction.
-  * **How to fix it:** Render it with `mise render` ([API Reference](CLUSTER_API.md#render-flux-resources), [development workflow](INSTALLATION.md#deploy-and-validate-changes)). With `kubectl kustomize`, add `--load-restrictor LoadRestrictionsNone`.
+  * **How to fix it:** Render it with `mise render` ([API Reference](cluster-api.md#render-flux-resources), [development workflow](INSTALLATION.md#deploy-and-validate-changes)). With `kubectl kustomize`, add `--load-restrictor LoadRestrictionsNone`.
 
 * **Headlamp shows a stale or failed connection**
   * **What's happening:** Headlamp reads `~/.kube/config`. Bootstrap copies it from `~/.kube/k3s.yaml`, and `mise start` refreshes its credentials from that file. A stale profile means the credentials predate the current cluster instance or a certificate renewal.

@@ -39,7 +39,7 @@
           register: openbao_storage_claims
 
         - name: Generate the initial seal key only without existing storage
-          ansible.builtin.import_tasks: generate_seal_key.yml
+          ansible.builtin.import_tasks: generate-seal-key.yml
 
     - name: Validate the selected seal key
-      ansible.builtin.import_tasks: validate_seal_key.yml
+      ansible.builtin.import_tasks: validate-seal-key.yml

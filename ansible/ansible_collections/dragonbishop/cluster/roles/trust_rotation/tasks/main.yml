@@ -24,7 +24,7 @@
     trust_rotation_rolling_out: "{{ trust_rotation_live_roots | length > 1 }}"
 
 - name: Move the cluster onto the newest generation
-  ansible.builtin.include_tasks: roll_out.yml
+  ansible.builtin.include_tasks: roll-out.yml
   when: trust_rotation_rolling_out
 
 - name: Clear the removed generation out of the cluster

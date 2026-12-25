@@ -6,7 +6,7 @@
     nssdb: "{{ ansible_facts.env.HOME }}/.local/share/pki/nssdb"
   tasks:
     - name: Generate the test CAs
-      ansible.builtin.import_tasks: ../tasks/workstation_trust_cas.yml
+      ansible.builtin.import_tasks: ../tasks/workstation-trust-cas.yml
 
     - name: Trust both CAs system-wide
       ansible.builtin.copy:

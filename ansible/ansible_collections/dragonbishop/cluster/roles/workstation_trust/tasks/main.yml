@@ -7,16 +7,16 @@
   when: workstation_trust_wanted
 
 - name: Install or remove the CAs in the system trust store
-  ansible.builtin.import_tasks: system_trust.yml
+  ansible.builtin.import_tasks: system-trust.yml
 
 - name: Install or remove the CAs in VS Code's NSS database
-  ansible.builtin.import_tasks: vscode_trust.yml
+  ansible.builtin.import_tasks: vscode-trust.yml
 
 - name: Install or remove the Firefox Flatpak policy
   ansible.builtin.import_tasks: firefox.yml
 
 - name: Resolve the Gateway's hostnames
-  ansible.builtin.import_tasks: gateway_hosts.yml
+  ansible.builtin.import_tasks: gateway-hosts.yml
 
 - name: Write the Postgres CA for clients on this workstation
-  ansible.builtin.import_tasks: postgres_ca.yml
+  ansible.builtin.import_tasks: postgres-ca.yml

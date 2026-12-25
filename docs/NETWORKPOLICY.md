@@ -1,6 +1,6 @@
 # Cluster Network Policy
 
-This guide defines which network paths workloads, the host and the LAN may use, and how to change those rules. For control-node command syntax and service endpoints, see the [Cluster API Reference](CLUSTER_API.md).
+This guide defines which network paths workloads, the host and the LAN may use, and how to change those rules. For control-node command syntax and service endpoints, see the [Cluster API Reference](cluster-api.md).
 
 ## The Rules
 

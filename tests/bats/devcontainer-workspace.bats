@@ -1,6 +1,6 @@
 #!/usr/bin/env bats
 
-load test_helper
+load test-helper
 
 setup() {
     mkdir "$BATS_TEST_TMPDIR/bin"

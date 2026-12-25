@@ -17,14 +17,14 @@ Cilium enforces network policy at the eBPF layer, with monitoring provided by Te
 ## Documentation
 
 * [Access Policy](docs/ACCESSPOLICY.md)
-* [Backups and Restore](docs/BACKUPS_RESTORE.md)
+* [Backups and Restore](docs/backups-restore.md)
 * [Changelog](docs/CHANGELOG.md)
-* [Cluster API Reference](docs/CLUSTER_API.md)
+* [Cluster API Reference](docs/cluster-api.md)
 * [ETL/ELT data flows and machine learning](docs/FLOWS.md)
 * [Installation](docs/INSTALLATION.md)
 * [License](LICENSE)
 * [Network Policy](docs/NETWORKPOLICY.md)
-* [Repository Structure](docs/REPOSITORY_STRUCTURE.md)
+* [Repository Structure](docs/repository-structure.md)
 * [Troubleshooting](docs/TROUBLESHOOTING.md)
 * [Verification](docs/VERIFICATION.md)
 
@@ -65,7 +65,7 @@ Ansible bootstraps one k3s node, and Flux reconciles it from Git. Cilium handles
 
 ### Cluster Command Interface
 
-Cluster management spans several interfaces. Ansible bootstraps the host and cluster. OpenTofu configures OpenBao, Flux reconciles Git, and Kubernetes APIs manage running resources. The mise tasks bring repeatable provisioning, lifecycle, database, diagnostic, and development workflows together. The [Cluster API Reference](docs/CLUSTER_API.md) documents task contracts, Gateway routes, and service endpoints. [Installation](docs/INSTALLATION.md) covers host setup.
+Cluster management spans several interfaces. Ansible bootstraps the host and cluster. OpenTofu configures OpenBao, Flux reconciles Git, and Kubernetes APIs manage running resources. The mise tasks bring repeatable provisioning, lifecycle, database, diagnostic, and development workflows together. The [Cluster API Reference](docs/cluster-api.md) documents task contracts, Gateway routes, and service endpoints. [Installation](docs/INSTALLATION.md) covers host setup.
 
 ### Host Database Access
 
@@ -178,13 +178,13 @@ The **Tekton Operator** installs **Tekton Pipelines** and **Tekton Triggers**, w
 
 ### Workstation UIs
 
-Grafana, Hubble, OpenBao, Prometheus, SeaweedFS, Tekton and Zot provide workstation interfaces. The optional modules add Prefect and MLflow. The [Cluster API Reference](docs/CLUSTER_API.md#workstation-ui-and-service-endpoints) lists their addresses and access methods. `mise workstation-trust` configures workstation name resolution and certificate trust ([Access Policy](docs/ACCESSPOLICY.md#workstation-trust)). Headlamp is an optional desktop Kubernetes client.
+Grafana, Hubble, OpenBao, Prometheus, SeaweedFS, Tekton and Zot provide workstation interfaces. The optional modules add Prefect and MLflow. The [Cluster API Reference](docs/cluster-api.md#workstation-ui-and-service-endpoints) lists their addresses and access methods. `mise workstation-trust` configures workstation name resolution and certificate trust ([Access Policy](docs/ACCESSPOLICY.md#workstation-trust)). Headlamp is an optional desktop Kubernetes client.
 
 ---
 
 ## Host Tooling
 
-The [Cluster API Reference](docs/CLUSTER_API.md) defines task arguments, execution contexts, and in-cluster CLI alternatives. [Installation](docs/INSTALLATION.md#host-tooling) covers host requirements, installation methods, and platform-specific version guidance.
+The [Cluster API Reference](docs/cluster-api.md) defines task arguments, execution contexts, and in-cluster CLI alternatives. [Installation](docs/INSTALLATION.md#host-tooling) covers host requirements, installation methods, and platform-specific version guidance.
 
 ### Provisioning Tools
 

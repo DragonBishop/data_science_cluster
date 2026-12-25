@@ -1,6 +1,6 @@
 #!/usr/bin/env bats
 
-load test_helper
+load test-helper
 
 setup() {
     REAL_WEED=$(type -P weed)

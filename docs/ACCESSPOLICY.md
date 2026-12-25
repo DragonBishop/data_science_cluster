@@ -2,7 +2,7 @@
 
 This guide defines identities, Kubernetes permissions, credential handling, and certificate trust. This guide defines the underlying grants and policy.
 
-The [Cluster API Reference](CLUSTER_API.md) documents command syntax and required access. [Network Policy](NETWORKPOLICY.md) governs connection reachability.
+The [Cluster API Reference](cluster-api.md) documents command syntax and required access. [Network Policy](NETWORKPOLICY.md) governs connection reachability.
 
 ## The Rules
 
@@ -202,7 +202,7 @@ Change the default of the `pki_generations` variable in `terraform/openbao/pki.t
 
 2. Once consumers use the new generation, change the list to only the new generation, such as `default = ["2"]`, and run `mise trust-rotate` again. OpenTofu removes the old roots, intermediates, and keys. Rotation removes the old SPIRE trust and restarts dependent workloads.
 
-`mise trust-rotate` prompts for the OpenBao root token and OpenTofu inputs. cert-manager's self-signed CAs are independent of these generations. See the [Cluster API Reference](CLUSTER_API.md#provisioning-with-ansible-and-opentofu) for playbook inputs and [Installation](INSTALLATION.md#deploy-and-validate-changes) for deployment workflow.
+`mise trust-rotate` prompts for the OpenBao root token and OpenTofu inputs. cert-manager's self-signed CAs are independent of these generations. See the [Cluster API Reference](cluster-api.md#provisioning-with-ansible-and-opentofu) for playbook inputs and [Installation](INSTALLATION.md#deploy-and-validate-changes) for deployment workflow.
 
 Hubble's Cilium chart uses one issuer for four certificates: its server requests both server and client authentication, Relay's client and Hubble UI's client request client authentication, and Relay's server requests server authentication.
 
@@ -244,4 +244,4 @@ Apply profile changes through the OpenTofu provisioning path. cert-manager and S
 
 When changing credential delivery or expiry, check that a consumer receives its replacement and can use it for the required period. Coordinate deliberate revocation with affected consumers. Keep provisioning credentials, runtime credentials and recovery responsibilities distinct.
 
-See the [Cluster API Reference](CLUSTER_API.md) for control-node commands and in-cluster CLI permissions, [Installation](INSTALLATION.md) for setup and development workflows, [Verification](VERIFICATION.md) for operator checks, and [Backups and Restore](BACKUPS_RESTORE.md) for recovery procedures.
+See the [Cluster API Reference](cluster-api.md) for control-node commands and in-cluster CLI permissions, [Installation](INSTALLATION.md) for setup and development workflows, [Verification](VERIFICATION.md) for operator checks, and [Backups and Restore](backups-restore.md) for recovery procedures.

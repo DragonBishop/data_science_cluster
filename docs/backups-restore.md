@@ -11,7 +11,7 @@ The playbook works through a running, unsealed OpenBao. If OpenBao cannot start 
 
 Physical recovery restores the `data_science`, `grafana`, `prefect` and `mlflow` databases together. MLflow artifacts live in a separate SeaweedFS bucket. Keep that bucket with the PostgreSQL backups to recover the files that runs reference. Prometheus and Alertmanager default to `/var/lib/data-cluster/prometheus` and `/var/lib/data-cluster/alertmanager`. Their data persists on the host filesystem across pod replacements. Options allow for it to be deleted at cluster uninstall. The cluster's backup jobs exclude these directories.
 
-The [Cluster API Reference](CLUSTER_API.md#database-commands) defines the database command signatures and execution context. This guide covers export choices, retention, and restore procedures.
+The [Cluster API Reference](cluster-api.md#database-commands) defines the database command signatures and execution context. This guide covers export choices, retention, and restore procedures.
 
 ## Logical Exports
 

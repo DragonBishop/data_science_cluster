@@ -50,7 +50,7 @@ def check(work, case):
         },
         "tasks": [
             {"import_tasks": str(TASKS / f"{task}.yml")}
-            for task in ("prefect_password", "secrets", "prefect_rollout")
+            for task in ("prefect-password", "secrets", "prefect-rollout")
         ],
     }
     path = work / "play.yml"

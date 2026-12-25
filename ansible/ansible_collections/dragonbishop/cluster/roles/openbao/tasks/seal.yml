@@ -28,7 +28,7 @@
 
 - name: Ensure the static seal key
   when: openbao_static_seal | bool
-  ansible.builtin.include_tasks: seal_key.yml
+  ansible.builtin.include_tasks: seal-key.yml
 
 - name: Read Secret openbao-seal
   kubernetes.core.k8s_info:
@@ -46,7 +46,7 @@
 
 - name: Issue the first KMIP certificate
   when: openbao_kmip_seal | bool and not openbao_kmip_cert_installed | bool
-  ansible.builtin.include_tasks: kmip_certificate.yml
+  ansible.builtin.include_tasks: kmip-certificate.yml
 
 - name: Write the seal stanza and its files to Secret openbao-seal
   kubernetes.core.k8s:

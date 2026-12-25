@@ -9,7 +9,7 @@
   ansible.builtin.import_tasks: apparmor.yml
 
 - name: Create the observability host paths
-  ansible.builtin.import_tasks: host_paths.yml
+  ansible.builtin.import_tasks: host-paths.yml
 
 - name: Install k3s
   ansible.builtin.import_tasks: install.yml
@@ -21,4 +21,4 @@
   ansible.builtin.import_tasks: kubeconfig.yml
 
 - name: Wait for the k3s API
-  ansible.builtin.import_tasks: wait_api.yml
+  ansible.builtin.import_tasks: wait-api.yml

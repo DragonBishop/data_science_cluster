@@ -27,7 +27,7 @@ Once host-side prerequisites are met, running `mise provision` orchestrates the 
 
 ### Host Tooling
 
-This guide is the detailed reference for required and optional host tools, installation methods, and alternatives. The [Cluster API Reference](CLUSTER_API.md#optional-host-tools) notes which optional clients complement its tasks.
+This guide is the detailed reference for required and optional host tools, installation methods, and alternatives. The [Cluster API Reference](cluster-api.md#optional-host-tools) notes which optional clients complement its tasks.
 
 `mise preflight` checks baseline tools and warns if optional `fzf`, `bats`, `weed`, `logcli`, `k9s`, or `okms` is missing. Preflight checks GitHub CLI authentication when `GITHUB_APP_ID` is unset. `mise start` warns if kubectl is more than one minor version from k3s or the CNPG plugin is on a different minor version from the CNPG operator.
 
@@ -410,7 +410,7 @@ The playbook trusts the cluster's desktop and OpenBao CAs in the system trust st
 
 ### Deploy and validate changes
 
-Render a manifest change with `mise render` before committing it. Push to the branch Flux follows. Run `mise reconcile` to start reconciliation immediately. `mise core-test` runs the integration pipeline against the revision Flux has applied. The [Cluster API Reference](CLUSTER_API.md) documents task arguments and PipelineRun behavior. The [Access Policy](ACCESSPOLICY.md#pipeline-access) describes protected PipelineRun identities.
+Render a manifest change with `mise render` before committing it. Push to the branch Flux follows. Run `mise reconcile` to start reconciliation immediately. `mise core-test` runs the integration pipeline against the revision Flux has applied. The [Cluster API Reference](cluster-api.md) documents task arguments and PipelineRun behavior. The [Access Policy](ACCESSPOLICY.md#pipeline-access) describes protected PipelineRun identities.
 
 Flux follows `main` by default. To test another branch, set `FLUX_GIT_BRANCH=<branch>` when running `mise provision --tags flux`. Omit the variable on the next run to return to `main`. Each applied commit on that branch starts `core-test-<sha>` through the `pull-request` Trigger. GitHub e2e runs `code-quality` after provisioning.
 
@@ -464,4 +464,4 @@ The GitHub Actions `devcontainer` workflow separately publishes the cluster devc
 
 Use the cluster devcontainer to write and test [ETL/ELT data flows](FLOWS.md#etlelt-data-flows). The flows module schedules them on Prefect.
 
-`mise devcontainer start` creates a persistent workspace at `DEVCONTAINER_HOST_PATH` and starts Pod `devcontainer`. Use `kubectl logs -n devcontainer devcontainer -f` to get the VS Code tunnel login code. Its shells are logged in to `data_science` and to MLflow, and the `.venv` holds dlt, Prefect, dbt and MLflow. `mise devcontainer stop` removes only the Pod. To delete the files, PVC and PV, run `mise devcontainer delete-workspace` and confirm the displayed path. The kubelet removes old images according to `KUBELET_IMAGE_MAXIMUM_GC_AGE`. The [Cluster API Reference](CLUSTER_API.md#tekton-commands-and-permissions) documents the devcontainer's Tekton CLI and permissions.
+`mise devcontainer start` creates a persistent workspace at `DEVCONTAINER_HOST_PATH` and starts Pod `devcontainer`. Use `kubectl logs -n devcontainer devcontainer -f` to get the VS Code tunnel login code. Its shells are logged in to `data_science` and to MLflow, and the `.venv` holds dlt, Prefect, dbt and MLflow. `mise devcontainer stop` removes only the Pod. To delete the files, PVC and PV, run `mise devcontainer delete-workspace` and confirm the displayed path. The kubelet removes old images according to `KUBELET_IMAGE_MAXIMUM_GC_AGE`. The [Cluster API Reference](cluster-api.md#tekton-commands-and-permissions) documents the devcontainer's Tekton CLI and permissions.

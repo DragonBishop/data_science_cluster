@@ -344,7 +344,7 @@ The service account permits `get`, `list`, and `watch` on Pipelines, Tasks, Pipe
 
 ### Database commands
 
-`kubectl cnpg psql postgres-cluster -n databases` opens a superuser `psql` session in the current primary pod. `mise pg-dump` and `mise pg-restore` run the image-matched PostgreSQL utilities and forward standard input and output. `mise dump` exports the full database to a new `.dump` file outside the repository: it writes to a temporary file, validates the archive, then moves it into place. The manual `kubectl exec pg_dump` form is documented in [Backups and Restore](BACKUPS_RESTORE.md#logical-exports).
+`kubectl cnpg psql postgres-cluster -n databases` opens a superuser `psql` session in the current primary pod. `mise pg-dump` and `mise pg-restore` run the image-matched PostgreSQL utilities and forward standard input and output. `mise dump` exports the full database to a new `.dump` file outside the repository: it writes to a temporary file, validates the archive, then moves it into place. The manual `kubectl exec pg_dump` form is documented in [Backups and Restore](backups-restore.md#logical-exports).
 
 The CNPG plugin exposes interactive status, psql, and backup commands:
 
@@ -389,4 +389,4 @@ These clients are optional for the core cluster workflow. Some tasks require the
 
 `mise preflight` reports missing optional clients as warnings. The [Installation guide](INSTALLATION.md#optional-terminal-clients) links to vendor setup instructions for `logcli` and `k9s`.
 
-For read-only resource checks, see [Verification](VERIFICATION.md). Recovery procedures are in [Backups and Restore](BACKUPS_RESTORE.md).
+For read-only resource checks, see [Verification](VERIFICATION.md). Recovery procedures are in [Backups and Restore](backups-restore.md).
