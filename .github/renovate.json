@@ -1,13 +1,22 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["config:recommended", ":semanticCommits", ":semanticCommitTypeAll(build)", "helpers:pinGitHubActionDigests"],
-  "schedule": ["before 6am on monday"],
+  "extends": [
+    "config:recommended",
+    ":semanticCommits",
+    ":semanticCommitTypeAll(build)",
+    "helpers:pinGitHubActionDigests"
+  ],
+  "schedule": [
+    "before 6am on monday"
+  ],
   "timezone": "America/New_York",
   "separateMajorMinor": false,
   "commitBodyTable": true,
   "lockFileMaintenance": {
     "enabled": true,
-    "schedule": ["before 6am on the first day of the month"]
+    "schedule": [
+      "before 6am on the first day of the month"
+    ]
   },
   "pre-commit": {
     "enabled": true
@@ -18,71 +27,112 @@
   "packageRules": [
     {
       "description": "Tooling",
-      "matchPackageNames": ["*"],
+      "matchPackageNames": [
+        "*"
+      ],
       "minimumReleaseAge": "7 days",
       "groupName": "tooling"
     },
     {
       "description": "Cluster components",
-      "matchFileNames": ["infrastructure/cluster-config/versions.yaml", "clusters/local/flux-system/kustomization.yaml", "README.md"],
+      "matchFileNames": [
+        "infrastructure/cluster-config/versions.yaml",
+        "clusters/local/flux-system/kustomization.yaml",
+        "README.md"
+      ],
       "groupName": "cluster components"
     },
     {
       "description": "SeaweedFS CLI follows the chart's appVersion",
-      "matchPackageNames": ["seaweedfs/seaweedfs"],
+      "matchPackageNames": [
+        "seaweedfs/seaweedfs"
+      ],
       "overrideDatasource": "custom.seaweedfs-chart",
       "groupName": "cluster components"
     },
     {
       "description": "CloudNativePG CLI follows the chart's appVersion",
-      "matchPackageNames": ["cloudnative-pg/cloudnative-pg"],
+      "matchPackageNames": [
+        "cloudnative-pg/cloudnative-pg"
+      ],
       "overrideDatasource": "custom.cloudnative-pg-chart",
       "groupName": "cluster components"
     },
     {
       "description": "Python",
-      "matchPackageNames": ["python"],
+      "matchPackageNames": [
+        "python"
+      ],
       "allowedVersions": "<3.15",
       "groupName": "tooling"
     },
     {
-      "description": "mise CLIs follow GitHub releases",
-      "matchManagers": ["mise"],
-      "matchDatasources": ["github-tags"],
-      "overrideDatasource": "github-releases"
+      "description": "mise CLIs follow GitHub releases, except those that track a chart",
+      "matchManagers": [
+        "mise"
+      ],
+      "matchDatasources": [
+        "github-tags"
+      ],
+      "overrideDatasource": "github-releases",
+      "matchPackageNames": [
+        "!seaweedfs/seaweedfs",
+        "!cloudnative-pg/cloudnative-pg"
+      ]
     },
     {
       "description": "The uv image follows uv's GitHub releases",
-      "matchPackageNames": ["ghcr.io/astral-sh/uv"],
+      "matchPackageNames": [
+        "ghcr.io/astral-sh/uv"
+      ],
       "overrideDatasource": "github-releases",
       "overridePackageName": "astral-sh/uv"
     },
     {
       "description": "PostgreSQL minimal image",
-      "matchDatasources": ["docker"],
-      "matchPackageNames": ["ghcr.io/cloudnative-pg/postgresql"],
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchPackageNames": [
+        "ghcr.io/cloudnative-pg/postgresql"
+      ],
       "versioning": "regex:^(?<major>\\d+)\\.(?<minor>\\d+)-minimal-trixie$"
     },
     {
       "description": "PostgreSQL extension images",
-      "matchDatasources": ["docker"],
-      "matchPackageNames": ["ghcr.io/cloudnative-pg/postgis-extension", "ghcr.io/cloudnative-pg/pgrouting", "ghcr.io/cloudnative-pg/pgvector"],
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchPackageNames": [
+        "ghcr.io/cloudnative-pg/postgis-extension",
+        "ghcr.io/cloudnative-pg/pgrouting",
+        "ghcr.io/cloudnative-pg/pgvector"
+      ],
       "versioning": "regex:^(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)-19-trixie$"
     },
     {
       "description": "k3s and kubectl",
-      "matchPackageNames": ["k3s-io/k3s", "kubernetes/kubernetes"],
+      "matchPackageNames": [
+        "k3s-io/k3s",
+        "kubernetes/kubernetes"
+      ],
       "groupName": "kubernetes"
     },
     {
       "description": "Flux",
-      "matchPackageNames": ["fluxcd/flux2"],
+      "matchPackageNames": [
+        "fluxcd/flux2"
+      ],
       "groupName": "Flux"
     },
     {
       "description": "PostgreSQL majors",
-      "matchPackageNames": ["ghcr.io/cloudnative-pg/postgresql"],
-      "matchUpdateTypes": ["major"],
+      "matchPackageNames": [
+        "ghcr.io/cloudnative-pg/postgresql"
+      ],
+      "matchUpdateTypes": [
+        "major"
+      ],
       "groupName": "PostgreSQL major"
     }
   ],
@@ -90,12 +140,16 @@
     "seaweedfs-chart": {
       "defaultRegistryUrlTemplate": "https://seaweedfs.github.io/seaweedfs/helm/index.yaml",
       "format": "yaml",
-      "transformTemplates": ["{\"releases\": [entries.seaweedfs.{\"version\": appVersion, \"releaseTimestamp\": created}]}"]
+      "transformTemplates": [
+        "{\"releases\": [entries.seaweedfs.{\"version\": appVersion, \"releaseTimestamp\": created}]}"
+      ]
     },
     "cloudnative-pg-chart": {
       "defaultRegistryUrlTemplate": "https://cloudnative-pg.github.io/charts/index.yaml",
       "format": "yaml",
-      "transformTemplates": ["{\"releases\": [entries.`cloudnative-pg`.{\"version\": appVersion, \"releaseTimestamp\": created}]}"]
+      "transformTemplates": [
+        "{\"releases\": [entries.`cloudnative-pg`.{\"version\": appVersion, \"releaseTimestamp\": created}]}"
+      ]
     }
   },
   "customManagers": [
