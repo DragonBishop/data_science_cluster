@@ -5,5 +5,6 @@ RUN sed -i 's|http://|https://|' /etc/apt/sources.list.d/debian.sources \
 # pip's vendored setuptools fails the image scan
 RUN pip uninstall --yes pip
 COPY --chmod=0644 src/data_science_cluster/openbao_kmip_rotation.py /app/openbao_kmip_rotation.py
+COPY --chmod=0644 src/data_science_cluster/cluster/conditions.py /app/conditions.py
 USER 65532
 ENTRYPOINT ["python3", "/app/openbao_kmip_rotation.py"]
