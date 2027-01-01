@@ -2,11 +2,6 @@ name: tests
 
 on:
   pull_request:
-    # Release PRs start with a version-only push
-    paths-ignore:
-      - .github/.release-please-manifest.json
-      - ansible/ansible_collections/dragonbishop/cluster/galaxy.yml
-      - src/data_science_cluster/__init__.py
   workflow_dispatch:
     inputs:
       zap:
@@ -47,10 +42,8 @@ jobs:
         run: |
           if [[ -n "$BASE" ]] && git diff --quiet "$BASE...$HEAD" -- \
             ansible apps clusters images infrastructure src terraform tests .devcontainer \
-            .github/actions .github/workflows ansible.cfg pyproject.toml uv.lock mise.toml mise.lock \
-            ':!ansible/ansible_collections/dragonbishop/cluster/galaxy.yml' \
-            ':!ansible/ansible_collections/dragonbishop/cluster/CHANGELOG.md' \
-            ':!src/data_science_cluster/__init__.py'; then
+            .github/actions .github/workflows ansible.cfg .python-version pyproject.toml uv.lock mise.toml mise.lock \
+            ':!ansible/ansible_collections/dragonbishop/cluster/CHANGELOG.md'; then
             exit 0
           fi
           echo 'cluster=true' >> "$GITHUB_OUTPUT"
@@ -70,29 +63,23 @@ jobs:
           install_args: aqua:astral-sh/uv github:seaweedfs/seaweedfs aqua:opentofu/opentofu aqua:fluxcd/flux2
           add_shims_to_path: false
 
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version-file: ".python-version"
-
-      - name: Check lockfiles
-        run: |
-          mise lock --check
-          uv lock --check
-      - name: Install the project
-        run: uv sync --all-extras --all-groups --locked
+      - uses: $/.github/actions/setup-python
 
       - name: Run pytest
-        run: uv run pytest
+        run: uv run --locked pytest
+
+      - name: Exercise retained SeaweedFS storage
+        run: uv run --locked pytest tests/integration/test_seaweedfs.py
 
       - name: Exercise both work pools with a local Prefect server
-        run: PYTHONPATH=src uv run --isolated --frozen --only-group orchestration tests/integration/prefect_pools.py
+        run: uv run --isolated --locked --no-default-groups --group prefect tests/integration/prefect_pools.py
 
       - name: Install Bats and promtool
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends bats promtool
 
-      - name: Run Bats
+      - name: Run the Bash tests
         run: bats tests/bats
 
       - name: Test the Tetragon and backup alerts
@@ -103,9 +90,17 @@ jobs:
             yq 'select(.kind == "PrometheusRule").spec' > tests/prometheus/rules.yaml
           promtool test rules tests/prometheus/backups.yaml
 
+      - name: Cache OpenTofu provider binaries
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/tofu-plugins
+          key: tofu-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('terraform/openbao/.terraform.lock.hcl') }}
+
       - name: Run tofu test
         working-directory: terraform/openbao
         run: |
+          export TF_PLUGIN_CACHE_DIR="$HOME/.cache/tofu-plugins"
+          mkdir -p "$TF_PLUGIN_CACHE_DIR"
           tofu init -backend=false -test-directory=../../tests/opentofu
           tofu validate
           tofu test -test-directory=../../tests/opentofu
@@ -127,9 +122,9 @@ jobs:
           install_args: aqua:astral-sh/uv
           add_shims_to_path: false
 
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      - uses: $/.github/actions/setup-python
         with:
-          python-version-file: ".python-version"
+          groups: integration
 
       - name: Give the runner user root's podman socket
         run: |
@@ -137,16 +132,14 @@ jobs:
           sudo chmod 0711 /run/podman
           sudo chown "$USER" /run/podman/podman.sock
 
-      - run: uv sync --frozen
-
-      - run: uv run ansible-galaxy collection install --upgrade -p ansible ansible/ansible_collections/dragonbishop/cluster
+      - uses: $/.github/actions/install-collections
 
       - name: Run the Molecule unit scenarios
         working-directory: ansible/ansible_collections/dragonbishop/cluster
         run: |
           # Shared state stores one config timestamp for all unit scenarios.
           touch -m -r extensions/molecule/default/molecule.yml extensions/molecule/unit-*/molecule.yml
-          uv run molecule test --all --exclude full-playbook
+          uv run --locked --no-default-groups --group integration molecule test --all --exclude full-playbook
 
   e2e:
     name: e2e (${{ matrix.name }})
@@ -169,6 +162,22 @@ jobs:
 
       - name: Install the cluster's tools
         uses: $/.github/actions/cluster-tools
+
+      - name: Restore Python packages from integration
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/uv
+          key: uv-${{ runner.os }}-${{ runner.arch }}-integration-${{ hashFiles('.python-version', 'uv.lock') }}
+
+      - name: Restore OpenTofu providers from unit tests
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/tofu-plugins
+          key: tofu-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('terraform/openbao/.terraform.lock.hcl') }}
+
+      - uses: $/.github/actions/install-collections
+        env:
+          UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/install-collections
 
       - name: Start the VM
         if: matrix.template
@@ -211,21 +220,21 @@ jobs:
 
       - name: Build the shared Prefect and flows images
         if: matrix.name == 'ubuntu'
-        run: python3 src/data_science_cluster/tekton_run.py image-build flux-system prefect flows
+        run: uv run --locked --no-default-groups python -m data_science_cluster.cluster tekton image-build flux-system prefect flows
 
       - name: Turn the flows module on and test it
         if: matrix.name == 'ubuntu'
         run: |
-          python3 src/data_science_cluster/modules.py flows on
-          python3 src/data_science_cluster/modules.py flows test
+          uv run --locked --no-default-groups python -m data_science_cluster.cluster modules flows on
+          uv run --locked --no-default-groups python -m data_science_cluster.cluster modules flows test
 
       - name: Check that the flows module's data survives turning it off
         if: matrix.name == 'ubuntu'
         shell: bash
         run: |
-          python3 src/data_science_cluster/modules.py flows off
-          python3 src/data_science_cluster/modules.py flows on
-          python3 src/data_science_cluster/modules.py flows test | tee "$RUNNER_TEMP/flows-test.log"
+          uv run --locked --no-default-groups python -m data_science_cluster.cluster modules flows off
+          uv run --locked --no-default-groups python -m data_science_cluster.cluster modules flows on
+          uv run --locked --no-default-groups python -m data_science_cluster.cluster modules flows test | tee "$RUNNER_TEMP/flows-test.log"
           grep 'rows: 2' "$RUNNER_TEMP/flows-test.log"
 
       - name: Scan the cluster's web UIs with ZAP

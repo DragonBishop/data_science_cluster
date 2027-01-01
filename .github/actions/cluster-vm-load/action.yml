@@ -19,6 +19,12 @@ runs:
             "$tool_path" "lima-node:/usr/local/bin/$tool_name"
         done
 
-    - name: Copy the repository into the VM
+    - name: Seed the VM's package and provider caches
+      shell: bash
+      run: |
+        mkdir -p ~/.cache/{uv,tofu-plugins}
+        rsync --archive ~/.cache/{uv,tofu-plugins} lima-node:.cache/
+
+    - name: Copy the repository and collection dependencies into the VM
       shell: bash
       run: rsync --archive ./ "lima-node:$REPO_DIR/"

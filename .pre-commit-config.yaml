@@ -36,7 +36,7 @@ repos:
         files: ^(pyproject\.toml|uv\.lock)$
     -   id: ansible-lint
         name: ansible-lint
-        entry: uv run ansible-lint --offline ansible/ansible_collections/dragonbishop/cluster
+        entry: uv run --locked --only-group lint --only-group ansible ansible-lint --offline ansible/ansible_collections/dragonbishop/cluster
         language: system
         pass_filenames: false
         files: ^ansible/

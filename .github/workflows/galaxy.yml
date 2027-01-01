@@ -1,0 +1,54 @@
+name: galaxy
+run-name: Publish dragonbishop.cluster ${{ inputs.tag }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to publish (e.g. v4.1.0)
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: galaxy-${{ inputs.tag }}
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validate the tag and set the expected archive path
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          if [[ ! $TAG =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Expected a release tag such as v4.1.0"
+            exit 1
+          fi
+          echo "ARCHIVE=$RUNNER_TEMP/dragonbishop-cluster-${TAG#v}.tar.gz" >> "$GITHUB_ENV"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false
+      - name: Build and check the tagged collection
+        run: |
+          # Both current and historical release tags include Ansible Core in dev.
+          uv run --locked --only-group dev ansible-galaxy collection build \
+            ansible/ansible_collections/dragonbishop/cluster --output-path "$RUNNER_TEMP"
+          if [[ ! -f "$ARCHIVE" ]]; then
+            echo "::error::Expected collection archive ${ARCHIVE##*/}"
+            exit 1
+          fi
+      - name: Publish to Ansible Galaxy and wait for import
+        env:
+          ANSIBLE_GALAXY_SERVER_LIST: public
+          ANSIBLE_GALAXY_SERVER_PUBLIC_URL: https://galaxy.ansible.com/
+          ANSIBLE_GALAXY_SERVER_PUBLIC_TOKEN: ${{ secrets.GALAXY_API_KEY }}
+        run: |
+          : "${ANSIBLE_GALAXY_SERVER_PUBLIC_TOKEN:?Set the GALAXY_API_KEY repository secret}"
+          uv run --no-sync ansible-galaxy collection publish "$ARCHIVE"

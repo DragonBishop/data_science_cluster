@@ -17,13 +17,7 @@ runs:
   steps:
     - name: Install the Python environment
       shell: bash
-      run: $ON_NODE uv --directory "$REPO_DIR" sync --frozen
-
-    - name: Install the collection
-      shell: bash
-      run: |
-        $ON_NODE uv --directory "$REPO_DIR" run ansible-galaxy collection install \
-          --upgrade -p ansible ansible/ansible_collections/dragonbishop/cluster
+      run: $ON_NODE uv --directory "$REPO_DIR" sync --locked --no-default-groups --group integration
 
     - name: Write the Flux GitHub App private key
       shell: bash
@@ -49,9 +43,11 @@ runs:
           cat <<'SCRIPT'
         export GITHUB_APP_PRIVATE_KEY_PATH=/tmp/flux-github-app.pem
         export FLUX_CI_MANAGED_TESTS=true
+        export TF_PLUGIN_CACHE_DIR="$HOME/.cache/tofu-plugins"
+        mkdir -p "$TF_PLUGIN_CACHE_DIR"
         export OPENTOFU_BINARY="$(command -v tofu)"
         env --unset=GITHUB_ACTIONS uv --directory "$REPO_DIR/ansible/ansible_collections/dragonbishop/cluster" \
-          run molecule test --scenario-name full-playbook
+          run --locked --no-default-groups --group integration molecule test --scenario-name full-playbook
         SCRIPT
         } | $ON_NODE bash -se
 
@@ -76,11 +72,11 @@ runs:
       env:
         REVISION: ${{ steps.flux-revision.outputs.revision }}
       run: |
-        $ON_NODE python3 "$REPO_DIR/src/data_science_cluster/tekton_run.py" core-test "$REVISION"
+        $ON_NODE uv --directory "$REPO_DIR" run --locked --no-default-groups python -m data_science_cluster.cluster tekton core-test "$REVISION"
 
     - name: Run Tekton code-quality through Kubernetes
       shell: bash
       env:
         REVISION: ${{ steps.flux-revision.outputs.revision }}
       run: |
-        $ON_NODE python3 "$REPO_DIR/src/data_science_cluster/tekton_run.py" code-quality "$REVISION"
+        $ON_NODE uv --directory "$REPO_DIR" run --locked --no-default-groups python -m data_science_cluster.cluster tekton code-quality "$REVISION"
