@@ -8,8 +8,10 @@ from pathlib import Path
 import pytest
 import yaml
 
-SCRIPTS = Path(__file__).resolve().parents[2] / "src/data_science_cluster"
-TEKTON = SCRIPTS.parents[1] / "infrastructure/tekton"
+from data_science_cluster.config import REPO_ROOT
+
+SRC = REPO_ROOT / "src"
+TEKTON = SRC.parent / "infrastructure/tekton"
 
 KUBECTL = """#!/usr/bin/env bash
 case "$*" in
@@ -32,36 +34,42 @@ def created_run(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     return created_run
 
 
-def run_script(script: str, *arguments: str) -> subprocess.CompletedProcess:
-    command = [sys.executable, SCRIPTS / script, *arguments]
-    return subprocess.run(command, check=False, capture_output=True, text=True)
+def run_tekton(*arguments: str) -> subprocess.CompletedProcess:
+    command = [
+        sys.executable,
+        "-m",
+        "data_science_cluster.cluster",
+        "tekton",
+        *arguments,
+    ]
+    return subprocess.run(command, cwd=SRC, check=False, capture_output=True, text=True)
 
 
 def test_a_successful_run_passes():
-    assert run_script("tekton_run.py", "core-test").returncode == 0
+    assert run_tekton("core-test").returncode == 0
 
 
 def test_a_failed_run_fails_with_its_message(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setenv("SUCCEEDED", "False")
-    result = run_script("tekton_run.py", "core-test")
+    result = run_tekton("core-test")
     assert result.returncode == 1
     assert "Failed: 1" in result.stdout
 
 
 def test_the_run_tests_the_requested_revision(created_run: Path):
-    run_script("tekton_run.py", "core-test", "main@sha1:abc123")
+    run_tekton("core-test", "main@sha1:abc123")
     parameters = json.loads(created_run.read_text())["spec"]["params"]
     assert parameters == [{"name": "revision", "value": "main@sha1:abc123"}]
 
 
 def test_an_image_build_builds_only_the_named_images(created_run: Path):
-    run_script("tekton_run.py", "image-build", "flux-system", "flows", "mlflow")
+    run_tekton("image-build", "flux-system", "flows", "mlflow")
     parameters = json.loads(created_run.read_text())["spec"]["params"]
     assert {"name": "images", "value": ["flows", "mlflow"]} in parameters
 
 
 def test_manual_and_triggered_builds_share_scheduling_rules(created_run: Path):
-    run_script("tekton_run.py", "image-build", "flux-system")
+    run_tekton("image-build", "flux-system")
     manual = json.loads(created_run.read_text())
     trigger = yaml.safe_load((TEKTON / "triggers/trigger-image-build.yaml").read_text())
     triggered = trigger["spec"]["template"]["spec"]["resourcetemplates"][0]
@@ -94,7 +102,7 @@ def test_image_plan_splits_unique_images(tmp_path, images, first, second):
 
 
 def test_ci_uses_the_named_pipeline_identity(created_run):
-    assert run_script("tekton_run.py", "core-test").returncode == 0
+    assert run_tekton("core-test").returncode == 0
     run = json.loads(created_run.read_text())
     assert run["metadata"]["namespace"] == "tekton-ci"
     assert run["spec"]["taskRunTemplate"]["serviceAccountName"] == "core-test"

@@ -1,11 +1,11 @@
-"""A module is installed while it is on, gone while it is off, and its test needs it on."""
+"""A module's objects are installed while it is on and removed when it is turned off."""
 
 import json
-import sys
+from pathlib import Path
 
 import pytest
 
-from data_science_cluster import modules
+from data_science_cluster.cluster import kubectl, modules
 
 
 class Cluster:
@@ -22,7 +22,7 @@ class Cluster:
         if arguments[0] == "label":
             self.owners["prefect"] = "shared"
         if arguments[0] == "apply":
-            path = modules.Path(arguments[-1])
+            path = Path(arguments[-1])
             for member in path.glob("*.yaml"):
                 self.owners[member.stem] = path.name
         if arguments[:2] == ("delete", modules.KUSTOMIZATIONS):
@@ -77,18 +77,17 @@ class Cluster:
 def cluster(monkeypatch: pytest.MonkeyPatch) -> Cluster:
     """A cluster with the flows module off, reached through the script's own commands."""
     cluster = Cluster()
-    monkeypatch.setattr(modules, "run_kubectl", cluster.run_kubectl)
-    monkeypatch.setattr(modules, "read_kubectl", cluster.read_kubectl)
+    monkeypatch.setattr(kubectl, "run", cluster.run_kubectl)
+    monkeypatch.setattr(kubectl, "read", cluster.read_kubectl)
     return cluster
 
 
 @pytest.fixture
-def run_modules(monkeypatch: pytest.MonkeyPatch):
+def run_modules():
     """Run the script with the given arguments and return its exit status."""
 
     def run(*arguments: str) -> int:
-        monkeypatch.setattr(sys, "argv", ["modules.py", *arguments])
-        return modules.main()
+        return modules.main(arguments)
 
     return run
 
@@ -178,11 +177,11 @@ def test_unready_model_blocks_install_and_retired_models_are_removed(
 
     monkeypatch.setattr(modules, "members", lambda _: installed)
     monkeypatch.setattr(
-        modules,
-        "read_kubectl",
+        kubectl,
+        "read",
         lambda *args: "rev" if "gitrepository/flux-system" in args else "",
     )
-    monkeypatch.setattr(modules, "run_kubectl", delete)
+    monkeypatch.setattr(kubectl, "run", delete)
     clock = iter([0, 1, 901])
     monkeypatch.setattr(modules.time, "monotonic", lambda: next(clock))
     monkeypatch.setattr(modules.time, "sleep", lambda _: None)
@@ -251,7 +250,7 @@ def test_pause_failure_keeps_resources(cluster, run_modules, monkeypatch):
 
 
 def test_busy_lock_blocks_changes(cluster, run_modules, monkeypatch):
-    monkeypatch.setattr(modules, "run_kubectl", lambda *args: args[0] != "create")
+    monkeypatch.setattr(kubectl, "run", lambda *args: args[0] != "create")
     assert run_modules("flows", "on") == 1
     assert not cluster.owners
 
