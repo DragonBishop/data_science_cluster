@@ -67,9 +67,32 @@ On Fedora/RHEL, the host firewall follows these rules:
 4. Pods in the trusted Cilium zone may reach the host. `k8s-containers-to-host` accepts `trusted -> HOST`. The pod's Cilium egress policy still names the host ports it needs, including API 6443, kubelet 10250, Hubble 4244, and the metrics ports Prometheus scrapes on the node (9445, 9446, 9963 and 9965).
 5. Keep Cilium interfaces and pod CIDR trusted, existing forwarding policies intact, and masquerading owned by Cilium.
 
-[`setup-firewall.sh`](../src/bash/setup-firewall.sh) applies these rules. `setup-firewall.sh --check`, which [`preflight.sh`](../src/bash/preflight.sh) runs, checks the LAN zone, port ranges and policy directions. These perimeter rules apply to firewalld on Fedora. On Ubuntu/Debian, the script keeps its existing UFW setup for Cilium.
+`mise setup-firewall` applies these rules through [the firewall module](../src/data_science_cluster/host/firewall.py). Run `mise setup-firewall --check` to inspect the LAN zone, port ranges and policy directions without applying changes. [Preflight](../src/data_science_cluster/host/preflight.py) uses the same checks. On Ubuntu, Debian and Arch, UFW checks cover forwarding, Gateway HTTPS, the pod CIDR and Cilium interfaces.
 
 A local firewall configuration check does not prove LAN isolation. Cilium's eBPF service and NodePort paths can bypass ordinary host input filtering. Check service continuity and unwanted exposure from a separate LAN client as described in [Verification](VERIFICATION.md#host-firewall-network-checks). Adding a listener requires reviewing both the host firewall and the receiving Cilium policy.
+
+## Gateway API and routes
+
+The cluster uses the vendored Gateway API Standard channel CRDs in [`standard-install.yaml`](../infrastructure/gateway/crds/standard-install.yaml). They match the Gateway API version bundled with k3s. Flux applies them through Kustomization `gateway-crds` before Cilium. Cilium's Helm values enable its Gateway API controller and define the `cilium` GatewayClass. Cilium programs the Gateway listeners through its Envoy data plane. Flux manages one shared Gateway, `gateway/internal-gateway`, at the configured `GATEWAY_IP` in [`gateway.yaml`](../infrastructure/gateway/server/gateway.yaml).
+
+### Listeners and route types
+
+| Listener | Protocol / port | Hostname or purpose | Route kind | TLS behavior |
+| --- | --- | --- | --- | --- |
+| `https` | HTTPS / 443 | `*.${INTERNAL_DOMAIN}` | `HTTPRoute` | Terminates TLS with Secret `gateway/internal-edge-cert`, issued by namespaced Issuer `gateway/openbao-desktop-issuer` |
+| `postgres` | TCP / 5432 | External PostgreSQL access | `TCPRoute` | Forwards TCP to PostgreSQL. PostgreSQL handles TLS and client authentication. |
+
+Both listeners admit Routes only from namespaces labeled `data-cluster/gateway-access: "true"`. An `HTTPRoute` selects the `https` listener through `parentRefs`, chooses a hostname, then names a Service and Service port in `backendRefs`. The wildcard `*.${INTERNAL_DOMAIN}` does not match the apex `${INTERNAL_DOMAIN}`. The database `TCPRoute` selects `postgres` and forwards to `postgres-cluster-rw:5432`. There is no Port 80 listener.
+
+Domain routes are Grafana's chart-generated `HTTPRoute` at `grafana.${INTERNAL_DOMAIN}`, Zot's `HTTPRoute` in [`zot-tls.yaml`](../infrastructure/zot/zot-tls.yaml), and PostgreSQL's [`postgres-external` TCPRoute](../apps/databases/cluster/databases-route.yaml). Hubble, Tekton, OpenBao, Prometheus, and SeaweedFS use Cilium local redirects. Their endpoints bypass the Gateway.
+
+For Zot, `BackendTLSPolicy` verifies the Gateway-to-Service TLS certificate against `openbao-int-ca`. Backend TLS settings are defined alongside the Service and Route.
+
+### Route attachment and traffic policy
+
+Route attachment, pod reachability, and LAN reachability are separate controls. The namespace label allows a Route to attach. Cilium policy must allow the Gateway's `ingress` identity to reach the backend pod port. The host firewall must allow LAN traffic to the published listener. An HTTPRoute references a Service port, while network policy targets the pod port.
+
+Gateway `Accepted` and `Programmed` conditions report listener readiness, and route parent status reports `Accepted` and `ResolvedRefs`. Those conditions show attachment and resolution only. Attachment can succeed even when backend network policy or the host firewall blocks traffic. `mise gateway-status` prints the conditions; the [Cluster API Reference](CLUSTER_API.md#service-routing) has the commands.
 
 ## How Cilium Decides
 
@@ -241,7 +264,7 @@ The route names the **Service port** (80). The receiver rule names the **pod por
 
 ### Adding a raw TCP service
 
-Reuse `databases-route.yaml` as the TCPRoute pattern. A different raw TCP service needs its own Gateway listener and port, because raw TCP selects backends by port. Add that port to the explicit allowances and the matching `--check` checks in `setup-firewall.sh`. Then add the route and receiver permission as above. Adding another HTTPS application uses the existing 443 listener.
+Reuse `databases-route.yaml` as the TCPRoute pattern. A different raw TCP service needs its own Gateway listener and port, because raw TCP selects backends by port. Add that port to `zone_rules()` in `host/firewall.py` so setup and inspection both include it. Then add the route and receiver permission as above. Adding another HTTPS application uses the existing 443 listener.
 
 ## Finding a Missing Rule
 
