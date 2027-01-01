@@ -6,9 +6,8 @@ from pathlib import Path
 import pytest
 import yaml
 
-from data_science_cluster.cluster_config import find_collections, read_cluster_config
-
-REPO_ROOT = Path(__file__).resolve().parents[2]
+from data_science_cluster import read_cluster_config
+from data_science_cluster.config import REPO_ROOT, find_collections
 
 
 def test_the_values_are_the_ones_flux_applies():
@@ -35,3 +34,18 @@ def test_the_repository_holds_the_collections_without_a_shared_folder(
 ):
     monkeypatch.setenv("HOME", str(tmp_path))
     assert find_collections() == REPO_ROOT / "ansible"
+
+
+def test_configuration_follows_declared_patches(tmp_path, monkeypatch):
+    from data_science_cluster import config
+
+    monkeypatch.setattr(config, "REPO_ROOT", tmp_path)
+    directory = tmp_path / "infrastructure/cluster-config"
+    directory.mkdir(parents=True)
+    (directory / "kustomization.yaml").write_text(
+        "resources: [base.yaml]\npatches: [{path: override.yaml}]\n"
+    )
+    (directory / "base.yaml").write_text("data: {KEY: old}\n")
+    (directory / "override.yaml").write_text("data: {KEY: 'quoted: value'}\n")
+    (directory / "ignored.yaml").write_text("data: {OTHER: unused}\n")
+    assert read_cluster_config() == {"KEY": "quoted: value"}
