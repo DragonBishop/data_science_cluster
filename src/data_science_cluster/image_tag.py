@@ -1,7 +1,7 @@
 """Print an image's tag, a hash of its folder and the files it copies."""
 
+import argparse
 import hashlib
-import sys
 from pathlib import Path
 
 
@@ -23,11 +23,12 @@ def list_image_files(image_dir):
     return files
 
 
-def main():
+def main(argv=None):
     """Print the tag of the image in the folder given as an argument."""
-    contents = b"".join(
-        path.read_bytes() for path in list_image_files(Path(sys.argv[1]))
-    )
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("directory", type=Path)
+    args = parser.parse_args(argv)
+    contents = b"".join(path.read_bytes() for path in list_image_files(args.directory))
     print(hashlib.sha256(contents).hexdigest()[:12])
 
 
