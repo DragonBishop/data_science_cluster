@@ -13,7 +13,7 @@
   "customizations": {
     "vscode": {
       "settings": {
-        "python.defaultInterpreterPath": "/home/vscode/.venv/bin/python"
+        "python.defaultInterpreterPath": "${workspaceFolder}/.venv/bin/python"
       },
       "extensions": [
         // Python
@@ -22,7 +22,6 @@
         "ms-python.debugpy",
         "ms-python.python",
         "ms-python.vscode-python-envs",
-        "ms-toolsai.jupyter",
 
         // DataOps
         "ms-azuretools.vscode-containers",
@@ -36,7 +35,6 @@
         "github.vscode-pull-request-github",
 
         // Syntax
-        "jetmartin.bats",
         "redhat.vscode-yaml",
         "samuelcolvin.jinjahtml",
         "tamasfe.even-better-toml",

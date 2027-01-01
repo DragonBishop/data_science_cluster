@@ -10,7 +10,7 @@ ENV REPOSITORY=${REPOSITORY} \
 
 # Install prerequisites
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    build-essential git ca-certificates curl fzf gnupg openssl unzip sudo bats \
+    build-essential git ca-certificates curl fzf gnupg openssl unzip sudo \
  && rm -rf /var/lib/apt/lists/*
 
 ENV UV_INSTALL_DIR="/usr/local/bin" \
@@ -34,7 +34,7 @@ ADD https://raw.githubusercontent.com/${REPOSITORY}/${REPO_REF}/mise.toml \
     https://raw.githubusercontent.com/${REPOSITORY}/${REPO_REF}/mise.lock /tmp/mise/
 # Every tool links into /usr/local/bin
 WORKDIR /tmp/mise
-# Safe mode skips cluster_config.py, which the image lacks here
+# Safe mode skips config.py, which the image lacks here
 RUN export MISE_SAFE=1 \
  && mise trust \
  && mise install --system --locked \

@@ -5,18 +5,11 @@ FROM python:3.14.11-slim
 # pip's vendored setuptools fails the image scan
 RUN pip uninstall --yes pip
 
-# Source repo; the image's clone seeds a devcontainer's empty workspace volume.
-ARG REPOSITORY=DragonBishop/data_science_cluster
-ARG REPO_REF=main
-ARG REPO_SHA=
-ENV REPOSITORY=${REPOSITORY} \
-    REPO_REF=${REPO_REF}
-
 RUN find /etc/apt -type f \( -name '*.sources' -o -name '*.list' \) \
       -exec sed -i 's|http://deb.debian.org|https://deb.debian.org|g; s|http://security.debian.org|https://security.debian.org|g' {} +
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    build-essential git ca-certificates curl fzf gnupg openssl unzip bats passwd \
+    build-essential git ca-certificates curl fzf gnupg openssl unzip passwd \
  && rm -rf /var/lib/apt/lists/*
 
 ENV UV_INSTALL_DIR="/usr/local/bin" \
@@ -37,7 +30,7 @@ COPY --from=ghcr.io/jdx/mise:2026.12.11@sha256:53d2c010d0adade3ffe053b1260c06e27
 COPY mise.toml mise.lock /tmp/mise/
 # The host-only tools stay out
 WORKDIR /tmp/mise
-# Safe mode skips cluster_config.py, which the image lacks here
+# Safe mode skips config.py, which the image lacks here
 RUN export MISE_SAFE=1 \
  && mise trust \
  && tools='aqua:astral-sh/uv aqua:cli/cli aqua:duckdb/duckdb aqua:helm/helm aqua:fluxcd/flux2 github:cloudnative-pg/cloudnative-pg' \
@@ -69,15 +62,15 @@ RUN useradd -ms /bin/bash vscode \
 USER vscode
 WORKDIR /home/vscode/data_science_cluster
 
-# .venv outside the workspace
-ENV UV_PROJECT_ENVIRONMENT=/home/vscode/.venv
+# Source repo; the image's clone seeds a devcontainer's empty workspace volume.
+ARG REPOSITORY=DragonBishop/data_science_cluster
+ARG REPO_REF=main
+ARG REPO_SHA=
+ENV REPOSITORY=${REPOSITORY} \
+    REPO_REF=${REPO_REF}
+
 RUN git clone --branch "${REPO_REF}" "https://github.com/${REPOSITORY}.git" . \
  && if [ -n "${REPO_SHA}" ]; then git checkout --detach "${REPO_SHA}"; fi
-# image_tag.py hashes the files COPY names
-COPY --chown=vscode:vscode --chmod=0644 .python-version pyproject.toml uv.lock ./
-RUN uv sync --frozen --group notebook --group flows --group dbt --group mlflow
-ENV UV_NO_SYNC=1
-
 RUN printf '#!/bin/sh\nset -eu\nif [ -n "${VSCODE_CLI_ACCESS_TOKEN:-}" ]; then\n  code tunnel user login --provider github\nfi\nexec code tunnel --accept-server-license-terms --name "${TUNNEL_NAME:-datasci-k8s-cluster}"\n' > /home/vscode/tunnel-entrypoint.sh \
  && chmod +x /home/vscode/tunnel-entrypoint.sh
 
