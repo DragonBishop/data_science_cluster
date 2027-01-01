@@ -33,7 +33,7 @@ spec:
     caCertificateRefs:
       - group: ""
         kind: ConfigMap
-        name: openbao-root-ca
+        name: openbao-int-ca
 ---
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
