@@ -213,7 +213,39 @@ output "desktop_ca" {
   value = vault_pki_secret_backend_root_sign_intermediate.desktop[local.pki_newest_generation].certificate
 }
 
-# The newest generation signs SPIRE's CA, cert-manager's certificates and the desktop certificates
+# SPIRE's CA chains to a root of its own, so the bundled roots sign the
+# name-constrained intermediates.
+resource "vault_mount" "pki_spire" {
+  path                  = "pki_spire"
+  type                  = "pki"
+  max_lease_ttl_seconds = 315360000 #10y
+}
+
+resource "vault_pki_secret_backend_key" "spire" {
+  for_each = toset(var.pki_generations)
+  backend  = vault_mount.pki_spire.path
+  type     = "internal"
+  key_name = "spire-root-g${each.key}"
+  key_type = "ec"
+  key_bits = 256
+}
+
+resource "vault_pki_secret_backend_root_cert" "spire" {
+  for_each    = toset(var.pki_generations)
+  backend     = vault_mount.pki_spire.path
+  type        = "existing"
+  key_ref     = vault_pki_secret_backend_key.spire[each.key].key_id
+  common_name = "data-science-cluster SPIRE Root CA G${each.key}"
+  ttl         = "315360000"
+  issuer_name = "spire-root-g${each.key}"
+}
+
+resource "vault_pki_secret_backend_config_issuers" "pki_spire" {
+  backend = vault_mount.pki_spire.path
+  default = vault_pki_secret_backend_root_cert.spire[local.pki_newest_generation].issuer_id
+}
+
+# The newest generation signs cert-manager's certificates and the desktop certificates
 resource "vault_pki_secret_backend_config_issuers" "pki" {
   backend = vault_mount.pki_root.path
   default = vault_pki_secret_backend_root_cert.root[local.pki_newest_generation].issuer_id
@@ -240,9 +272,8 @@ resource "kubernetes_secret_v1" "openbao_root_cas" {
   }
 }
 
-# The intermediates are what in-cluster clients verify against. The root also
-# holds SPIRE's unconstrained CA, so nothing but the intermediates themselves
-# should trust it.
+# The intermediates in-cluster clients verify against, beside their roots in
+# the openbao-int-ca Bundle
 resource "kubernetes_secret_v1" "openbao_int_cas" {
   metadata {
     name      = "openbao-int-cas"
@@ -261,5 +292,16 @@ resource "kubernetes_secret_v1" "openbao_desktop_cas" {
   }
   data = {
     "ca.crt" = join("\n", [for generation in var.pki_generations : vault_pki_secret_backend_root_sign_intermediate.desktop[generation].certificate])
+  }
+}
+
+# SPIRE's roots, for OpenBao's cert auth and the rotation gate
+resource "kubernetes_secret_v1" "openbao_spire_cas" {
+  metadata {
+    name      = "openbao-spire-cas"
+    namespace = "cert-manager"
+  }
+  data = {
+    "ca.crt" = join("\n", [for generation in var.pki_generations : vault_pki_secret_backend_root_cert.spire[generation].certificate])
   }
 }

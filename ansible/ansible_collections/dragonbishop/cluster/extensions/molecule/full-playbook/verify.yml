@@ -7,6 +7,9 @@
     live_openbao_roots: >-
       {{ live_openbao_root_cas.resources[0].data['ca.crt'] | b64decode
          | regex_findall(certificate_pattern) | map('trim') | sort }}
+    live_openbao_spire_roots: >-
+      {{ live_openbao_spire_root_cas.resources[0].data['ca.crt'] | b64decode
+         | regex_findall(certificate_pattern) | map('trim') | sort }}
   tasks:
     - name: Wait for Flux to apply cluster-config
       ansible.builtin.command:
@@ -42,15 +45,15 @@
           - cilium_values == (live_cilium_values.resources[0].data['values.yaml'] | from_yaml)
         fail_msg: the cilium role's values differ from the cilium-values ConfigMap
 
-    - name: Wait for OpenBao's root CA in spire
+    - name: Wait for OpenBao's SPIRE roots
       kubernetes.core.k8s_info:
-        kind: ConfigMap
-        name: openbao-int-ca
-        namespace: spire
-      register: spire_openbao_root_ca
+        kind: Secret
+        namespace: cert-manager
+        name: openbao-spire-cas
+      register: live_openbao_spire_root_cas
       until:
-        - spire_openbao_root_ca.resources | length == 1
-        - spire_openbao_root_ca.resources[0].data.get('ca.crt', '') | length > 0
+        - live_openbao_spire_root_cas.resources | length == 1
+        - live_openbao_spire_root_cas.resources[0].data.get('ca.crt', '') | length > 0
       retries: 60
       delay: 5
 
@@ -61,12 +64,12 @@
         namespace: spire
       register: spire_server_service
 
-    - name: It should sign SPIRE's certificate with the OpenBao root
+    - name: It should sign SPIRE's certificate with OpenBao's SPIRE root
       ansible.builtin.command:
         cmd: >-
           timeout 10s openssl s_client -brief -alpn h2 -verify_return_error
           -CAfile /dev/stdin -connect {{ spire_server_service.resources[0].spec.clusterIP }}:443
-        stdin: "{{ spire_openbao_root_ca.resources[0].data['ca.crt'] }}"
+        stdin: "{{ live_openbao_spire_root_cas.resources[0].data['ca.crt'] | b64decode }}"
       changed_when: false
 
     - name: Wait for Flux to adopt cert-manager
@@ -182,6 +185,13 @@
         stdin: ""
       changed_when: false
 
+    - name: Read the live OpenBao roots
+      kubernetes.core.k8s_info:
+        kind: Secret
+        namespace: cert-manager
+        name: openbao-root-cas
+      register: live_openbao_root_cas
+
     - name: Verify the shared Gateway
       vars:
         gateway_hostname: "databases.{{ live_cluster_config.resources[0].data.INTERNAL_DOMAIN }}"
@@ -193,7 +203,7 @@
               timeout 10s openssl s_client -brief -verify_return_error
               -verify_hostname {{ gateway_hostname }} -servername {{ gateway_hostname }}
               -CAfile /dev/stdin -connect {{ gateway_address }}:443
-            stdin: "{{ spire_openbao_root_ca.resources[0].data['ca.crt'] }}"
+            stdin: "{{ live_openbao_root_cas.resources[0].data['ca.crt'] | b64decode }}"
           changed_when: false
 
         - name: It should serve PostgreSQL through the Gateway
@@ -246,17 +256,10 @@
           become: true
           changed_when: false
 
-    - name: Read the live OpenBao roots
-      kubernetes.core.k8s_info:
-        kind: Secret
-        namespace: cert-manager
-        name: openbao-int-cas
-      register: live_openbao_root_cas
-
     - name: It should keep one live OpenBao root
       ansible.builtin.assert:
         that: live_openbao_roots | length == 1
-        fail_msg: "openbao-int-cas holds {{ live_openbao_roots | length }} roots"
+        fail_msg: "openbao-root-cas holds {{ live_openbao_roots | length }} roots"
 
     - name: Check the administrator logins stored in OpenBao
       vars:
@@ -287,7 +290,7 @@
         url: "https://localhost:8210/v1/{{ item.key }}/issuers?list=true"
         ca_path: "{{ openbao_local_dir }}/certs/openbao-internal-ca.crt"
         use_proxy: false
-      loop: "{{ {'pki': 1, 'pki_int': 2, 'pki_desktop': 2} | dict2items }}"
+      loop: "{{ {'pki': 1, 'pki_int': 2, 'pki_desktop': 2, 'pki_spire': 1} | dict2items }}"
       register: pki_issuer_lists
 
     - name: It should keep only the live generation's issuers in each PKI mount
@@ -307,10 +310,10 @@
       register: spire_bundle
       changed_when: false
 
-    - name: It should hold only the live OpenBao root in SPIRE's bundle
+    - name: It should hold the live SPIRE roots in SPIRE's bundle
       ansible.builtin.assert:
-        that: spire_bundle_roots == live_openbao_roots
-        fail_msg: SPIRE's bundle holds roots other than the live OpenBao root
+        that: spire_bundle_roots == live_openbao_spire_roots
+        fail_msg: SPIRE's bundle holds roots other than the live SPIRE roots
       vars:
         spire_bundle_roots: >-
           {{ spire_bundle.stdout | regex_findall(certificate_pattern) | map('trim') | sort }}
