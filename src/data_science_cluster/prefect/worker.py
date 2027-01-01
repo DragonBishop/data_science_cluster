@@ -25,34 +25,43 @@ from prefect.client.schemas.sorting import DeploymentSort
 from prefect.exceptions import ObjectNotFound
 from prefect_kubernetes.worker import KubernetesWorker, KubernetesWorkerJobConfiguration
 
+JOB_FIELDS_THE_VALIDATOR_REJECTS = ("completions", "parallelism")
+
+
+def configure_flows(template, env):
+    """Point the run at Postgres and switch off dlt telemetry."""
+    pod = template["spec"]
+    template["metadata"]["labels"]["data-cluster/postgres-client"] = "true"
+    pod["volumes"].append({"name": "postgres-ca", "configMap": {"name": "postgres-ca"}})
+    pod["containers"][0]["volumeMounts"].append(
+        {"name": "postgres-ca", "mountPath": "/etc/postgres-ca", "readOnly": True}
+    )
+    env.update(
+        DESTINATION__POSTGRES__CREDENTIALS__HOST="postgres-cluster-rw.databases.svc.cluster.local",
+        DESTINATION__POSTGRES__CREDENTIALS__DATABASE=os.environ["DATABASE"],
+        PGSSLMODE="verify-full",
+        PGSSLROOTCERT="/etc/postgres-ca/ca.crt",
+        RUNTIME__DLTHUB_TELEMETRY="false",
+    )
+
+
+def configure_ml(_template, env):
+    """Point the run at the MLflow tracking server."""
+    env.update(
+        MLFLOW_TRACKING_URI="https://mlflow.mlflow.svc.cluster.local:5000",
+        MLFLOW_TRACKING_USERNAME="trainer",
+        MLFLOW_TRACKING_SERVER_CERT_PATH="/etc/openbao-int-ca/ca.crt",
+    )
+
+
+MODULE_SETTINGS = {"flows": configure_flows, "ml": configure_ml}
+
 
 def configure_module(module, template, env):
     """Attach only the database or tracking settings for this module."""
-    pod = template["spec"]
-    runner = pod["containers"][0]
-    if module == "flows":
-        template["metadata"]["labels"]["data-cluster/postgres-client"] = "true"
-        pod["volumes"].append(
-            {"name": "postgres-ca", "configMap": {"name": "postgres-ca"}}
-        )
-        runner["volumeMounts"].append(
-            {"name": "postgres-ca", "mountPath": "/etc/postgres-ca", "readOnly": True}
-        )
-        env.update(
-            DESTINATION__POSTGRES__CREDENTIALS__HOST="postgres-cluster-rw.databases.svc.cluster.local",
-            DESTINATION__POSTGRES__CREDENTIALS__DATABASE=os.environ["DATABASE"],
-            PGSSLMODE="verify-full",
-            PGSSLROOTCERT="/etc/postgres-ca/ca.crt",
-            RUNTIME__DLTHUB_TELEMETRY="false",
-        )
-    elif module == "ml":
-        env.update(
-            MLFLOW_TRACKING_URI="https://mlflow.mlflow.svc.cluster.local:5000",
-            MLFLOW_TRACKING_USERNAME="trainer",
-            MLFLOW_TRACKING_SERVER_CERT_PATH="/etc/openbao-root-ca/ca.crt",
-        )
-    else:
+    if module not in MODULE_SETTINGS:
         raise ValueError(f"Unknown module {module}")
+    MODULE_SETTINGS[module](template, env)
 
 
 @cache
@@ -87,26 +96,48 @@ def job_template():
     }
 
 
+def validator_ready(template):
+    """Return a copy of the job configuration that prefect-kubernetes 0.8.4 accepts.
+
+    That release rejects valid Job fields inside PodSpec, so they are added here
+    and taken off again by `without_validator_padding`.
+    """
+    config = deepcopy(template["job_configuration"])
+    pod_spec = config["job_manifest"]["spec"]["template"]["spec"]
+    pod_spec.update((field, 1) for field in JOB_FIELDS_THE_VALIDATOR_REJECTS)
+    return config
+
+
+def without_validator_padding(job):
+    """Take off the fields that `validator_ready` put on."""
+    pod_spec = job.job_manifest["spec"]["template"]["spec"]
+    for field in JOB_FIELDS_THE_VALIDATOR_REJECTS:
+        del pod_spec[field]
+    return job
+
+
+def reject_overrides(base_job_template, values):
+    """Refuse any template or Job override other than the one we publish."""
+    if base_job_template != job_template() or values:
+        raise ValueError("Unexpected pool template or Job overrides")
+
+
 class PlatformJob(KubernetesWorkerJobConfiguration):
+    """Prefect's hook for a worker's Job configuration, kept to wiring.
+
+    Prefect calls `model_json_schema`, `json_template`, `resolve_for_flow_run`
+    and `from_template_and_values` on this class, so it has to be a subclass.
+    Everything it decides lives in the functions above.
+    """
+
     @classmethod
     def _base_environment(cls):
-        # Prevent Jobs from inheriting worker credentials.
         return {}
 
     @classmethod
     async def from_template_and_values(cls, base_job_template, values, client=None):
-        template = job_template()
-        if base_job_template != template or values:
-            raise ValueError("Unexpected pool template or Job overrides")
-        # prefect-kubernetes 0.8.4 incorrectly validates Job fields in PodSpec.
-        config = deepcopy(template["job_configuration"])
-        spec = config["job_manifest"]["spec"]["template"]["spec"]
-        spec.update(completions=1, parallelism=1)
-        job = cls(**config)
-        manifest = job.job_manifest["spec"]
-        for field in ("completions", "parallelism"):
-            del manifest["template"]["spec"][field]
-        return job
+        reject_overrides(base_job_template, values)
+        return without_validator_padding(cls(**validator_ready(job_template())))
 
 
 async def deployments(client, pool):
@@ -119,6 +150,15 @@ async def deployments(client, pool):
         for deployment in page:
             yield deployment
         offset += len(page)
+
+
+def desired_tags(deployment, pause, tag):
+    """The tags a deployment should carry for the requested pause state."""
+    if pause and not deployment.paused:
+        return [*deployment.tags, tag]
+    if not pause and tag in deployment.tags:
+        return [item for item in deployment.tags if item != tag]
+    return list(deployment.tags)
 
 
 async def switch_pool(client, pool, pause):
@@ -138,12 +178,8 @@ async def switch_pool(client, pool, pause):
     # A list of deployment IDs can exceed Prefect's 5000-byte variable limit.
     tag = f"data-cluster-paused-{pool}"
     async for deployment in deployments(client, pool):
-        tags = deployment.tags
-        if pause and not deployment.paused:
-            tags = [*tags, tag]
-        elif not pause and tag in tags:
-            tags = [item for item in tags if item != tag]
-        else:
+        tags = desired_tags(deployment, pause, tag)
+        if tags == deployment.tags:
             continue
         await client.update_deployment(
             deployment.id, DeploymentUpdate(paused=pause, tags=tags)
@@ -174,12 +210,13 @@ async def check_pool(client, pool):
     async with asyncio.timeout(600):
         while True:
             state = (await client.read_flow_run(run.id)).state
-            if state and state.is_final():
-                if not state.is_completed():
-                    raise RuntimeError(f"Run {run.id} ended in {state.name}")
-                print(state.message)
-                return
-            await asyncio.sleep(5)
+            if not (state and state.is_final()):
+                await asyncio.sleep(5)
+                continue
+            if not state.is_completed():
+                raise RuntimeError(f"Run {run.id} ended in {state.name}")
+            print(state.message)
+            return
 
 
 def make_worker(pool):
@@ -206,24 +243,27 @@ async def configure_pool(client, pool):
         await client.update_work_pool(pool, WorkPoolUpdate(**settings))
 
 
+async def run_once(client, pool, action):
+    """Run a single command and stop, instead of starting a worker."""
+    if action == "test":
+        return await check_pool(client, pool)
+    if action in {"pause", "resume"}:
+        return await switch_pool(client, pool, action == "pause")
+    raise ValueError(f"Unknown worker action {action}")
+
+
 async def main(action="start"):
     pool = os.environ["WORK_POOL"]
+    if action != "start":
+        async with get_client() as client:
+            await run_once(client, pool, action)
+        return
     ready = Path.home() / "pool-ready"
-    if action == "start":
-        ready.unlink(missing_ok=True)
+    ready.unlink(missing_ok=True)
     async with get_client() as client:
-        if action == "test":
-            await check_pool(client, pool)
-            return
-        if action in {"pause", "resume"}:
-            await switch_pool(client, pool, action == "pause")
-            return
-        if action != "start":
-            raise ValueError(f"Unknown worker action {action}")
         await configure_pool(client, pool)
-    worker = make_worker(pool)
     ready.touch()
-    await worker.start()
+    await make_worker(pool).start()
 
 
 if __name__ == "__main__":

@@ -5,18 +5,20 @@ import asyncio
 import json
 import os
 import re
-import subprocess
 
 from prefect.client.orchestration import get_client
 from prefect.client.schemas.actions import DeploymentScheduleCreate
 from prefect.client.schemas.schedules import CronSchedule
 from prefect.exceptions import ObjectNotFound
 
+from .project import git, release, validate_repository
+
 GIT_CLONE = "prefect.deployments.steps.git_clone"
 
 
-def git(*args):
-    return subprocess.check_output(["git", *args], text=True).strip()
+def entrypoint_path(entrypoint):
+    """Return the repository-relative module that a `file.py:function` entrypoint names."""
+    return entrypoint.partition(":")[0]
 
 
 def validate_release(name, repository, revision, entrypoint, parameters):
@@ -25,17 +27,14 @@ def validate_release(name, repository, revision, entrypoint, parameters):
     if not isinstance(parameters, dict):
         raise TypeError("Flow parameters must be a JSON object")
     path, _, function = entrypoint.partition(":")
-    if (
-        not path.endswith(".py")
-        or path.startswith("/")
-        or ".." in path.split("/")
-        or not function.isidentifier()
-    ):
+    relative = (
+        path.endswith(".py")
+        and not path.startswith("/")
+        and ".." not in path.split("/")
+    )
+    if not (relative and function.isidentifier()):
         raise ValueError("Expected a repository-relative file.py:function")
-    if not re.fullmatch(r"https://github\.com/[\w.-]+/[\w.-]+", repository):
-        raise ValueError(
-            "Expected a public HTTPS GitHub repository without credentials"
-        )
+    validate_repository(repository)
     if not re.fullmatch(r"[0-9a-f]{40}", revision):
         raise ValueError("Expected a full Git commit SHA")
 
@@ -85,27 +84,35 @@ async def publish(
     )
 
 
-async def main():
+def arguments(argv=None):
+    """Read the command line and check the connection settings."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("pool", choices=["etl-kubernetes", "ml-kubernetes"])
     parser.add_argument("name")
     parser.add_argument("entrypoint", help="path/to/file.py:function")
     parser.add_argument("--cron", help="UTC cron expression, omit for manual runs")
     parser.add_argument("--parameters", type=json.loads, default={})
-    args = parser.parse_args()
-    if not os.getenv("PREFECT_API_URL", "").startswith("https://") or not os.getenv(
-        "PREFECT_API_AUTH_STRING"
-    ):
-        parser.error("Set PREFECT_API_URL (HTTPS) and PREFECT_API_AUTH_STRING")
-    repository = git("remote", "get-url", "origin").replace(
-        "git@github.com:", "https://github.com/"
-    )
-    revision = git("rev-parse", "HEAD")
-    path = args.entrypoint.partition(":")[0]
+    args = parser.parse_args(argv)
+    if not os.getenv("PREFECT_API_URL", "").startswith("https://"):
+        parser.error("Set PREFECT_API_URL to an HTTPS address")
+    if not os.getenv("PREFECT_API_AUTH_STRING"):
+        parser.error("Set PREFECT_API_AUTH_STRING")
+    return args
+
+
+def committed(entrypoint, revision):
+    """Raise when the entrypoint's module is not in the commit being published."""
+    path = entrypoint_path(entrypoint)
     if not git(
         "ls-tree", "--full-tree", "--name-only", revision, "--", f":(literal){path}"
     ):
-        parser.error(f"{path} is not in the current commit")
+        raise ValueError(f"{path} is not in the current commit")
+
+
+async def main():
+    args = arguments()
+    repository, revision = release()
+    committed(args.entrypoint, revision)
     async with get_client() as client:
         print(
             await publish(

@@ -23,44 +23,64 @@ def validate_sources(path):
 
 
 def install(directory):
+    """Install a project's locked dependencies and put them on the import path."""
     project = Path(directory).resolve()
     files = [project / name for name in MANIFESTS]
     if not any(path.exists() or path.is_symlink() for path in files):
         return
+    checked_manifests(files)
+    expose(project, install_wheels(files))
+
+
+def checked_manifests(files):
+    """Refuse anything but two regular files, and refuse a lock off PyPI."""
     if any(path.is_symlink() or not path.is_file() for path in files):
         raise ValueError("Commit both pyproject.toml and uv.lock as regular files")
+    validate_sources(files[1])
 
-    # Isolate uv from project settings and inherited credentials.
+
+def isolated(work):
+    """Return a runner that sees neither the caller's settings nor its credentials."""
+
+    def uv(*args):
+        subprocess.run(
+            [
+                "uv",
+                "--no-config",
+                "--no-python-downloads",
+                *args,
+                "--python",
+                sys.executable,
+            ],
+            cwd=work,
+            env={"PATH": os.environ["PATH"], "HOME": str(work)},
+            check=True,
+        )
+
+    return uv
+
+
+def cutoff(manifest):
+    """Return the lock cutoff, the one project setting --no-config drops."""
+    with manifest.open("rb") as stream:
+        value = tomllib.load(stream).get("tool", {}).get("uv", {}).get("exclude-newer")
+    return [] if value is None else [f"--exclude-newer={value}"]
+
+
+def install_wheels(files):
+    """Install the lock into a fresh directory and return it.
+
+    The export is offline and locked, and neither builds nor runs project code.
+    The install takes hash-checked wheels only and resolves nothing beside them.
+    """
     with tempfile.TemporaryDirectory() as scratch:
         work = Path(scratch)
         for path in files:
             (work / path.name).write_bytes(path.read_bytes())
-        validate_sources(work / "uv.lock")
-
-        # Preserve only the lock cutoff under --no-config.
-        with (work / "pyproject.toml").open("rb") as stream:
-            settings = tomllib.load(stream).get("tool", {}).get("uv", {})
-        cutoff = settings.get("exclude-newer")
-        export_options = [] if cutoff is None else [f"--exclude-newer={cutoff}"]
-
-        def uv(*args):
-            subprocess.run(
-                [
-                    "uv",
-                    "--no-config",
-                    "--no-python-downloads",
-                    *args,
-                    "--python",
-                    sys.executable,
-                ],
-                cwd=work,
-                env={"PATH": os.environ["PATH"], "HOME": scratch},
-                check=True,
-            )
-
+        uv = isolated(work)
         uv(
             "export",
-            *export_options,
+            *cutoff(work / "pyproject.toml"),
             "--offline",
             "--locked",
             "--no-build",
@@ -84,7 +104,11 @@ def install(directory):
             "-r",
             "requirements.txt",
         )
+    return target
 
+
+def expose(project, target):
+    """Put the installed packages first on the import path and the command path."""
     # Prefect changes directory after checkout.
     paths = [str(target)]
     src = project / "src"
@@ -93,7 +117,3 @@ def install(directory):
     sys.path[:0] = paths
     for key, path in (("PYTHONPATH", os.pathsep.join(paths)), ("PATH", target / "bin")):
         os.environ[key] = os.pathsep.join(filter(None, [str(path), os.getenv(key)]))
-
-
-if __name__ == "__main__":
-    install(Path.cwd())
