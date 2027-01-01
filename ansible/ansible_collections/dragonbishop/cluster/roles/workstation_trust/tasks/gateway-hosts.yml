@@ -1,23 +1,39 @@
 ---
-- name: List the Flux Kustomizations
-  kubernetes.core.k8s_info:
-    api_version: kustomize.toolkit.fluxcd.io/v1
-    kind: Kustomization
-    namespace: flux-system
-  register: workstation_trust_flux_kustomizations
-
-- name: Wait for each Flux Kustomization
-  kubernetes.core.k8s_info:
-    api_version: kustomize.toolkit.fluxcd.io/v1
-    kind: Kustomization
-    namespace: flux-system
-    name: "{{ item }}"
-    wait: true
-    wait_condition:
-      type: Ready
-      status: "True"
-    wait_timeout: 1200
-  loop: "{{ workstation_trust_flux_kustomizations.resources | map(attribute='metadata.name') | sort }}"
+- name: Check Flux readiness before resolving Gateway hostnames
+  vars:
+    workstation_trust_flux_stalled: |-
+      {% set stalled = namespace(messages=[]) %}
+      {% for resource in workstation_trust_flux_kustomizations.resources %}
+      {% set ready = resource.status.conditions | default([])
+         | selectattr('type', 'equalto', 'Ready') | first | default({}) %}
+      {% if ready.status | default('Unknown') != 'True' %}
+      {% set stalled.messages = stalled.messages +
+         [resource.metadata.name ~ ': ' ~ (ready.message | default('no Ready condition'))] %}
+      {% endif %}
+      {% endfor %}
+      {{ stalled.messages }}
+  block:
+    - name: Wait for every Flux Kustomization to be Ready
+      kubernetes.core.k8s_info:
+        api_version: kustomize.toolkit.fluxcd.io/v1
+        kind: Kustomization
+        namespace: flux-system
+      register: workstation_trust_flux_kustomizations
+      until: >-
+        workstation_trust_flux_kustomizations is succeeded and
+        workstation_trust_flux_stalled | length == 0
+      retries: 60
+      delay: 30
+  rescue:
+    - name: Report why Flux did not become Ready
+      ansible.builtin.fail:
+        msg: |-
+          {% if workstation_trust_flux_kustomizations.resources is defined %}
+          Flux Kustomizations never became Ready:
+          {{ workstation_trust_flux_stalled | join('\n') }}
+          {% else %}
+          {{ ansible_failed_result.msg }}
+          {% endif %}
 
 - name: Read the HTTPRoutes
   kubernetes.core.k8s_info:
