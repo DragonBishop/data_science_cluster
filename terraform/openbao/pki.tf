@@ -239,3 +239,27 @@ resource "kubernetes_secret_v1" "openbao_root_cas" {
     "ca.crt" = join("\n", [for generation in var.pki_generations : vault_pki_secret_backend_root_cert.root[generation].certificate])
   }
 }
+
+# The intermediates are what in-cluster clients verify against. The root also
+# holds SPIRE's unconstrained CA, so nothing but the intermediates themselves
+# should trust it.
+resource "kubernetes_secret_v1" "openbao_int_cas" {
+  metadata {
+    name      = "openbao-int-cas"
+    namespace = "cert-manager"
+  }
+  data = {
+    "ca.crt" = join("\n", [for generation in var.pki_generations : vault_pki_secret_backend_root_sign_intermediate.int_signed[generation].certificate])
+  }
+}
+
+# The workstation-facing intermediate, for clients that verify a desktop Issuer
+resource "kubernetes_secret_v1" "openbao_desktop_cas" {
+  metadata {
+    name      = "openbao-desktop-cas"
+    namespace = "cert-manager"
+  }
+  data = {
+    "ca.crt" = join("\n", [for generation in var.pki_generations : vault_pki_secret_backend_root_sign_intermediate.desktop[generation].certificate])
+  }
+}
