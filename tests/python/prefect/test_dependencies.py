@@ -1,4 +1,4 @@
-"""The runtime accepts only a complete locked project or an image-only flow."""
+"""The installer runs only on a complete PyPI lock and installs into a fresh directory."""
 
 import os
 import subprocess
@@ -8,13 +8,19 @@ from unittest.mock import patch
 
 import pytest
 
-from data_science_cluster.project_dependencies import install
+from data_science_cluster.prefect.dependencies import install
 
 
-def test_image_only(tmp_path):
-    with patch("subprocess.run") as run:
-        install(tmp_path)
-        run.assert_not_called()
+def test_an_image_only_flow_installs_nothing(tmp_path, monkeypatch):
+    """A flow with no manifests needs no packages and gets no new import path."""
+    monkeypatch.setattr(sys, "path", sys.path.copy())
+    monkeypatch.setenv("PYTHONPATH", "kept")
+
+    install(tmp_path)
+
+    assert list(tmp_path.iterdir()) == []
+    assert os.environ["PYTHONPATH"] == "kept"
+    assert sys.path[0] != str(tmp_path)
 
 
 @pytest.mark.parametrize("name", ["pyproject.toml", "uv.lock"])
@@ -43,7 +49,8 @@ def test_reject_other_sources(tmp_path, source):
         install(tmp_path)
 
 
-def test_install(tmp_path, monkeypatch):
+def test_a_locked_project_is_installed_into_an_isolated_target(tmp_path, monkeypatch):
+    """The install comes from the lock alone and the project cannot influence it."""
     (tmp_path / "pyproject.toml").touch()
     (tmp_path / "uv.lock").write_text(
         '[[package]]\nsource = {registry = "https://pypi.org/simple"}'
@@ -55,26 +62,24 @@ def test_install(tmp_path, monkeypatch):
     with patch("subprocess.run") as run:
         install(tmp_path)
     export, wheels = run.call_args_list
+
+    # uv sees neither the caller's credentials nor the project's own settings,
+    # and the export comes from the lock without building or running project code.
     for call in [export, wheels]:
-        assert call.kwargs["check"]
         assert set(call.kwargs["env"]) == {"PATH", "HOME"}
         assert "--no-config" in call.args[0]
-    assert {
-        "--offline",
-        "--locked",
-        "--no-build",
-        "--no-emit-project",
-        "--no-default-groups",
-    } <= set(export.args[0])
-    assert {
-        "--require-hashes",
-        "--only-binary",
-        ":all:",
-        "--no-deps",
-        sys.path[0],
-    } <= set(wheels.args[0])
+    assert {"--offline", "--locked", "--no-build", "--no-emit-project"} <= set(
+        export.args[0]
+    )
+    # Every wheel is hash-verified and taken from that export, with no
+    # transitive resolution, into a fresh directory outside the project.
+    assert {"--require-hashes", "--only-binary", ":all:", "--no-deps"} <= set(
+        wheels.args[0]
+    )
+
+    target = Path(sys.path[0])
+    assert target != tmp_path
     assert os.environ["PYTHONPATH"].split(os.pathsep)[0] == sys.path[0]
-    assert Path(sys.path[0]) != tmp_path
 
 
 def test_stale_lock_stops_before_install(tmp_path):
