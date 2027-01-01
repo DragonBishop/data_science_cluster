@@ -3,20 +3,9 @@
 import argparse
 import json
 import subprocess
-import sys
 
-from cluster_config import read_cluster_config
-
-
-def read_kubectl(*arguments, stdin=None):
-    """Return kubectl's output."""
-    return subprocess.run(
-        ["kubectl", "--request-timeout=30s", *arguments],
-        check=True,
-        input=stdin,
-        stdout=subprocess.PIPE,
-        text=True,
-    ).stdout
+from ..config import read_cluster_config
+from . import kubectl
 
 
 def source_workspace():
@@ -50,6 +39,8 @@ def image_build_pod():
 
 def pipeline_run(pipeline, **parameters):
     """Return a CI PipelineRun using the matching ServiceAccount."""
+    if pipeline not in ("core-test", "code-quality", "image-build"):
+        raise ValueError(f"Unknown pipeline {pipeline}")
     spec = {
         "pipelineRef": {"name": pipeline},
         "params": [{"name": name, "value": parameters[name]} for name in parameters],
@@ -70,9 +61,9 @@ def pipeline_run(pipeline, **parameters):
     }
 
 
-def read_arguments():
+def read_arguments(argv):
     """Return the Pipeline's name and parameters, or exit 2."""
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(prog="tekton", description=__doc__)
     pipelines = parser.add_subparsers(dest="pipeline", required=True)
     core_test = pipelines.add_parser("core-test")
     core_test.add_argument("revision", nargs="?", default="")
@@ -81,7 +72,7 @@ def read_arguments():
     image_build = pipelines.add_parser("image-build")
     image_build.add_argument("repository")
     image_build.add_argument("images", nargs="*")
-    return vars(parser.parse_args())
+    return vars(parser.parse_args(argv))
 
 
 def wait_for_run(run, namespace):
@@ -99,11 +90,11 @@ def print_logs(run, namespace):
     subprocess.run([*command, "--request-timeout=30s"], check=False)
 
 
-def main():
-    """Run the Pipeline and return the exit status."""
-    manifest = pipeline_run(**read_arguments())
+def start_run(argv=None):
+    """Create the PipelineRun and return it with its namespace."""
+    manifest = pipeline_run(**read_arguments(argv))
     namespace = manifest["metadata"]["namespace"]
-    name = read_kubectl(
+    name = kubectl.read(
         "create",
         "-f",
         "-",
@@ -113,20 +104,24 @@ def main():
     )
     run = f"pipelinerun/{name}"
     print(f"Started {run} in {namespace}", flush=True)
+    return run, namespace
+
+
+def run_result(run, namespace):
+    """Wait for the run to finish, show its logs and return its exit status."""
     wait_for_run(run, namespace)
     print_logs(run, namespace)
     result = json.loads(
-        read_kubectl(
+        kubectl.read(
             "get", run, "-n", namespace, "-o", "jsonpath={.status.conditions[0]}"
         )
     )
-    outcome = "succeeded" if result["status"] == "True" else "failed"
-    print(f"{run} {outcome}: {result['message']}")
-    return 0 if outcome == "succeeded" else 1
+    succeeded = result["status"] == "True"
+    print(f"{run} {'succeeded' if succeeded else 'failed'}: {result['message']}")
+    return 0 if succeeded else 1
 
 
-if __name__ == "__main__":
-    try:
-        sys.exit(main())
-    except subprocess.CalledProcessError:
-        sys.exit(1)
+def main(argv=None):
+    """Run the Pipeline and return the exit status."""
+    run, namespace = start_run(argv)
+    return run_result(run, namespace)

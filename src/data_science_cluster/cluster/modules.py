@@ -5,38 +5,34 @@ import json
 import subprocess
 import sys
 import time
-from pathlib import Path
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
+from ..config import REPO_ROOT
+from . import kubectl
+from .conditions import has_condition
+
+MODULES = ("flows", "ml")
+ACTIONS = ("on", "off")
 KUSTOMIZATIONS = "kustomizations.kustomize.toolkit.fluxcd.io"
 
 
-def run_kubectl(*arguments):
-    """Run kubectl and return whether it succeeded."""
-    return subprocess.run(["kubectl", *arguments], check=False).returncode == 0
-
-
-def read_kubectl(*arguments):
-    """Return kubectl's output."""
-    return subprocess.run(
-        ["kubectl", "--request-timeout=30s", *arguments],
-        check=True,
-        stdout=subprocess.PIPE,
-        text=True,
-    ).stdout
-
-
 def is_on(module):
+    """Return whether a supported module is installed."""
+    if module not in MODULES:
+        raise ValueError(f"Unknown module {module}")
+    return kustomization_exists(module)
+
+
+def kustomization_exists(module):
     """Return whether the module's Flux Kustomization exists."""
     kustomization = f"kustomization/{module}"
     options = ["-n", "flux-system", "--ignore-not-found", "-o", "name"]
-    return bool(read_kubectl("get", kustomization, *options))
+    return bool(kubectl.read("get", kustomization, *options))
 
 
 def members(module):
     """Return the module's Flux Kustomizations by name, including retired models."""
     label = f"data-cluster/module={module}"
-    output = read_kubectl(
+    output = kubectl.read(
         "get", KUSTOMIZATIONS, "-n", "flux-system", "-l", label, "-o", "json"
     )
     return {item["metadata"]["name"]: item for item in json.loads(output)["items"]}
@@ -45,12 +41,8 @@ def members(module):
 def ready(item, revision):
     """Check that Flux applied this generation and source revision."""
     status = item.get("status", {})
-    conditions = {
-        condition["type"]: condition["status"]
-        for condition in status.get("conditions", [])
-    }
     return (
-        conditions.get("Ready") == "True"
+        has_condition(item, "Ready")
         and status.get("observedGeneration") == item["metadata"]["generation"]
         and status.get("lastAppliedRevision") == revision
     )
@@ -64,7 +56,7 @@ def install(module):
     if retired:
         names = ", ".join(sorted(retired))
         raise ValueError(f"Unexpected {module} members: {names}")
-    return run_kubectl("apply", "-f", str(manifests)) and wait_for_members(
+    return kubectl.run("apply", "-f", str(manifests)) and wait_for_members(
         module, expected
     )
 
@@ -75,7 +67,7 @@ def wait_for_members(module, expected):
     deadline = time.monotonic() + 900
     previous = set()
     while time.monotonic() < deadline:
-        revision = read_kubectl(
+        revision = kubectl.read(
             "get",
             "gitrepository/flux-system",
             "-n",
@@ -99,33 +91,40 @@ def check_source(name, item, allowed_paths):
     """Check the Flux source and inventory before adopting or pruning an object."""
     spec = item["spec"]
     source = spec["sourceRef"]
-    if (
-        source["name"] != "flux-system"
-        or source.get("kind") != "GitRepository"
-        or source.get("namespace", "flux-system") != "flux-system"
-        or spec["path"] not in allowed_paths
-    ):
+    in_flux_system = (
+        source["name"] == "flux-system"
+        and source.get("kind") == "GitRepository"
+        and source.get("namespace", "flux-system") == "flux-system"
+    )
+    if not in_flux_system or spec["path"] not in allowed_paths:
         raise ValueError(f"Unexpected source or path for Kustomization {name}")
+
+
+def module_root(module):
+    return "prefect" if module == "shared" else module
+
+
+def member_paths(name, module):
+    """Return the manifest paths a member may deploy, or raise when it does not belong."""
+    if name == module_root(module) or (module == "ml" and name == "mlflow"):
+        return {f"./apps/{name}"}
+    if module == "ml" and name.startswith("model-"):
+        return {"./apps/ml/model", "./apps/ml/registry"}
+    raise ValueError(f"Unexpected Kustomization {name} in {module}")
 
 
 def uninstall(module):
     """Remove the module's labelled Flux objects, including retired models."""
     installed = members(module)
-    root = "prefect" if module == "shared" else module
-    if root not in installed and is_on(root):
+    root = module_root(module)
+    if root not in installed and kustomization_exists(root):
         raise ValueError(f"Refusing to prune {root} without its module label")
     if not installed:
         return True
     for name, item in installed.items():
-        if module == "ml" and name.startswith("model-"):
-            paths = {"./apps/ml/model", "./apps/ml/registry"}
-        elif name == root or (module == "ml" and name == "mlflow"):
-            paths = {f"./apps/{name}"}
-        else:
-            raise ValueError(f"Unexpected Kustomization {name} in {module}")
-        check_source(name, item, paths)
+        check_source(name, item, member_paths(name, module))
 
-    return run_kubectl(
+    return kubectl.run(
         "delete",
         KUSTOMIZATIONS,
         *installed,
@@ -137,7 +136,7 @@ def uninstall(module):
 
 
 def shared_owner():
-    item = read_kubectl(
+    item = kubectl.read(
         "get",
         "kustomization/prefect",
         "-n",
@@ -157,7 +156,7 @@ def shared_owner():
 
 
 def worker_action(module, action):
-    return run_kubectl(
+    return kubectl.run(
         "exec",
         "-n",
         module,
@@ -175,17 +174,14 @@ def turn_on(module):
 
 
 def job_finished(job):
-    return any(
-        condition["type"] in {"Complete", "Failed"} and condition["status"] == "True"
-        for condition in job.get("status", {}).get("conditions", [])
-    )
+    return has_condition(job, "Complete", "Failed")
 
 
 def drain_jobs(module):
     """Wait for Jobs to finish before removing credentials."""
     deadline = time.monotonic() + 600
     while True:
-        output = read_kubectl("get", "jobs", "-n", f"{module}-runs", "-o", "json")
+        output = kubectl.read("get", "jobs", "-n", f"{module}-runs", "-o", "json")
         if all(map(job_finished, json.loads(output)["items"])):
             return True
         if time.monotonic() >= deadline:
@@ -197,18 +193,23 @@ def drain_jobs(module):
         time.sleep(5)
 
 
-def turn_off(module):
-    # Transfer legacy ownership without redeploying Prefect.
-    if shared_owner() == "flows" and not run_kubectl(
+def transfer_shared_ownership():
+    """Move a legacy flows-owned Prefect to the shared module without redeploying it."""
+    if shared_owner() != "flows":
+        return True
+    return kubectl.run(
         "label",
         "kustomization/prefect",
         "-n",
         "flux-system",
         "data-cluster/module=shared",
         "--overwrite",
-    ):
-        return False
-    worker = read_kubectl(
+    )
+
+
+def pause_worker(module):
+    """Pause the module's worker when it has one."""
+    worker = kubectl.read(
         "get",
         "deployment/prefect-worker",
         "-n",
@@ -217,21 +218,37 @@ def turn_off(module):
         "-o",
         "name",
     )
-    if worker and not worker_action(module, "pause"):
+    return not worker or worker_action(module, "pause")
+
+
+def turn_off(module):
+    """Remove a module, keeping Prefect while anything else still needs it."""
+    if not transfer_shared_ownership():
+        return False
+    if not pause_worker(module):
         return False
     if not drain_jobs(module) or not uninstall(module):
         return False
     # Partial installs still need Prefect.
-    other = "ml" if module == "flows" else "flows"
-    if is_on(other) or members(other):
+    if still_needed(excluding=module):
         return True
     return uninstall("shared")
 
 
+def still_needed(excluding):
+    """Another module still runs, or still has members left to remove."""
+    return any(
+        is_on(other) or members(other) for other in MODULES if other != excluding
+    )
+
+
 def change_module(module, action):
+    """Switch a module on or off under the shared operation lock."""
+    if module not in MODULES or action not in ACTIONS:
+        raise ValueError(f"Invalid module operation: {module} {action}")
     # ConfigMap creation locks both modules across workstations.
     lock = "prefect-module-operation"
-    if not run_kubectl(
+    if not kubectl.run(
         "create",
         "configmap",
         lock,
@@ -243,7 +260,7 @@ def change_module(module, action):
     try:
         success = turn_on(module) if action == "on" else turn_off(module)
     finally:
-        if not run_kubectl("delete", "configmap", lock, "-n", "flux-system"):
+        if not kubectl.run("delete", "configmap", lock, "-n", "flux-system"):
             raise RuntimeError(f"Could not release {lock}")
     return success
 
@@ -256,17 +273,17 @@ def run_test(module):
     return worker_action(module, "test")
 
 
-def read_arguments():
+def read_arguments(argv):
     """Return the module and action, or exit 2 when either is unknown."""
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("module", choices=["flows", "ml"])
-    parser.add_argument("action", choices=["on", "off", "test"])
-    return parser.parse_args()
+    parser = argparse.ArgumentParser(prog="modules", description=__doc__)
+    parser.add_argument("module", choices=MODULES)
+    parser.add_argument("action", choices=(*ACTIONS, "test"))
+    return parser.parse_args(argv)
 
 
-def main():
+def main(argv=None):
     """Run the requested action and return the exit status."""
-    arguments = read_arguments()
+    arguments = read_arguments(argv)
     try:
         if arguments.action == "test":
             succeeded = run_test(arguments.module)
@@ -276,7 +293,3 @@ def main():
         print(error, file=sys.stderr)
         return 1
     return 0 if succeeded else 1
-
-
-if __name__ == "__main__":
-    sys.exit(main())

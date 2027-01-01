@@ -19,19 +19,24 @@ def print_heading(heading):
     print(f"\n{green}== {heading} =={reset}")
 
 
+PROMETHEUS_POD = "prometheus-kube-prometheus-stack-prometheus-0"
+# Prometheus serves the certificate its desktop Issuer signed, so promtool
+# verifies against the desktop CA we mount beside it.
+PROMTOOL = """
+query=$1
+printf '{"tls_config":{"ca_file":"/etc/openbao-desktop-ca/ca.crt"}}' |
+  promtool query -o json instant --http.config.file=/dev/stdin https://localhost:9090 "$query"
+"""
+
+
 def query_prometheus(query):
     """Return the query's samples, or None when Prometheus is unavailable.
 
-    promtool trusts Prometheus's certificate through the cluster root CA.
+    promtool trusts Prometheus's certificate through the internal intermediates.
     """
-    ca_file = "/etc/prometheus/certs/1_observability_openbao-root-ca_ca.crt"
-    http_config = {"tls_config": {"ca_file": ca_file}}
-    pod = "prometheus-kube-prometheus-stack-prometheus-0"
     output = run_command(
-        *["kubectl", "exec", "-i", "-n", "observability", pod, "-c", "prometheus"],
-        *["--", "promtool", "query", "-o", "json", "instant"],
-        *["--http.config.file=/dev/stdin", "https://localhost:9090", query],
-        stdin=json.dumps(http_config),
+        *["kubectl", "exec", "-i", "-n", "observability", PROMETHEUS_POD],
+        *["-c", "prometheus", "--", "sh", "-c", PROMTOOL, "promtool", query],
     )
     return None if output is None else json.loads(output)
 
@@ -55,10 +60,11 @@ def show_metric(title, query, unit=""):
 
 def show_percentages(ratios):
     """Print each ratio as a percentage and return whether Prometheus returned samples."""
-    return all(
+    results = [
         show_metric(title, f"round(100 * ({ratio}), 0.1)", "%")
         for title, ratio in ratios.items()
-    )
+    ]
+    return all(results)
 
 
 def show_flux():
@@ -120,14 +126,15 @@ def show_cluster_resources():
             "Memory used by pods": 'sum(node_namespace_pod_container:container_memory_working_set_bytes) / sum(kube_node_status_allocatable{resource="memory"})',
         }
     )
-    return percentages_shown and show_metric(
+    phases_shown = show_metric(
         "Pods by phase", "sum by (phase) (kube_pod_status_phase == 1)"
     )
+    return percentages_shown and phases_shown
 
 
 def show_resources():
     """Print the node and cluster resources."""
-    return show_node_resources() and show_cluster_resources()
+    return all([show_node_resources(), show_cluster_resources()])
 
 
 def show_database_metrics():
@@ -169,7 +176,7 @@ def show_database():
     return show_cnpg_report() and metrics_shown
 
 
-def main():
+def main(argv):
     """Print the requested sections and return the exit status."""
     section_functions = {
         "flux": show_flux,
@@ -177,16 +184,10 @@ def main():
         "resources": show_resources,
         "database": show_database,
     }
-    section_names = sys.argv[1:] or list(section_functions)
+    section_names = argv or list(section_functions)
     if not set(section_names) <= set(section_functions):
-        print(
-            "Usage: status.py [flux] [alerts] [resources] [database]", file=sys.stderr
-        )
+        print("Usage: status [flux] [alerts] [resources] [database]", file=sys.stderr)
         return 2
 
     section_results = [section_functions[name]() for name in section_names]
     return 0 if all(section_results) else 1
-
-
-if __name__ == "__main__":
-    sys.exit(main())
