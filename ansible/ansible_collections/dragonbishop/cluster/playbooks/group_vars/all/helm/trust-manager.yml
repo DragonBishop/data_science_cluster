@@ -9,6 +9,8 @@ trust_manager_values:
     authorizedSecrets:
       - openbao-issuer-ca
       - openbao-root-ca
+      - openbao-int-ca
+      - openbao-desktop-ca
       - postgres-client-ca
   app:
     trust:

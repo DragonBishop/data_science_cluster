@@ -6,9 +6,13 @@ defaultPackage:
   enabled: false
 secretTargets:
   enabled: true
+  # The Secrets trust-manager may write. The collection's bootstrap values pin
+  # the same list; the unit-trust-manager-values scenario enforces it.
   authorizedSecrets:
     - openbao-issuer-ca
     - openbao-root-ca
+    - openbao-int-ca
+    - openbao-desktop-ca
     - postgres-client-ca
 app:
   trust:

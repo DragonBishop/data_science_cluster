@@ -14,10 +14,10 @@
             ca.crt: "{{ (old_root + '\n' + new_root) | b64encode }}"
     trust_rotation_root_bundles:
       resources:
-        - metadata: { name: openbao-root-ca, namespace: spire }
+        - metadata: { name: openbao-int-ca, namespace: spire }
           data:
             ca.crt: "{{ new_root + '\n' + old_root }}"
-        - metadata: { name: openbao-root-ca, namespace: databases }
+        - metadata: { name: openbao-int-ca, namespace: databases }
           data:
             ca.crt: "{{ old_root }}"
     trust_rotation_issuers:

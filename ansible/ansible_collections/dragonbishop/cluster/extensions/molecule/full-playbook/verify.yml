@@ -45,7 +45,7 @@
     - name: Wait for OpenBao's root CA in spire
       kubernetes.core.k8s_info:
         kind: ConfigMap
-        name: openbao-root-ca
+        name: openbao-int-ca
         namespace: spire
       register: spire_openbao_root_ca
       until:
@@ -250,13 +250,13 @@
       kubernetes.core.k8s_info:
         kind: Secret
         namespace: cert-manager
-        name: openbao-root-cas
+        name: openbao-int-cas
       register: live_openbao_root_cas
 
     - name: It should keep one live OpenBao root
       ansible.builtin.assert:
         that: live_openbao_roots | length == 1
-        fail_msg: "openbao-root-cas holds {{ live_openbao_roots | length }} roots"
+        fail_msg: "openbao-int-cas holds {{ live_openbao_roots | length }} roots"
 
     - name: Check the administrator logins stored in OpenBao
       vars:

@@ -18,6 +18,29 @@
   retries: 60
   delay: 5
 
+# Clients verify against the intermediates, so those must be current too
+- name: Wait for every openbao-int-ca ConfigMap to hold the live intermediates
+  kubernetes.core.k8s_info:
+    kind: ConfigMap
+    label_selectors:
+      - trust.cert-manager.io/bundle=openbao-int-ca
+  register: trust_rotation_int_bundles
+  until:
+    - trust_rotation_int_bundles.resources | length > 0
+  retries: 60
+  delay: 5
+
+- name: Wait for every openbao-desktop-ca ConfigMap to hold the live intermediates
+  kubernetes.core.k8s_info:
+    kind: ConfigMap
+    label_selectors:
+      - trust.cert-manager.io/bundle=openbao-desktop-ca
+  register: trust_rotation_desktop_bundles
+  until:
+    - trust_rotation_desktop_bundles.resources | length > 0
+  retries: 60
+  delay: 5
+
 # zot_mirror and workstation_trust run after this role only during a rollout
 - name: Record whether this run rolls out a new generation
   ansible.builtin.set_fact:

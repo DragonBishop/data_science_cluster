@@ -52,7 +52,7 @@ The repository's [Installation](https://github.com/DragonBishop/data_science_clu
 From the repository root, whose `ansible.cfg` adds `ansible/` to the collections path:
 
 ```bash
-uv run ansible-galaxy collection install --upgrade -p ansible ansible/ansible_collections/dragonbishop/cluster
+uv run --locked ansible-galaxy collection install --upgrade -p ansible ansible/ansible_collections/dragonbishop/cluster
 ```
 
 `-p ansible` names the path where the collection already counts as installed. The collection stays in place, and `--upgrade` resolves its `galaxy.yml` dependencies and installs them beside it. Without `-p`, the install treats the collection as new and deletes the directory it installs from.
@@ -60,19 +60,19 @@ uv run ansible-galaxy collection install --upgrade -p ansible ansible/ansible_co
 ## Usage
 
 ```bash
-uv run ansible-playbook dragonbishop.cluster.data_cluster --ask-become-pass
+uv run --locked ansible-playbook dragonbishop.cluster.data_cluster --ask-become-pass
 ```
 
 `mise provision` runs `mise collection-install`, then the playbook, and passes on any extra flags. The playbook is idempotent, and a second run changes nothing.
 
 ```bash
-uv run ansible-playbook dragonbishop.cluster.workstation_trust --ask-become-pass
+uv run --locked ansible-playbook dragonbishop.cluster.workstation_trust --ask-become-pass
 ```
 
 `mise workstation-trust` runs the optional workstation playbook the same way.
 
 ```bash
-uv run ansible-playbook dragonbishop.cluster.trust_rotation --ask-become-pass
+uv run --locked ansible-playbook dragonbishop.cluster.trust_rotation --ask-become-pass
 ```
 
 `mise trust-rotate` applies `terraform/openbao` with the `opentofu` role, then runs the `trust_rotation` and `core_test` roles. The `zot_mirror` and `workstation_trust` roles run only when a new generation rolls out ([Access Policy: Rotate PKI generations](https://github.com/DragonBishop/data_science_cluster/blob/main/docs/ACCESSPOLICY.md#rotate-pki-generations)).
@@ -122,7 +122,7 @@ The role defaults:
 
 * `/etc/rancher/k3s/config.yaml`: the k3s config
 * `~/.kube/k3s.yaml`: the kubeconfig k3s writes each time it starts.
-* `~/.kube/config`: the workstation kubeconfig, copied from `~/.kube/k3s.yaml` once per bootstrap. `start-cluster.sh` refreshes its credentials and keeps its contexts.
+* `~/.kube/config`: the workstation kubeconfig, copied from `~/.kube/k3s.yaml` once per bootstrap. `mise start` refreshes its credentials and keeps its contexts.
 * `/etc/rancher/k3s/kubelet.conf`: graceful shutdown and `imageMaximumGCAge`, read when k3s starts.
 * `DEVCONTAINER_HOST_PATH` (`/var/lib/data-cluster/devcontainer`), owned `1000:1000`.
 * `PROMETHEUS_HOST_PATH` and `ALERTMANAGER_HOST_PATH` default to `/var/lib/data-cluster/prometheus` and `/var/lib/data-cluster/alertmanager`. The playbook prepares both paths and the database subdirectories with ownership `1000:2000`.
@@ -163,13 +163,13 @@ At the end of provisioning, the `openbao` role's handler prints the generated se
 The unit scenarios share one podman container, which `default` creates and destroys. From the collection's directory:
 
 ```bash
-molecule test --all --exclude full-playbook
+uv run --locked --no-default-groups --group integration molecule test --all --exclude full-playbook
 ```
 
 `full-playbook` provisions the machine it runs on, and the repository's `tests.yml` runs it in its `e2e` jobs on throwaway GitHub runners on Ubuntu, Fedora and Arch after the unit and integration tests pass. Lint the collection from the repository root:
 
 ```bash
-uv run ansible-lint --offline ansible/ansible_collections/dragonbishop/cluster
+uv run --locked --only-group lint --only-group ansible ansible-lint --offline ansible/ansible_collections/dragonbishop/cluster
 ```
 
 ## Directory Tree
