@@ -11,19 +11,22 @@ The playbook works through a running, unsealed OpenBao. If OpenBao cannot start 
 
 Physical recovery restores the `data_science`, `grafana`, `prefect` and `mlflow` databases together. MLflow artifacts live in a separate SeaweedFS bucket. Keep that bucket with the PostgreSQL backups to recover the files that runs reference. Prometheus and Alertmanager default to `/var/lib/data-cluster/prometheus` and `/var/lib/data-cluster/alertmanager`. Their data persists on the host filesystem across pod replacements. Options allow for it to be deleted at cluster uninstall. The cluster's backup jobs exclude these directories.
 
-The [Cluster API Reference](CLUSTER_API.md#database-commands) defines the database command signatures and execution context. This guide covers export choices, retention, and restore procedures.
+The [Cluster API Reference](CLUSTER_API.md#database-operations) defines the database command signatures and execution context. This guide covers export choices, retention, and restore procedures.
 
 ## Logical Exports
 
-`mise dump` runs `pg_dump` inside the current primary Pod so its version matches PostgreSQL, writes a timestamped archive under `$XDG_DATA_HOME/data_science_cluster/dumps/` (or `~/.local/share/data_science_cluster/dumps/`), and verifies the archive's table of contents with `pg_restore --list`. It cannot overwrite an existing file. `--repo` writes the archive to the repository's gitignored `.local/dumps/` instead. Pass a destination to choose its name or location:
+Run `mise dump` to export the database named by `DATA_SCIENCE_DB_NAME` in `infrastructure/cluster-config/databases.yaml`. It runs the primary pod's `pg_dump` and writes a compressed, custom-format archive on your workstation.
 
-```bash
-mise dump
-mise dump --repo
-mise dump /mnt/backup/data_science.dump
-# Or export another database:
-mise dump /mnt/backup/grafana.dump grafana
-```
+**An existing destination is overwritten when the export starts.** A failed export can leave an empty or partial file.
+
+| Command | Destination |
+| --- | --- |
+| `mise dump` | Timestamped file in `$XDG_DATA_HOME/data_science_cluster/dumps/` or `~/.local/share/data_science_cluster/dumps/` |
+| `mise dump --repo` | Timestamped file in the repository's gitignored `.local/dumps/` directory |
+| `mise dump /mnt/backup/data_science.dump` | The exact path you supply, which must end in `.dump` |
+| `mise dump /mnt/backup/grafana.dump grafana` | The specified file, using `grafana` as the database |
+
+To override the database, put its name after the path or `--repo`. On success, `mise dump` prints the archive path. It never sends the archive back to the pod for verification.
 
 For selective exports or other `pg_dump` options, `mise pg-dump` runs the PostgreSQL-matched client in the primary pod and forwards its output:
 
@@ -45,10 +48,10 @@ kubectl exec -n databases "$primary" -c postgres -- \
 
 The format flag selects the archive type. Changing a `.sql` suffix to `.dump` does not convert an existing SQL file. Custom archives are compressed and support selective restoration.
 
-List the archive's contents with `mise pg-restore`, which runs the matching PostgreSQL client in the current primary pod:
+To inspect an archive separately, use `mise pg-restore --list`. This sends the archive to the primary pod's `pg_restore` client.
 
 ```bash
-mise pg-restore --list < data_science.dump > data_science.toc
+mise pg-restore --list < /mnt/backup/data_science.dump > data_science.toc
 ```
 
 This listing checks that the archive header and table of contents are readable. A test restore followed by data checks establishes recoverability.
@@ -96,7 +99,7 @@ Create a separate `Cluster` custom resource using the CRD CNPG already installed
 Prerequisites:
 
 * The CNPG operator, Barman Cloud Plugin, SeaweedFS and credential-delivery components are running.
-* The `postgres-backups` ObjectStore, its `barman-s3-credentials` Secret and the `openbao-root-ca` ConfigMap exist in `databases`.
+* The `postgres-backups` ObjectStore, its `barman-s3-credentials` Secret and the `openbao-int-ca` ConfigMap exist in `databases`.
 * The catalog `major` and `extensions` match the backup's PostgreSQL major version and the extensions it uses. Storage is at least as large as the source volume.
 * The separate recovery cluster has the receiver-side network permissions shown below.
 

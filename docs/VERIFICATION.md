@@ -128,7 +128,7 @@ Verify all application schemas are present.
 >   https://<name>.cluster.internal/
 > ```
 
-Run it for any hostname with an HTTPRoute on the Gateway, such as Grafana's `grafana.<INTERNAL_DOMAIN>`. Verify that the page responds and the certificate chains to the desktop CA, an intermediate under `openbao-root-ca`. After `mise workstation-trust`, a browser opens it without a warning.
+Run it for any hostname with an HTTPRoute on the Gateway, such as Grafana's `grafana.<INTERNAL_DOMAIN>`. Verify that the page responds and the certificate chains to the desktop CA, which `openbao-int-ca` carries. After `mise workstation-trust`, a browser opens it without a warning.
 
 For Gateway publication, inspect the approved namespaces and database route:
 
@@ -155,7 +155,7 @@ In `cluster-default`, the ingress rule selecting all pods should allow `host`. T
 
 The [Cluster API Reference](CLUSTER_API.md#workstation-ui-and-service-endpoints) lists workstation endpoints, opening methods, and access requirements. After `mise workstation-trust`, verify that the hostname resolves, its certificate chains to the installed CA, and the application presents its expected sign-in page or content. These checks validate the workstation path. They complement the service and network checks in this guide.
 
-For live flow diagnosis, use the Hubble methods documented in the [Cluster API Reference](CLUSTER_API.md#in-cluster-cli-wrappers). Verify that the UI is reachable and shows namespaces and flows when validating Hubble access.
+For live flow diagnosis, use the Hubble methods documented in the [Cluster API Reference](CLUSTER_API.md#in-cluster-commands-and-ui-links). Verify that the UI is reachable and shows namespaces and flows when validating Hubble access.
 
 The installed anchors carry only their permitted names:
 
