@@ -5,15 +5,15 @@ metadata:
   namespace: tekton-ci
 spec:
   volumes:
-    - name: openbao-root-ca
+    - name: openbao-int-ca
       configMap:
-        name: openbao-root-ca
+        name: openbao-int-ca
   stepTemplate:
     image: alpine/k8s:${ALPINE_K8S_VERSION}
     securityContext:
       runAsUser: 65532
     volumeMounts:
-      - name: openbao-root-ca
+      - name: openbao-int-ca
         mountPath: /ca/root
   steps:
     - name: policies-present

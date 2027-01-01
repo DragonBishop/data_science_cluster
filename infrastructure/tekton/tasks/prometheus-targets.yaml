@@ -5,9 +5,9 @@ metadata:
   namespace: tekton-ci
 spec:
   volumes:
-    - name: openbao-root-ca
+    - name: openbao-desktop-ca
       configMap:
-        name: openbao-root-ca
+        name: openbao-desktop-ca
   stepTemplate:
     image: alpine/k8s:${ALPINE_K8S_VERSION}
     securityContext:
@@ -16,7 +16,7 @@ spec:
       - name: TARGETS_URL
         value: https://kube-prometheus-stack-prometheus.observability.svc.cluster.local:9090/api/v1/targets?state=active
     volumeMounts:
-      - name: openbao-root-ca
+      - name: openbao-desktop-ca
         mountPath: /ca/root
   steps:
     - name: targets-discovered

@@ -8,7 +8,7 @@ spec:
   retryInterval: 1m
   dependsOn:
     - name: cert-manager
-    # openbao-root-ca verifies the OTLP push
+    # openbao-int-ca verifies the OTLP push
     - name: openbao
     - name: cluster-config
   sourceRef:

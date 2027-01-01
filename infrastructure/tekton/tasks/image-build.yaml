@@ -36,9 +36,9 @@ spec:
     - name: openbao-ca-bundle
       configMap:
         name: openbao-ca-bundle
-    - name: openbao-root-ca
+    - name: openbao-int-ca
       configMap:
-        name: openbao-root-ca
+        name: openbao-int-ca
     - name: containers-config
       configMap:
         name: image-build-config
@@ -79,9 +79,9 @@ spec:
         mountPath: /var/tmp
       - name: containers-config
         mountPath: /etc/image-build
-      - name: openbao-root-ca
+      - name: openbao-int-ca
         mountPath: /etc/containers/certs.d/zot.zot.svc.cluster.local:5000
-      - name: openbao-root-ca
+      - name: openbao-int-ca
         mountPath: /ca/root
   steps:
     - name: read-plan

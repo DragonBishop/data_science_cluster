@@ -28,7 +28,7 @@ loki:
       region: us-east-1
       s3ForcePathStyle: true
       http_config:
-        ca_file: /etc/openbao-root-ca/ca.crt
+        ca_file: /etc/openbao-int-ca/ca.crt
   limits_config:
     retention_period: ${LOKI_RETENTION}
   # Serves Logs Drilldown's Patterns tab
@@ -76,9 +76,9 @@ singleBinary:
     - name: loki-tls
       secret:
         secretName: loki-tls
-    - name: openbao-root-ca
+    - name: openbao-int-ca
       configMap:
-        name: openbao-root-ca
+        name: openbao-int-ca
     - name: loki-s3
       csi:
         driver: secrets-store.csi.k8s.io
@@ -89,8 +89,8 @@ singleBinary:
     - name: loki-tls
       mountPath: /etc/loki/tls
       readOnly: true
-    - name: openbao-root-ca
-      mountPath: /etc/openbao-root-ca
+    - name: openbao-int-ca
+      mountPath: /etc/openbao-int-ca
       readOnly: true
     - name: loki-s3
       mountPath: /mnt/loki-s3
@@ -177,7 +177,7 @@ monitoring:
       serverName: loki.observability.svc.cluster.local
       ca:
         configMap:
-          name: openbao-root-ca
+          name: openbao-int-ca
           key: ca.crt
     metricsInstance:
       enabled: false

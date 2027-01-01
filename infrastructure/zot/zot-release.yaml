@@ -140,7 +140,7 @@ spec:
           secretName: zot-tls
       - name: ca
         configMap:
-          name: openbao-root-ca
+          name: openbao-int-ca
       - name: credentials
         csi:
           driver: secrets-store.csi.k8s.io
@@ -217,5 +217,5 @@ spec:
         serverName: zot.zot.svc.cluster.local
         ca:
           configMap:
-            name: openbao-root-ca
+            name: openbao-int-ca
             key: ca.crt

@@ -80,5 +80,5 @@ spec:
     caCertificateRefs:
       - group: ""
         kind: ConfigMap
-        name: openbao-root-ca
+        name: openbao-int-ca
     hostname: kube-prometheus-stack-grafana.observability.svc.cluster.local

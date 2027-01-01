@@ -9,9 +9,9 @@ spec:
       description: A Prometheus job label, scraped or pushed over OTLP, whose series must be in Prometheus
       type: string
   volumes:
-    - name: openbao-root-ca
+    - name: openbao-desktop-ca
       configMap:
-        name: openbao-root-ca
+        name: openbao-desktop-ca
   stepTemplate:
     image: alpine/k8s:${ALPINE_K8S_VERSION}
     securityContext:
@@ -22,7 +22,7 @@ spec:
       - name: QUERY
         value: count({job="$(params.job)"})
     volumeMounts:
-      - name: openbao-root-ca
+      - name: openbao-desktop-ca
         mountPath: /ca/root
   steps:
     - name: series-stored
