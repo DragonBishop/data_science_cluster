@@ -13,15 +13,15 @@ from prefect.client.schemas.actions import WorkPoolUpdate
 from prefect.deployments.steps.core import run_steps
 from prefect.testing.utilities import prefect_test_harness
 
-from data_science_cluster import project_dependencies
-from data_science_cluster.prefect_worker import (
+from data_science_cluster.prefect import dependencies as project_dependencies
+from data_science_cluster.prefect.publish import publish
+from data_science_cluster.prefect.worker import (
     PlatformJob,
     configure_pool,
     job_template,
     make_worker,
     switch_pool,
 )
-from data_science_cluster.publish_flow import publish
 
 
 async def check_releases(client, pool):
