@@ -73,7 +73,7 @@ Cluster management spans several interfaces. Ansible bootstraps the host and clu
 
 | Tool | Version / Package | Purpose |
 | --- | --- | --- |
-| pgiscluster | From `uv.lock` | Python package providing host and in-cluster connectors for ETL/ELT and ML jobs. See [database connection settings](docs/ACCESSPOLICY.md#connecting-through-pgbouncer). |
+| pgiscluster | Installed by each consuming project | Python package providing host and in-cluster connectors for ETL/ELT and ML jobs. See [database connection settings](docs/ACCESSPOLICY.md#connecting-through-pgbouncer). |
 
 ### Platform
 
@@ -122,13 +122,13 @@ The Gateway API's kinds:
 | --- | --- | --- |
 | cert-manager | `v1.22.0` <!-- renovate: datasource=helm depName=cert-manager registryUrl=https://charts.jetstack.io --> | Issues every certificate in the cluster: OpenBao's own TLS from the name-constrained `openbao-local-ca`, service certificates from `openbao-pki-issuer`, and certificates workstations trust from the namespaced `openbao-desktop-issuer` Issuers. |
 | Desktop CA | Same as OpenBao | OpenBao PKI mount `pki_desktop`, an intermediate under the cluster's PKI root and the only CA a workstation is asked to trust. It may sign only `localhost` and `INTERNAL_DOMAIN` names, and only the `gateway`, `kube-system` and `tekton-pipelines` namespaces can request from it. The bootstrap asks whether to install it, with OpenBao's CA, into the machine's trust store ([Access Policy](docs/ACCESSPOLICY.md)). |
-| OpenBao (in-cluster) | `2.7.4` <!-- renovate: datasource=docker depName=openbao/openbao --> (chart `0.30.9` <!-- renovate: datasource=helm depName=openbao registryUrl=https://openbao.github.io/openbao-helm -->) | Secrets backend on Integrated Storage (Raft). It unseals itself through OVHcloud KMS or a static key, with the seal in Secret `openbao-seal`. Flux replaces it on an upgrade unattended. Hosts KV secrets, Kubernetes Auth, the PKI engine (one root with two name-constrained intermediates: the service CA and the desktop CA) and the database secrets engine. Its UI opens on the workstation at `https://localhost:8210/ui` (`mise ui openbao`). |
+| OpenBao (in-cluster) | `2.7.4` <!-- renovate: datasource=docker depName=openbao/openbao --> (chart `0.30.9` <!-- renovate: datasource=helm depName=openbao registryUrl=https://openbao.github.io/openbao-helm -->) | Secrets backend on Integrated Storage (Raft). It unseals itself through OVHcloud KMS or a static key, with the seal in Secret `openbao-seal`. Flux replaces it on an upgrade unattended. Hosts KV secrets, Kubernetes Auth, the PKI engine (a root with two name-constrained intermediates: the service CA and the desktop CA, and a root of its own for SPIRE) and the database secrets engine. Its UI opens on the workstation at `https://localhost:8210/ui` (`mise ui openbao`). |
 | OpenBao CSI Provider | Via OpenBao chart `0.30.9` <!-- renovate: datasource=helm depName=openbao registryUrl=https://openbao.github.io/openbao-helm --> | DaemonSet in `openbao` that logs in to OpenBao with each mounting pod's ServiceAccount token and reads the logins its `SecretProviderClass` names. |
 | OpenBao Database & PKI Engines | Same as OpenBao | Issues 30-day TLS certificates via cert-manager. Postgres logins last three hours by default for `ds-app-role` and four days for Grafana, flows, Prefect and MLflow. |
 | OpenBao secrets-aws plugin | `v0.3.3` <!-- renovate: datasource=docker depName=ghcr.io/openbao/openbao-plugin-secrets-aws --> | Mounted at `seaweedfs/`. It issues four-day key pairs scoped to the buckets for backups, Loki, MLflow and Zot. OpenBao downloads it at startup. |
 | Secrets Store CSI Driver | `1.6.2` <!-- renovate: datasource=helm depName=secrets-store-csi-driver registryUrl=https://kubernetes-sigs.github.io/secrets-store-csi-driver/charts --> | DaemonSet in `kube-system` that mounts provider-fetched logins into pods, mirrors them into Kubernetes `Secret`s and reads them again every `CREDENTIAL_ROTATION_INTERVAL`. |
 | SPIRE | chart `0.31.2` <!-- renovate: datasource=helm depName=spire registryUrl=https://spiffe.github.io/helm-charts-hardened --> | SPIFFE workload identity in `spire`, with its CA signed by OpenBao's PKI. Issues SVIDs that the Flux controllers use to authenticate each other and that Prometheus and every metrics target present to each other. The SPIFFE CSI driver, from the same chart, mounts the agent's Workload API socket into pods, and spire-controller-manager registers `ClusterSPIFFEID`s. |
-| trust-manager | `v0.26.0` <!-- renovate: datasource=helm depName=trust-manager registryUrl=https://charts.jetstack.io --> | Distributes `openbao-ca-bundle`, `openbao-root-ca` and `postgres-ca` into namespaces labelled `data-cluster/ca-bundles`, and `openbao-issuer-ca` into the namespaces holding a desktop Issuer. |
+| trust-manager | `v0.26.0` <!-- renovate: datasource=helm depName=trust-manager registryUrl=https://charts.jetstack.io --> | Distributes `openbao-ca-bundle`, `openbao-int-ca` and `postgres-ca` into namespaces labelled `data-cluster/ca-bundles`, `openbao-root-ca` into `cert-manager` alone, and `openbao-issuer-ca` into the namespaces holding a desktop Issuer. |
 
 ### Databases and Storage
 
@@ -218,17 +218,16 @@ The [Cluster API Reference](docs/CLUSTER_API.md) defines task arguments, executi
 | Tool | Version / package | Purpose |
 | --- | --- | --- |
 | [DuckDB CLI](https://duckdb.org/docs/stable/clients/cli/overview) | `mise.toml` pin | Optional local analytical SQL over project data, including Parquet files. |
-| [Prefect and dlt](docs/FLOWS.md#etlelt-data-flows) | `flows` group in `pyproject.toml` | Prefect schedules ETL and ML workloads. dlt loads data into PostgreSQL. |
+| [Prefect and dlt](docs/FLOWS.md#etlelt-data-flows) | `prefect` and `flows` groups in `pyproject.toml` | Prefect schedules ETL and ML workloads. dlt loads data into PostgreSQL. |
 | [MLflow](docs/FLOWS.md#mlflow) | `mlflow` group in `pyproject.toml` | Tracks experiments and runs in PostgreSQL, stores artifacts in SeaweedFS and serves models. |
-| [dbt](https://docs.getdbt.com/docs/core/installation-overview) | `dbt` group in `pyproject.toml` | Builds SQL models in Postgres. Install it with `uv sync --group dbt` and run it with `uv run --group dbt dbt`. |
 | [fzf](https://junegunn.github.io/fzf/) | `fzf` | Interactive pod picker for `mise fuzzypods`. |
-| [bats-core](https://bats-core.readthedocs.io/) | `bats` | Runs the script and `status.py` tests with `mise test-bash`. |
-| [SeaweedFS CLI (`weed`)](https://github.com/seaweedfs/seaweedfs/wiki) | `mise.toml` pin, matching the chart `appVersion` | Needed by `mise teardown` when retaining SeaweedFS data so it can clean up S3 users after the service pod is gone. |
+| [pytest](https://docs.pytest.org/) | `dev` group in `pyproject.toml` | Runs `tests/python` and the retained-storage SeaweedFS check. |
+| [SeaweedFS CLI (`weed`)](https://github.com/seaweedfs/seaweedfs/wiki) | `mise.toml` pin, matching the chart `appVersion` | Needed by `mise teardown` when retaining SeaweedFS data so it can clean up S3 users after the service pod is gone, and by the retained-storage test. |
 | [Grafana LogCLI](https://grafana.com/docs/loki/latest/query/logcli/getting-started/) | `logcli` matching the deployed Loki version | Optional direct Loki queries. Grafana also provides log queries. |
 | [OVHcloud KMS CLI (`okms`)](https://github.com/ovh/okms-cli) | `mise.toml` pin | Optional OVHcloud KMS key and access management. |
 | [K9s](https://k9scli.io/topics/install/) / [Headlamp](https://headlamp.dev/docs/latest/) | Optional workstation clients | Interactive Kubernetes browsing. The mise tasks do not require them. |
 
-`mise preflight` reports missing `fzf`, `bats`, `weed`, `logcli`, `k9s`, and `okms` as warnings.
+`mise preflight` reports missing `fzf`, `weed`, `logcli`, `k9s`, and `okms` as warnings. Run the tests directly. `uv run --locked pytest` covers `tests/python`, `uv run --locked pytest tests/integration/test_seaweedfs.py` covers the retained-storage check that needs `weed`, and `bats tests/bats` covers the scripts in `src/bash`.
 
 #### In-cluster CLIs
 

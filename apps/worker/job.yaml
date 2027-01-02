@@ -42,8 +42,8 @@ spec:
             - name: credentials
               mountPath: /credentials
               readOnly: true
-            - name: openbao-root-ca
-              mountPath: /etc/openbao-root-ca
+            - name: openbao-int-ca
+              mountPath: /etc/openbao-int-ca
               readOnly: true
       volumes:
         - name: tmp
@@ -55,6 +55,6 @@ spec:
             readOnly: true
             volumeAttributes:
               secretProviderClass: prefect-run
-        - name: openbao-root-ca
+        - name: openbao-int-ca
           configMap:
-            name: openbao-root-ca
+            name: openbao-int-ca

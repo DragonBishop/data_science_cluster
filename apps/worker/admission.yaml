@@ -33,7 +33,7 @@ spec:
     - expression: >-
         variables.pod.volumes.all(v,
           has(v.emptyDir) ||
-          (has(v.configMap) && v.configMap.name in ['openbao-root-ca', 'postgres-ca']) ||
+          (has(v.configMap) && v.configMap.name in ['openbao-int-ca', 'postgres-ca']) ||
           (has(v.csi) && v.csi.driver == 'secrets-store.csi.k8s.io' &&
            !has(v.csi.nodePublishSecretRef) &&
            v.csi.volumeAttributes['secretProviderClass'] == 'prefect-run'))

@@ -1,0 +1,18 @@
+name: setup-python
+description: Set up the project Python and reuse uv downloads across CI jobs.
+
+inputs:
+  groups:
+    description: Dependency groups installed by this job
+    default: dev
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      with:
+        python-version-file: ".python-version"
+    - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.cache/uv
+        key: uv-${{ runner.os }}-${{ runner.arch }}-${{ inputs.groups }}-${{ hashFiles('.python-version', 'uv.lock') }}

@@ -12,8 +12,12 @@ trust_rotation_newest_root: >-
   {{ trust_rotation_root_source.resources[0].data['ca.crt'] | b64decode
      | regex_findall(trust_rotation_certificate_pattern) | last | trim }}
 
+trust_rotation_newest_spire_root: >-
+  {{ trust_rotation_spire_root_source.resources[0].data['ca.crt'] | b64decode
+     | regex_findall(trust_rotation_certificate_pattern) | last | trim }}
+
 # openssl prints the ID as colon-separated uppercase hex, SPIRE as plain lowercase hex
-trust_rotation_newest_root_key_id: "{{ trust_rotation_newest_root_key.stdout_lines | last | trim | replace(':', '') | lower }}"
+trust_rotation_newest_spire_root_key_id: "{{ trust_rotation_newest_spire_root_key.stdout_lines | last | trim | replace(':', '') | lower }}"
 
 trust_rotation_vault_issuer_names: >-
   {{ trust_rotation_issuers.results | map(attribute='resources') | flatten

@@ -82,7 +82,7 @@ grafana:
       serverName: kube-prometheus-stack-grafana.observability.svc.cluster.local
       ca:
         configMap:
-          name: openbao-root-ca
+          name: openbao-int-ca
           key: ca.crt
   grafana.ini:
     server:
@@ -121,9 +121,13 @@ grafana:
       configMap: postgres-ca
       mountPath: /etc/postgres-ca
       readOnly: true
-    - name: openbao-root-ca
-      configMap: openbao-root-ca
-      mountPath: /etc/openbao-root-ca
+    - name: openbao-int-ca
+      configMap: openbao-int-ca
+      mountPath: /etc/openbao-int-ca
+      readOnly: true
+    - name: openbao-desktop-ca
+      configMap: openbao-desktop-ca
+      mountPath: /etc/openbao-desktop-ca
       readOnly: true
   extraVolumes:
     - name: grafana-credentials
@@ -188,10 +192,10 @@ grafana:
       searchNamespace: [observability]
       reloadURL: https://localhost:3000/api/admin/provisioning/dashboards/reload
       env: &grafana-sidecar-env
-        REQUESTS_CA_BUNDLE: /etc/openbao-root-ca/ca.crt
+        REQUESTS_CA_BUNDLE: /etc/openbao-int-ca/ca.crt
       extraMounts: &grafana-sidecar-mounts
-        - name: openbao-root-ca
-          mountPath: /etc/openbao-root-ca
+        - name: openbao-int-ca
+          mountPath: /etc/openbao-int-ca
           readOnly: true
     datasources:
       defaultDatasourceEnabled: false
@@ -211,7 +215,7 @@ grafana:
         httpMethod: POST
         tlsAuthWithCACert: true
       secureJsonData:
-        tlsCACert: $__file{/etc/openbao-root-ca/ca.crt}
+        tlsCACert: $__file{/etc/openbao-int-ca/ca.crt}
     - name: Alertmanager
       type: alertmanager
       uid: alertmanager
@@ -222,7 +226,7 @@ grafana:
         handleGrafanaManagedAlerts: false
         tlsAuthWithCACert: true
       secureJsonData:
-        tlsCACert: $__file{/etc/openbao-root-ca/ca.crt}
+        tlsCACert: $__file{/etc/openbao-int-ca/ca.crt}
     - name: Loki
       type: loki
       uid: loki
@@ -231,7 +235,7 @@ grafana:
       jsonData:
         tlsAuthWithCACert: true
       secureJsonData:
-        tlsCACert: $__file{/etc/openbao-root-ca/ca.crt}
+        tlsCACert: $__file{/etc/openbao-int-ca/ca.crt}
 
 prometheusOperator:
   resources:
@@ -267,7 +271,7 @@ alertmanager:
       serverName: kube-prometheus-stack-alertmanager.observability.svc.cluster.local
       ca:
         configMap:
-          name: openbao-root-ca
+          name: openbao-int-ca
           key: ca.crt
   alertmanagerSpec:
     resources:
@@ -310,7 +314,7 @@ prometheus:
       serverName: kube-prometheus-stack-prometheus.observability.svc.cluster.local
       ca:
         configMap:
-          name: openbao-root-ca
+          name: openbao-int-ca
           key: ca.crt
   prometheusSpec:
     retention: ${PROMETHEUS_RETENTION}
@@ -337,7 +341,7 @@ prometheus:
           serverName: kube-prometheus-stack-alertmanager.observability.svc.cluster.local
           ca:
             configMap:
-              name: openbao-root-ca
+              name: openbao-int-ca
               key: ca.crt
     # All monitors and rules
     serviceMonitorSelectorNilUsesHelmValues: false

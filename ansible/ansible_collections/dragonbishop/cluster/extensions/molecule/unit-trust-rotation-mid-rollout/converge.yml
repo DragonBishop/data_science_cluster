@@ -7,11 +7,16 @@
   vars:
     old_root: "-----BEGIN CERTIFICATE-----\nMIIBold\n-----END CERTIFICATE-----"
     new_root: "-----BEGIN CERTIFICATE-----\nMIIBnew\n-----END CERTIFICATE-----"
+    new_spire_root: "-----BEGIN CERTIFICATE-----\nMIIBspire\n-----END CERTIFICATE-----"
     # OpenTofu writes the roots in generation order, oldest first
     trust_rotation_root_source:
       resources:
         - data:
             ca.crt: "{{ (old_root + '\n' + new_root) | b64encode }}"
+    trust_rotation_spire_root_source:
+      resources:
+        - data:
+            ca.crt: "{{ (old_root + '\n' + new_spire_root) | b64encode }}"
     trust_rotation_root_bundles:
       resources:
         - metadata: { name: openbao-root-ca, namespace: spire }
@@ -77,7 +82,7 @@
             creationTimestamp: "2026-12-13T09:00:00Z"
             ownerReferences: [{ kind: Job, name: postgres-bootstrap }]
     # openssl x509 -noout -ext subjectKeyIdentifier
-    trust_rotation_newest_root_key:
+    trust_rotation_newest_spire_root_key:
       stdout_lines:
         - "X509v3 Subject Key Identifier: "
         - "    3A:4B:5C:6D:7E:8F"
@@ -85,6 +90,10 @@
     - name: It should take the newest root from the last certificate OpenTofu wrote
       ansible.builtin.assert:
         that: trust_rotation_newest_root == new_root
+
+    - name: It should select the newest SPIRE root from its own Secret
+      ansible.builtin.assert:
+        that: trust_rotation_newest_spire_root == new_spire_root
 
     - name: It should treat both roots as live during the rollout
       ansible.builtin.assert:
@@ -113,6 +122,6 @@
           trust_rotation_unrestarted_pods | map(attribute='metadata.name') | list
           == ['cert-manager-7d9f8c6b5-abcde', 'cilium-x7k2p']
 
-    - name: It should write the root's key ID the way SPIRE prints it
+    - name: It should write the SPIRE root's key ID the way SPIRE prints it
       ansible.builtin.assert:
-        that: trust_rotation_newest_root_key_id == '3a4b5c6d7e8f'
+        that: trust_rotation_newest_spire_root_key_id == '3a4b5c6d7e8f'

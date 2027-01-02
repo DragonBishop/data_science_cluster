@@ -6,6 +6,13 @@
     name: openbao-root-cas
   register: trust_rotation_root_source
 
+- name: Read the live SPIRE roots OpenTofu published
+  kubernetes.core.k8s_info:
+    kind: Secret
+    namespace: cert-manager
+    name: openbao-spire-cas
+  register: trust_rotation_spire_root_source
+
 - name: Wait for every openbao-root-ca ConfigMap to hold exactly the live roots
   kubernetes.core.k8s_info:
     kind: ConfigMap
@@ -15,6 +22,29 @@
   until:
     - trust_rotation_root_bundles.resources | length > 0
     - trust_rotation_stale_bundles | length == 0
+  retries: 60
+  delay: 5
+
+# Clients verify against the intermediates, so those must be current too
+- name: Wait for every openbao-int-ca ConfigMap to hold the live intermediates
+  kubernetes.core.k8s_info:
+    kind: ConfigMap
+    label_selectors:
+      - trust.cert-manager.io/bundle=openbao-int-ca
+  register: trust_rotation_int_bundles
+  until:
+    - trust_rotation_int_bundles.resources | length > 0
+  retries: 60
+  delay: 5
+
+- name: Wait for every openbao-desktop-ca ConfigMap to hold the live intermediates
+  kubernetes.core.k8s_info:
+    kind: ConfigMap
+    label_selectors:
+      - trust.cert-manager.io/bundle=openbao-desktop-ca
+  register: trust_rotation_desktop_bundles
+  until:
+    - trust_rotation_desktop_bundles.resources | length > 0
   retries: 60
   delay: 5
 

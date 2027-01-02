@@ -33,7 +33,7 @@ spec:
         - name: CONFIG_OBSERVABILITY_NAME
           value: tekton-operator-observability
         - name: OTEL_EXPORTER_OTLP_CERTIFICATE
-          value: /etc/openbao-root-ca/ca.crt
+          value: /etc/openbao-desktop-ca/ca.crt
       resources:
         requests:
           cpu: ${TEKTON_OPERATOR_WEBHOOK_CPU_REQUEST}
@@ -44,7 +44,7 @@ spec:
       autoInstallComponents: false
       additionalEnvs:
         - name: OTEL_EXPORTER_OTLP_CERTIFICATE
-          value: /etc/openbao-root-ca/ca.crt
+          value: /etc/openbao-desktop-ca/ca.crt
       resources:
         requests:
           cpu: ${TEKTON_OPERATOR_CPU_REQUEST}
@@ -72,20 +72,20 @@ spec:
               - op: add
                 path: /spec/template/spec/volumes
                 value:
-                  - name: openbao-root-ca
+                  - name: openbao-desktop-ca
                     configMap:
-                      name: openbao-root-ca
+                      name: openbao-desktop-ca
               - op: add
                 path: /spec/template/spec/containers/0/volumeMounts
                 value:
-                  - name: openbao-root-ca
-                    mountPath: /etc/openbao-root-ca
+                  - name: openbao-desktop-ca
+                    mountPath: /etc/openbao-desktop-ca
                     readOnly: true
               - op: add
                 path: /spec/template/spec/containers/1/volumeMounts
                 value:
-                  - name: openbao-root-ca
-                    mountPath: /etc/openbao-root-ca
+                  - name: openbao-desktop-ca
+                    mountPath: /etc/openbao-desktop-ca
                     readOnly: true
           - target:
               kind: Deployment
@@ -94,12 +94,12 @@ spec:
               - op: add
                 path: /spec/template/spec/volumes
                 value:
-                  - name: openbao-root-ca
+                  - name: openbao-desktop-ca
                     configMap:
-                      name: openbao-root-ca
+                      name: openbao-desktop-ca
               - op: add
                 path: /spec/template/spec/containers/0/volumeMounts
                 value:
-                  - name: openbao-root-ca
-                    mountPath: /etc/openbao-root-ca
+                  - name: openbao-desktop-ca
+                    mountPath: /etc/openbao-desktop-ca
                     readOnly: true

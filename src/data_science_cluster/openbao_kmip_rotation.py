@@ -10,6 +10,11 @@ from datetime import date
 from pathlib import Path
 from urllib.parse import urlencode, urlsplit
 
+if __package__:
+    from .cluster.conditions import has_condition
+else:  # The rotation image ships only this script and its helper.
+    from conditions import has_condition
+
 LOGIN_DIRECTORY = Path("/etc/okms-rotation")
 SERVICE_ACCOUNT_DIRECTORY = Path("/var/run/secrets/kubernetes.io/serviceaccount")
 OPENBAO_NAMESPACE_URL = "https://kubernetes.default.svc/api/v1/namespaces/openbao"
@@ -143,15 +148,6 @@ def get_openbao_pod():
         raise
 
 
-def is_pod_ready(pod):
-    """Return whether the Pod's Ready condition is True."""
-    conditions = pod.get("status", {}).get("conditions", [])
-    return any(
-        condition["type"] == "Ready" and condition["status"] == "True"
-        for condition in conditions
-    )
-
-
 def wait_for_new_pod(old_pod_uid):
     """Return whether the Pod that replaces the old one became ready.
 
@@ -160,7 +156,11 @@ def wait_for_new_pod(old_pod_uid):
     for _ in range(60):
         time.sleep(5)
         pod = get_openbao_pod()
-        if pod and pod["metadata"]["uid"] != old_pod_uid and is_pod_ready(pod):
+        if (
+            pod
+            and pod["metadata"]["uid"] != old_pod_uid
+            and has_condition(pod, "Ready")
+        ):
             return True
     return False
 
@@ -197,13 +197,8 @@ def replace_certificate(previous, replacement):
     )
 
 
-def main():
-    """Rotate the certificate, or keep the old one when OpenBao stays sealed."""
-    if not (LOGIN_DIRECTORY / "client-id").exists():
-        print("Secret openbao-kmip-rotation is absent. This cluster has a static seal.")
-        return
-
-    token = get_ovh_token()
+def rotate(token):
+    """Issue a certificate, move OpenBao onto it and return the seal it replaced."""
     previous = read_seal_data()
     new_credential = create_credential(token)
     certificate = wait_for_certificate(new_credential, token)
@@ -212,10 +207,27 @@ def main():
     if not replace_certificate(previous, replacement):
         request_ovh_credentials("DELETE", token, f"/{new_id}")
         sys.exit(1)
-    if previous["credential-id"]:
-        old_id = base64.b64decode(previous["credential-id"], validate=True).decode()
-        if old_id != new_id:
-            request_ovh_credentials("DELETE", token, f"/{old_id}")
+    return previous, new_id
+
+
+def retire(previous, new_id, token):
+    """Drop the credential OpenBao has moved off, when it is no longer in use."""
+    if not previous["credential-id"]:
+        return
+    old_id = base64.b64decode(previous["credential-id"], validate=True).decode()
+    if old_id != new_id:
+        request_ovh_credentials("DELETE", token, f"/{old_id}")
+
+
+def main():
+    """Rotate the certificate, or keep the old one when OpenBao stays sealed."""
+    if not (LOGIN_DIRECTORY / "client-id").exists():
+        print("Secret openbao-kmip-rotation is absent. This cluster has a static seal.")
+        return
+
+    token = get_ovh_token()
+    previous, new_id = rotate(token)
+    retire(previous, new_id, token)
     print(f"✅ OpenBao unsealed with certificate {new_id}.")
 
 

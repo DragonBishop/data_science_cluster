@@ -48,4 +48,4 @@ spec:
   type: generic
   address: https://el-flux-events.tekton-triggers.svc.cluster.local:8443
   certSecretRef:
-    name: openbao-root-ca
+    name: openbao-int-ca

@@ -51,7 +51,7 @@ spec:
                   serverName: cilium-operator.kube-system.svc.cluster.local
                   ca:
                     configMap:
-                      name: openbao-root-ca
+                      name: openbao-int-ca
                       key: ca.crt
           # Terminate HTTPS inside pod
           - target:

@@ -29,7 +29,7 @@ Once host-side prerequisites are met, running `mise provision` orchestrates the 
 
 This guide is the detailed reference for required and optional host tools, installation methods, and alternatives. The [Cluster API Reference](CLUSTER_API.md#optional-host-tools) notes which optional clients complement its tasks.
 
-`mise preflight` checks baseline tools and warns if optional `fzf`, `bats`, `weed`, `logcli`, `k9s`, or `okms` is missing. Preflight checks GitHub CLI authentication when `GITHUB_APP_ID` is unset. `mise start` warns if kubectl is more than one minor version from k3s or the CNPG plugin is on a different minor version from the CNPG operator.
+`mise preflight` checks baseline tools and warns if optional `fzf`, `weed`, `logcli`, `k9s`, or `okms` is missing. Preflight checks GitHub CLI authentication when `GITHUB_APP_ID` is unset. `mise start` warns if kubectl is more than one minor version from k3s or the CNPG plugin is on a different minor version from the CNPG operator.
 
 Workstation tasks that bootstrap the host, manage the repository, or use privileged Kubernetes credentials still need their host tooling.
 
@@ -236,7 +236,7 @@ Renovate’s native managers update `mise.lock` and `uv.lock` with their corresp
   mise preflight
   ```
 
-  On Fedora/RHEL, firewalld must already be active. Setup finds the zone of `LAN_INTERFACE` from cluster-config. It retains named workstation services and explicit ports, opens DNS and the Gateway's 443/5432 listeners, removes the unrestricted `1025-65535` TCP/UDP ranges, and restricts `k8s-containers-to-host` to the trusted Cilium zone. `setup-firewall.sh --check`, which preflight runs, checks the same restrictions and forwarding directions.
+  On Fedora/RHEL, firewalld must already be active. Setup finds the zone of `LAN_INTERFACE` from cluster-config. It retains named workstation services and explicit ports, opens DNS and the Gateway's 443/5432 listeners, removes the unrestricted `1025-65535` TCP/UDP ranges, and restricts `k8s-containers-to-host` to the trusted Cilium zone. `mise setup-firewall --check`, which preflight runs, checks the same restrictions and forwarding directions.
 
   On Ubuntu/Debian and Arch, setup configures ufw when it is active. It sets the default forward policy to `ACCEPT`, opens 443/tcp, and allows the Cilium interfaces and the pod CIDR.
 
@@ -368,8 +368,8 @@ Installs the collections that the `dragonbishop.cluster` `galaxy.yml` depends on
 > **Manual Shell Command:**
 >
 > ```bash
-> uv run ansible-galaxy collection install --upgrade -p ansible ansible/ansible_collections/dragonbishop/cluster
-> uv run ansible-playbook dragonbishop.cluster.data_cluster --ask-become-pass -e "opentofu_binary=$(mise which tofu)"
+> uv run --locked ansible-galaxy collection install --upgrade -p ansible ansible/ansible_collections/dragonbishop/cluster
+> uv run --locked ansible-playbook dragonbishop.cluster.data_cluster --ask-become-pass -e "opentofu_binary=$(mise which tofu)"
 > ```
 >
 > `mise provision` installs the Ansible collections into `~/.config/ansible/collections` when that folder exists, and otherwise into this repository's gitignored `ansible/` folder. Ansible also finds collections in its default folder, `~/.ansible/collections`, which it searches last. With `collections = "ansible"` under `[vars]` in a `mise.local.toml` file, `mise provision` always uses the repository.
@@ -438,7 +438,7 @@ After a merge, Flux applies the commit and `image-build` rebuilds the images in 
 
 The repository root is the build context. A retry or rollback reuses an existing tag and updates `latest` if needed. Running pods keep their image until they restart.
 
-* **This repository.** Add a folder `images/<name>/` with a `Containerfile`. Write each `COPY` on one line, with file paths from the repository root. The image is pushed to `zot.<INTERNAL_DOMAIN>/images/<name>`, tagged with the hash `python3 src/data_science_cluster/image_tag.py images/<name>` prints. A change to the folder or a copied file builds a new tag. A workload that should follow each build pulls `latest` with `imagePullPolicy: Always`.
+* **This repository.** Add a folder `images/<name>/` with a `Containerfile`. Write each `COPY` on one line, with file paths from the repository root. The image is pushed to `zot.<INTERNAL_DOMAIN>/images/<name>`, tagged with the hash `uv run --locked python -m data_science_cluster.image_tag images/<name>` prints. A change to the folder or a copied file builds a new tag. A workload that should follow each build pulls `latest` with `imagePullPolicy: Always`.
 * **Another repository.** Use the same `images/<name>/Containerfile` layout. Its images are pushed to `zot.<INTERNAL_DOMAIN>/images/<repository>/<name>` at the GitRepository's `ref.tag`. Assign a new tag when the source changes. Private repositories use `provider: github`.
 
 Every build receives the source's ref and commit as build arguments `REPO_REF` and `REPO_SHA`. Images run as non-root. Their build policies allow only the required HTTPS registries and package sources.
@@ -464,4 +464,4 @@ The GitHub Actions `devcontainer` workflow separately publishes the cluster devc
 
 Use the cluster devcontainer to write and test [ETL/ELT data flows](FLOWS.md#etlelt-data-flows). The flows module schedules them on Prefect.
 
-`mise devcontainer start` creates a persistent workspace at `DEVCONTAINER_HOST_PATH` and starts Pod `devcontainer`. Use `kubectl logs -n devcontainer devcontainer -f` to get the VS Code tunnel login code. Its shells are logged in to `data_science` and to MLflow, and the `.venv` holds dlt, Prefect, dbt and MLflow. `mise devcontainer stop` removes only the Pod. To delete the files, PVC and PV, run `mise devcontainer delete-workspace` and confirm the displayed path. The kubelet removes old images according to `KUBELET_IMAGE_MAXIMUM_GC_AGE`. The [Cluster API Reference](CLUSTER_API.md#tekton-commands-and-permissions) documents the devcontainer's Tekton CLI and permissions.
+`mise devcontainer start` creates a persistent workspace at `DEVCONTAINER_HOST_PATH` and starts Pod `devcontainer`. Use `kubectl logs -n devcontainer devcontainer -f` to get the VS Code tunnel login code. Its shells are logged in to `data_science` and to MLflow. Run `uv sync --locked` in each project to create its own `.venv`. Declare notebook tools, dbt and other pipeline dependencies in the project that uses them. `mise devcontainer stop` removes only the Pod. To delete the files, PVC and PV, run `mise devcontainer delete-workspace` and confirm the displayed path. The kubelet removes old images according to `KUBELET_IMAGE_MAXIMUM_GC_AGE`. The [Cluster API Reference](CLUSTER_API.md#tekton-runs-and-permissions) documents the devcontainer's Tekton CLI and permissions.

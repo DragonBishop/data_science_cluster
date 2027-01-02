@@ -8,9 +8,9 @@ spec:
     - name: openbao-ca-bundle
       configMap:
         name: openbao-ca-bundle
-    - name: openbao-root-ca
+    - name: openbao-int-ca
       configMap:
-        name: openbao-root-ca
+        name: openbao-int-ca
     - name: postgres-ca
       configMap:
         name: postgres-ca
@@ -27,7 +27,7 @@ spec:
     volumeMounts:
       - name: openbao-ca-bundle
         mountPath: /ca/openbao
-      - name: openbao-root-ca
+      - name: openbao-int-ca
         mountPath: /ca/root
       - name: postgres-ca
         mountPath: /ca/postgres
@@ -48,13 +48,22 @@ spec:
           ca=$(kubectl get configmap openbao-ca-bundle -n "$namespace" -o jsonpath='{.data.ca\.crt}')
           [[ $ca == *"BEGIN CERTIFICATE"* ]]
         done
-    - name: openbao-root-ca-present
+    - name: openbao-int-ca-present
       script: |
         #!/usr/bin/env bash
         set -eu
         for namespace in $(cat $(results.namespaces.path)); do
           echo "$namespace"
-          ca=$(kubectl get configmap openbao-root-ca -n "$namespace" -o jsonpath='{.data.ca\.crt}')
+          ca=$(kubectl get configmap openbao-int-ca -n "$namespace" -o jsonpath='{.data.ca\.crt}')
+          [[ $ca == *"BEGIN CERTIFICATE"* ]]
+        done
+    - name: openbao-desktop-ca-present
+      script: |
+        #!/usr/bin/env bash
+        set -eu
+        for namespace in $(cat $(results.namespaces.path)); do
+          echo "$namespace"
+          ca=$(kubectl get configmap openbao-desktop-ca -n "$namespace" -o jsonpath='{.data.ca\.crt}')
           [[ $ca == *"BEGIN CERTIFICATE"* ]]
         done
     - name: postgres-ca-present
@@ -72,7 +81,7 @@ spec:
         set -eu
         for namespace in $(cat $(results.namespaces.path)); do
           echo "$namespace"
-          configmaps=$(kubectl get configmap openbao-ca-bundle openbao-root-ca postgres-ca -n "$namespace" -o yaml)
+          configmaps=$(kubectl get configmap openbao-ca-bundle openbao-int-ca openbao-desktop-ca postgres-ca -n "$namespace" -o yaml)
           [[ $configmaps != *"PRIVATE KEY"* ]]
         done
     - name: openbao-server

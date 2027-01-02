@@ -1,24 +1,17 @@
 #!/usr/bin/env bash
 
-# The variables mise.toml gives its tasks. Runs before isolate_path hides mise
-export_task_env() {
-    local variables
-    variables=$(mise env --dotenv)
-    set -a
-    eval "$variables"
-    set +a
-}
+# Resolve the repository before replacing PATH
+REPO_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
+export REPO_ROOT
 
-# Tests never reach the user's home directory or kubeconfig
+# Tests never reach the user's home directory, kubeconfig or real host tools
 isolate_path() {
     local tool
     local bin="$BATS_TEST_TMPDIR/bin"
     export HOME="$BATS_TEST_TMPDIR"
     export KUBECONFIG="$BATS_TEST_TMPDIR/.kube/config"
-    REPO_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
-    export REPO_ROOT
     mkdir -p "$bin"
-    for tool in bash awk sed grep sort head tail tr cat cut mktemp dirname basename rm chmod base64 install env stat kill sleep test mkdir mv ln realpath date python3; do
+    for tool in bash awk sed grep sort head tail tr cat cut mktemp dirname basename rm chmod mkdir mv ln realpath date; do
         ln -s "$(type -P "$tool")" "$bin/$tool"
     done
     export PATH="$bin"
@@ -33,24 +26,6 @@ fake() {
         cat
     } > "$path"
     chmod +x "$path"
-}
-
-# Fakes are files and real tools are links
-fake_host_commands() {
-    fake sleep <<'EOF'
-exit 0
-EOF
-    fake sudo <<'EOF'
-[ "${1:-}" = -v ] && exit 0
-command_path="$BATS_TEST_TMPDIR/bin/${1:-}"
-[ -f "$command_path" ] && [ ! -L "$command_path" ] && exec "$@"
-exit 0
-EOF
-}
-
-os_release() {
-    printf 'ID=%s\nID_LIKE="%s"\n' "$1" "$2" > "$BATS_TEST_TMPDIR/os-release"
-    export OS_RELEASE_FILE="$BATS_TEST_TMPDIR/os-release"
 }
 
 assert_call() {

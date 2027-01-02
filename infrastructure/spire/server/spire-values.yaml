@@ -18,7 +18,7 @@ spire-server:
     vault:
       enabled: true
       vaultAddr: https://openbao.openbao.svc.cluster.local:8200
-      pkiMountPoint: pki
+      pkiMountPoint: pki_spire
       caCert:
         type: ConfigMap
         name: openbao-ca-bundle

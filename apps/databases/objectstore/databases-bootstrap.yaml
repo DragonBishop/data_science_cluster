@@ -189,4 +189,4 @@ spec:
             name: postgres-bootstrap-patches
         - name: ca
           configMap:
-            name: openbao-root-ca
+            name: openbao-int-ca

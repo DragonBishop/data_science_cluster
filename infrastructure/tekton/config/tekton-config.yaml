@@ -44,15 +44,15 @@ spec:
                         memory: ${TEKTON_PIPELINES_CONTROLLER_MEM_LIMIT}
                     env: &openbao-ca-env
                       - name: OTEL_EXPORTER_OTLP_CERTIFICATE
-                        value: /etc/openbao-root-ca/ca.crt
+                        value: /etc/openbao-desktop-ca/ca.crt
                     volumeMounts: &openbao-ca-mounts
-                      - name: openbao-root-ca
-                        mountPath: /etc/openbao-root-ca
+                      - name: openbao-desktop-ca
+                        mountPath: /etc/openbao-desktop-ca
                         readOnly: true
                 volumes: &openbao-ca-volumes
-                  - name: openbao-root-ca
+                  - name: openbao-desktop-ca
                     configMap:
-                      name: openbao-root-ca
+                      name: openbao-desktop-ca
         tekton-pipelines-webhook:
           spec:
             template:

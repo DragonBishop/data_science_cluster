@@ -42,44 +42,44 @@ SEAWEEDFS_HOST_PATH = "{{ read_yaml(path='infrastructure/cluster-config/storage.
 
 [tasks.preflight]
 description = "Read-only host readiness check (tooling, gh auth, firewall, reserved IPs)"
-run = "./src/bash/preflight.sh"
+run = "uv run --locked --no-default-groups python -m data_science_cluster.host.preflight"
 
 [tasks.setup-firewall]
 description = "Configure the host firewall for Kubernetes and Cilium, if preflight reports it"
-run = "./src/bash/setup-firewall.sh"
+run = "uv run --locked --no-default-groups python -m data_science_cluster.host.firewall"
 
 [tasks.ansible-check]
 description = "Validate the cluster playbook and its roles without connecting to a host"
-run = "uv run ansible-playbook --syntax-check ansible/ansible_collections/dragonbishop/cluster/playbooks/data_cluster.yml"
+run = "uv run --locked ansible-playbook --syntax-check ansible/ansible_collections/dragonbishop/cluster/playbooks/data_cluster.yml"
 
 [tasks.collection-install]
 description = "Install the dragonbishop.cluster collection where the playbooks find it"
 run = '''
 #!/usr/bin/env bash
 set -euo pipefail
-source "$(python3 src/data_science_cluster/cluster_config.py)"
-uv run ansible-galaxy collection install --upgrade -p "$collections" ansible/ansible_collections/dragonbishop/cluster
+collections=$(uv run --locked python -c 'from data_science_cluster.config import find_collections; print(find_collections())')
+uv run --locked ansible-galaxy collection install --upgrade -p "$collections" ansible/ansible_collections/dragonbishop/cluster
 '''
 
 [tasks.provision]
 description = "Bootstrap with Ansible, prompting for sudo and passing extra flags to the playbook"
 depends = ["collection-install"]
-run = 'uv run ansible-playbook dragonbishop.cluster.data_cluster --ask-become-pass -e "opentofu_binary=$(command -v tofu)"'
+run = 'uv run --locked ansible-playbook dragonbishop.cluster.data_cluster --ask-become-pass -e "opentofu_binary=$(command -v tofu)"'
 
 [tasks.workstation-trust]
 description = "Trust the cluster's CAs and resolve its Gateway hostnames on this machine"
 depends = ["collection-install"]
-run = "uv run ansible-playbook dragonbishop.cluster.workstation_trust --ask-become-pass"
+run = "uv run --locked ansible-playbook dragonbishop.cluster.workstation_trust --ask-become-pass"
 
 # --- Cluster session ------------------------------------------------------
 
 [tasks.start]
 description = "Start the cluster"
-run = "./src/bash/start-cluster.sh"
+run = "uv run --locked --no-default-groups python -m data_science_cluster.host.lifecycle start"
 
 [tasks.snapshot]
 description = "Show the cluster snapshot: flux, alerts, resources, database, or all of them"
-run = "python3 src/data_science_cluster/status.py"
+run = "uv run --locked python -m data_science_cluster.cluster status"
 
 [tasks.gateway-status]
 description = "Show the GatewayClass, shared Gateway and attached HTTP/TCP routes"
@@ -113,49 +113,34 @@ run = 'flux reconcile kustomization "$usage_name" -n flux-system --with-source'
 
 [tasks.core-test]
 description = "Start core-test through the Kubernetes API and return its result"
-run = "python3 src/data_science_cluster/tekton_run.py core-test"
+run = "uv run --locked python -m data_science_cluster.cluster tekton core-test"
 
 [tasks.image-build]
 description = "Build a repository's images, or only the images named after it, and return the result"
-run = "python3 src/data_science_cluster/tekton_run.py image-build"
+run = "uv run --locked python -m data_science_cluster.cluster tekton image-build"
 
 # --- Modules --------------------------------------------------------------
 
 [tasks.flows]
 description = "Turn the flows module on or off, or run its test"
 usage = 'arg "<action>" { choices "on" "off" "test" }'
-run = 'python3 src/data_science_cluster/modules.py flows "$usage_action"'
+run = 'uv run --locked python -m data_science_cluster.cluster modules flows "$usage_action"'
 
 [tasks.ml]
 description = "Turn the ML module on or off, or run its test"
 usage = 'arg "<action>" { choices "on" "off" "test" }'
-run = 'python3 src/data_science_cluster/modules.py ml "$usage_action"'
+run = 'uv run --locked python -m data_science_cluster.cluster modules ml "$usage_action"'
 
 [tasks.cluster-check]
 description = "Check the Git release and install locked dependencies in a temporary directory"
 run = '''
 #!/usr/bin/env bash
 set -euo pipefail
-cd "$MISE_ORIGINAL_CWD"
-origin=$(git remote get-url origin)
-if [[ ! $origin =~ ^(https://github\.com/|git@github\.com:)[a-zA-Z0-9_.-]+/[a-zA-Z0-9_.-]+$ ]]; then
-  echo "Expected a public GitHub origin (HTTPS or SSH)." >&2
-  exit 1
-fi
-if [[ -z $(git branch -r --contains HEAD --list 'origin/*') ]]; then
-  echo "Push HEAD to a branch on origin or fetch origin before publishing." >&2
-  exit 1
-fi
-for file in pyproject.toml uv.lock; do
-  if [[ ! -f $file || -L $file ]] || ! git cat-file -e "HEAD:$file" || ! git diff --quiet HEAD -- "$file"; then
-    echo "Commit $file as a regular file before publishing." >&2
-    exit 1
-  fi
-done
 scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT
-TMPDIR="$scratch" uv run --no-project --python "$(cat "$MISE_PROJECT_ROOT/.python-version")" \
-  python -I "$MISE_PROJECT_ROOT/src/data_science_cluster/project_dependencies.py"
+TMPDIR="$scratch" uv run --isolated --locked --no-default-groups \
+  --directory "$MISE_ORIGINAL_CWD" --project "$MISE_PROJECT_ROOT" \
+  python -I -m data_science_cluster.prefect.project
 '''
 
 [tasks.publish-flow]
@@ -172,9 +157,9 @@ if [[ -z ${PREFECT_API_AUTH_STRING:-} ]]; then
   export PREFECT_API_AUTH_STRING="admin:${PREFECT_ADMIN_PASSWORD:?Supply the Prefect admin password}"
 fi
 unset PREFECT_ADMIN_PASSWORD
-exec uv run --isolated --frozen --only-group prefect \
+exec uv run --isolated --locked --no-default-groups --group prefect \
   --directory "$MISE_ORIGINAL_CWD" --project "$MISE_PROJECT_ROOT" \
-  "$MISE_PROJECT_ROOT/src/data_science_cluster/publish_flow.py" "$@"
+  python -I -m data_science_cluster.prefect.publish "$@"
 '''
 
 # --- In-cluster tools and access -----------------------------------------
@@ -182,7 +167,7 @@ exec uv run --isolated --frozen --only-group prefect \
 [tasks.devcontainer]
 description = "Start or stop the in-cluster devcontainer, or delete its workspace"
 usage = 'arg "[action]" default="start" { choices "start" "stop" "delete-workspace" }'
-run = './src/bash/devcontainer.sh "$usage_action"'
+run = 'uv run --locked --no-default-groups python -m data_science_cluster.cluster.devcontainer "$usage_action"'
 
 [tasks.fuzzypods]
 description = "Fuzzy-select a pod (all namespaces) and describe it"
@@ -270,7 +255,7 @@ fi
 # --- Database operations -------------------------------------------------
 
 [tasks.dump]
-description = "Create a custom-format PostgreSQL dump outside the repository"
+description = "Write a PostgreSQL archive directly to a .dump file, overwriting it if present"
 run = "./src/bash/dump.sh"
 
 [tasks.backup]
@@ -279,60 +264,42 @@ run = "kubectl cnpg backup postgres-cluster -n databases -m plugin --plugin-name
 
 [tasks.pg-dump]
 description = "Run pg_dump in the current primary pod, forwarding stdin and stdout"
-run = '''
-#!/usr/bin/env bash
-set -euo pipefail
-primary=$(kubectl get pods -n databases \
-  -l cnpg.io/cluster=postgres-cluster,cnpg.io/instanceRole=primary \
-  -o jsonpath='{.items[0].metadata.name}')
-kubectl exec -i -n databases "$primary" -c postgres -- pg_dump "$@"
-'''
+run = "./src/bash/postgres.sh pg_dump"
 
 [tasks.pg-restore]
 description = "Run pg_restore in the current primary pod, forwarding stdin and stdout"
-run = '''
-#!/usr/bin/env bash
-set -euo pipefail
-primary=$(kubectl get pods -n databases \
-  -l cnpg.io/cluster=postgres-cluster,cnpg.io/instanceRole=primary \
-  -o jsonpath='{.items[0].metadata.name}')
-kubectl exec -i -n databases "$primary" -c postgres -- pg_restore "$@"
-'''
+run = "./src/bash/postgres.sh pg_restore"
 
 # --- Maintenance and teardown --------------------------------------------
 
 [tasks.trust-rotate]
 description = "Apply terraform/openbao's PKI generations and move the cluster onto them"
 depends = ["collection-install"]
-run = 'uv run ansible-playbook dragonbishop.cluster.trust_rotation --ask-become-pass -e "opentofu_binary=$(command -v tofu)"'
+run = 'uv run --locked ansible-playbook dragonbishop.cluster.trust_rotation --ask-become-pass -e "opentofu_binary=$(command -v tofu)"'
 
 [tasks.stop]
 description = "Stop the cluster (--force stops k3s even when hibernation isn't confirmed)"
-run = "./src/bash/stop-cluster.sh"
+run = "uv run --locked --no-default-groups python -m data_science_cluster.host.lifecycle stop"
 
 [tasks.teardown]
 description = "Uninstall k3s and clear stale local cluster state (sudo required)"
-run = "./src/bash/uninstall-cluster.sh"
+run = "uv run --locked --no-default-groups python -m data_science_cluster.host.teardown"
 
 # --- Repository development ----------------------------------------------
 
 [tasks.setup]
 description = "Setup development environment"
-depends = ["packages", "git-setup"]
+depends = ["git-setup"]
 
 [tasks.packages]
 description = "Install dependencies"
-run = "uv sync --all-groups --all-extras --locked --inexact"
+run = "uv sync --locked --inexact"
 
 [tasks.update]
 description = "Upgrade Python packages and refresh both lockfiles"
-run = ["mise lock", "uv sync -U --all-groups --all-extras --inexact"]
-
-[tasks.test-bash]
-description = "Run the bats tests of the bash scripts and status.py"
-run = "bats tests/bats"
+run = ["mise lock", "uv sync -U --inexact"]
 
 [tasks.git-setup]
 description = "Set up pre-commit hooks"
 depends = ["packages"]
-run = ["[ -d .git ] || git init -b main", "uv run prek install"]
+run = ["[ -d .git ] || git init -b main", "uv run --locked prek install"]

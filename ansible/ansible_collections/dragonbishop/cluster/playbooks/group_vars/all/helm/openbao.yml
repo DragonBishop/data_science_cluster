@@ -35,17 +35,17 @@ openbao_values:
 
     # Public CA bundles for SeaweedFS S3 and PostgreSQL connections
     volumes:
-      - name: openbao-root-ca
+      - name: openbao-int-ca
         configMap:
-          name: openbao-root-ca
+          name: openbao-int-ca
           optional: true
       - name: postgres-ca
         configMap:
           name: postgres-ca
           optional: true
     volumeMounts:
-      - name: openbao-root-ca
-        mountPath: /openbao/userconfig/openbao-root-ca
+      - name: openbao-int-ca
+        mountPath: /openbao/userconfig/openbao-int-ca
         readOnly: true
       - name: postgres-ca
         mountPath: /openbao/userconfig/postgres-ca
@@ -64,7 +64,7 @@ openbao_values:
 
         plugin "secret" "aws" {
           image = "ghcr.io/openbao/openbao-plugin-secrets-aws:{{ openbao_secrets_aws_version }}"
-          env   = ["SSL_CERT_FILE=/openbao/userconfig/openbao-root-ca/ca.crt"]
+          env   = ["SSL_CERT_FILE=/openbao/userconfig/openbao-int-ca/ca.crt"]
         }
 
         listener "tcp" {

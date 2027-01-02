@@ -9,7 +9,7 @@
   "workspaceFolder": "/home/vscode/data_science_cluster",
   "workspaceMount": "source=datasci-k8s-host-workspace,target=/home/vscode/data_science_cluster,type=volume",
 
-  "postCreateCommand": "test -d .git || git clone --branch \"$REPO_REF\" \"https://github.com/$REPOSITORY.git\" . && uv sync --frozen --group notebook && uv run ansible-galaxy collection install --upgrade -p ansible ansible/ansible_collections/dragonbishop/cluster",
+  "postCreateCommand": "test -d .git || git clone --branch \"$REPO_REF\" \"https://github.com/$REPOSITORY.git\" . && uv run --locked --no-default-groups --group ansible ansible-galaxy collection install --upgrade -p ansible ansible/ansible_collections/dragonbishop/cluster",
 
   "containerEnv": {
     "ANSIBLE_CONFIG": "${containerWorkspaceFolder}/ansible.cfg",
@@ -24,14 +24,6 @@
   "mounts": [
     "source=${localEnv:HOME}/.kube/config,target=/home/vscode/.kube/config,type=bind,consistency=cached,readonly"
   ],
-
-  // No auto-forward prompts for Jupyter processes.
-  "portsAttributes": {
-    ".*(jupyter|ipykernel_launcher).*": {
-      "label": "Jupyter (host network)",
-      "onAutoForward": "ignore"
-    }
-  },
 
   "customizations": {
     "vscode": {
@@ -53,7 +45,6 @@
         "ms-python.debugpy",
         "ms-python.python",
         "ms-python.vscode-python-envs",
-        "ms-toolsai.jupyter",
 
         // DataOps
         "ms-azuretools.vscode-containers",
@@ -67,7 +58,6 @@
         "github.vscode-pull-request-github",
 
         // Syntax
-        "jetmartin.bats",
         "redhat.vscode-yaml",
         "samuelcolvin.jinjahtml",
         "tamasfe.even-better-toml",

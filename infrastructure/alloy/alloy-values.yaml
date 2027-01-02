@@ -95,7 +95,7 @@ alloy:
         endpoint {
           url = "https://loki.observability.svc.cluster.local:3100/loki/api/v1/push"
           tls_config {
-            ca_file = "/etc/openbao-root-ca/ca.crt"
+            ca_file = "/etc/openbao-int-ca/ca.crt"
           }
         }
       }
@@ -113,8 +113,8 @@ alloy:
       - name: alloy-tls
         mountPath: /etc/alloy-tls
         readOnly: true
-      - name: openbao-root-ca
-        mountPath: /etc/openbao-root-ca
+      - name: openbao-int-ca
+        mountPath: /etc/openbao-int-ca
         readOnly: true
       - name: storage
         mountPath: /var/lib/alloy
@@ -150,9 +150,9 @@ controller:
       - name: alloy-tls
         secret:
           secretName: alloy-tls
-      - name: openbao-root-ca
+      - name: openbao-int-ca
         configMap:
-          name: openbao-root-ca
+          name: openbao-int-ca
       - name: storage
         persistentVolumeClaim:
           claimName: alloy
@@ -163,5 +163,5 @@ serviceMonitor:
     serverName: alloy.observability.svc.cluster.local
     ca:
       configMap:
-        name: openbao-root-ca
+        name: openbao-int-ca
         key: ca.crt

@@ -319,14 +319,14 @@ The Service accepts requests from pods in `ml` and the [cluster devcontainer](IN
 
 ```bash
 curl --fail --silent --show-error --output /dev/null --write-out '%{http_code}\n' \
-  --cacert /etc/openbao-root-ca/ca.crt \
+  --cacert /etc/openbao-int-ca/ca.crt \
   https://churn.ml.svc.cluster.local:5000/health
 ```
 
 To verify a prediction, send a known input to `/invocations` and compare the response with the expected result. The following example assumes the model accepts a single numeric column called `tenure`. Adapt the column names and values to your model's input signature.
 
 ```bash
-curl --fail-with-body --cacert /etc/openbao-root-ca/ca.crt \
+curl --fail-with-body --cacert /etc/openbao-int-ca/ca.crt \
   --json '{"dataframe_records":[{"tenure":12}]}' \
   https://churn.ml.svc.cluster.local:5000/invocations
 ```
@@ -371,7 +371,7 @@ On later provisioning runs, enter the same password to keep it. You do not need 
 
 The ETL worker runs in `flows` and creates Jobs in `flows-runs`. The ML worker runs in `ml` and creates Jobs in `ml-runs`. Kubernetes removes finished Jobs after ten minutes. Use the Prefect run logs for older runs.
 
-The [worker](../src/data_science_cluster/prefect_worker.py) supplies the module settings to the [shared Job template](../apps/worker/job.yaml). Kustomize delivers the template through a ConfigMap. Template changes take effect without rebuilding the worker image. The project commit is pinned, but the runtime image follows Zot's `latest` tag.
+The [worker](../src/data_science_cluster/prefect/worker.py) supplies the module settings to the [shared Job template](../apps/worker/job.yaml). Kustomize delivers the template through a ConfigMap. Template changes take effect without rebuilding the worker image. The project commit is pinned, but the runtime image follows Zot's `latest` tag.
 
 Change module defaults in [flows](../clusters/modules/flows/flows.yaml) or [ml](../clusters/modules/ml/ml.yaml). The [shared policy](../apps/worker/runs-networkpolicy.yaml) allows GitHub checkout and PyPI downloads. Review additional destinations at the module level. Run accounts have no application RBAC grants and Kubernetes does not automatically mount a service account token.
 

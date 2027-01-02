@@ -11,7 +11,7 @@ hubble:
       tlsConfig:
         ca:
           configMap:
-            name: openbao-root-ca
+            name: openbao-int-ca
             key: ca.crt
   eventBufferCapacity: "${HUBBLE_EVENT_BUFFER_CAPACITY}"
   relay:
@@ -60,7 +60,7 @@ operator:
         existingSecret: cilium-operator-metrics-tls
     serviceMonitor:
       enabled: true
-      # Beside openbao-root-ca
+      # Beside openbao-int-ca
       namespace: observability
 # Hubble's monitor reads the agent's key
 prometheus:

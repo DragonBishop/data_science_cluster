@@ -45,16 +45,15 @@ jobs:
         with:
           install_args: aqua:astral-sh/uv
           add_shims_to_path: false
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      - uses: $/.github/actions/setup-python
         with:
-          python-version-file: ".python-version"
+          groups: lint-ansible
       - name: Check both lockfiles
         run: |
           mise lock --check
           uv lock --check
-      - run: uv sync --locked
-      - run: uv run ansible-galaxy collection install --upgrade -p ansible ansible/ansible_collections/dragonbishop/cluster
-      - run: uv run ansible-lint --offline ansible/ansible_collections/dragonbishop/cluster
+      - uses: $/.github/actions/install-collections
+      - run: uv run --locked --only-group lint --only-group ansible ansible-lint --offline ansible/ansible_collections/dragonbishop/cluster
   tofu-fmt:
     runs-on: ubuntu-latest
     steps:
@@ -73,7 +72,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: shellcheck -x src/bash/*.sh src/bash/lib/*.sh
+      - run: shellcheck -x src/bash/*.sh
   renovate-config:
     runs-on: ubuntu-latest
     steps:

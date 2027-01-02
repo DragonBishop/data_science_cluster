@@ -45,7 +45,7 @@ resource "vault_kubernetes_auth_backend_role" "cert_manager" {
 resource "vault_policy" "spire_server" {
   name   = "spire-server-policy"
   policy = <<EOT
-path "pki/root/sign-intermediate" { capabilities = ["update"] }
+path "pki_spire/root/sign-intermediate" { capabilities = ["update"] }
 EOT
 }
 

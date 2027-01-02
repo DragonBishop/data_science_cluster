@@ -1,0 +1,22 @@
+name: install-collections
+description: Install the collection dependencies beside the checked-out source.
+
+runs:
+  using: composite
+  steps:
+    # galaxy.yml specifies minimum versions. Resolve upgrades at least daily.
+    - id: date
+      shell: bash
+      run: echo "day=$(date -u +%F)" >> "$GITHUB_OUTPUT"
+    - id: collections
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ansible/ansible_collections/*
+          !ansible/ansible_collections/dragonbishop
+        key: galaxy-${{ steps.date.outputs.day }}-${{ hashFiles('ansible/ansible_collections/dragonbishop/cluster/galaxy.yml') }}
+    - name: Resolve Galaxy dependencies
+      if: steps.collections.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        uv run --locked --only-group ansible ansible-galaxy collection install --upgrade -p ansible ansible/ansible_collections/dragonbishop/cluster

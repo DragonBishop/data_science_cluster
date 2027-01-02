@@ -57,8 +57,57 @@ spec:
   target:
     configMap:
       key: ca.crt
+    secret:
+      key: ca.crt
+    # Published in cert-manager alone, where the rotation gate watches it
+    namespaceSelector:
+      matchExpressions:
+        - key: kubernetes.io/metadata.name
+          operator: In
+          values:
+            - cert-manager
+---
+# The intermediates, for every client that verifies an in-cluster peer
+apiVersion: trust.cert-manager.io/v1alpha1
+kind: Bundle
+metadata:
+  name: openbao-int-ca
+spec:
+  sources:
+    # OpenTofu writes `pki_int` and then its roots, the self-signed anchors
+    # OpenSSL-based clients chain to. SPIRE's CA is rooted apart in `pki_spire`.
+    - secret:
+        name: openbao-int-cas
+        key: ca.crt
+    - secret:
+        name: openbao-root-cas
+        key: ca.crt
+  target:
+    configMap:
+      key: ca.crt
     # CNPG's ObjectStore endpointCA reads a Secret
     secret:
+      key: ca.crt
+    namespaceSelector:
+      matchLabels:
+        data-cluster/ca-bundles: "true"
+---
+# The desktop intermediate, for clients that verify a workstation-facing peer
+apiVersion: trust.cert-manager.io/v1alpha1
+kind: Bundle
+metadata:
+  name: openbao-desktop-ca
+spec:
+  sources:
+    # OpenTofu writes `pki_desktop` here, then the roots that sign it
+    - secret:
+        name: openbao-desktop-cas
+        key: ca.crt
+    - secret:
+        name: openbao-root-cas
+        key: ca.crt
+  target:
+    configMap:
       key: ca.crt
     namespaceSelector:
       matchLabels:

@@ -134,7 +134,7 @@ spec:
             - name: MLFLOW_S3_ENDPOINT_URL
               value: https://seaweedfs-all-in-one.seaweedfs.svc:${SEAWEEDFS_S3_PORT}
             - name: AWS_CA_BUNDLE
-              value: /etc/openbao-root-ca/ca.crt
+              value: /etc/openbao-int-ca/ca.crt
           ports:
             - name: https
               containerPort: 5000
@@ -173,8 +173,8 @@ spec:
             - name: auth
               mountPath: /config
               readOnly: true
-            - name: openbao-root-ca
-              mountPath: /etc/openbao-root-ca
+            - name: openbao-int-ca
+              mountPath: /etc/openbao-int-ca
               readOnly: true
             - name: postgres-ca
               mountPath: /etc/postgres-ca
@@ -194,9 +194,9 @@ spec:
         - name: auth
           configMap:
             name: mlflow-auth
-        - name: openbao-root-ca
+        - name: openbao-int-ca
           configMap:
-            name: openbao-root-ca
+            name: openbao-int-ca
         - name: postgres-ca
           configMap:
             name: postgres-ca

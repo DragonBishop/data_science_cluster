@@ -52,7 +52,7 @@ The in-cluster devcontainer runs as ServiceAccount `devcontainer` in `devcontain
 | `devcontainer` | `databases` | Role `devcontainer-role` | Read CNPG Clusters and ObjectStores, and read each instance's status through the pod proxy, which `kubectl cnpg status`, `logs` and `report cluster` use. It cannot exec into database pods. Superuser sessions such as `kubectl cnpg psql` run from the workstation. |
 | `devcontainer` | `tekton-ci` | Role `devcontainer-tekton-view` | Read Pipelines, Tasks, PipelineRuns, TaskRuns, run pods, pod logs and events. It cannot create or modify runs. |
 
-Its Pod also mounts a temporary login for `data_science` from OpenBao role `flows-app-role`, which switches to `app_readwrite`. Interactive shells set it for `psycopg`, dlt and dbt.
+Its Pod also mounts a temporary login for `data_science` from OpenBao role `flows-app-role`, which switches to `app_readwrite`. Interactive shells export connection settings for projects that use `psycopg`, dlt or dbt.
 
 ### PostgreSQL Administration
 
@@ -150,15 +150,15 @@ Trust a certificate that identifies the service or workload you expected, is val
 | Consumer | Trust source |
 | --- | --- |
 | OpenTofu, cert-manager and SPIRE connecting to OpenBao | `openbao-local-ca-secret`, distributed as `openbao-ca-bundle` |
-| SeaweedFS S3 and Hubble clients | OpenBao's service-PKI root, distributed as `openbao-root-ca` or carried in their TLS Secret |
-| Browsers and VS Code on the workstation (Gateway hostnames, Hubble UI, Tekton Dashboard, Prometheus), and `core-test`'s `gateway-tls` | The desktop CA, an intermediate: the workstation's trust anchor once `mise workstation-trust` installs it. In the cluster, `openbao-root-ca`, which it chains to |
+| SeaweedFS S3 and Hubble clients | The service intermediates and their roots, distributed as `openbao-int-ca` or carried in their TLS Secret |
+| Browsers and VS Code on the workstation (Gateway hostnames, Hubble UI, Tekton Dashboard, Prometheus), and `core-test`'s `gateway-tls` | The desktop CA, an intermediate: the workstation's trust anchor once `mise workstation-trust` installs it. In the cluster, `openbao-desktop-ca`, which carries it beside its roots |
 | Browsers and VS Code on the workstation reaching OpenBao's UI | `openbao-local-ca`, installed beside the desktop CA by the same prompt |
 | OpenBao and application clients verifying PostgreSQL or PgBouncer, Prometheus scraping PostgreSQL's metrics, and PostgreSQL replication | Dedicated `postgres-ca` |
 | PostgreSQL verifying replication and PgBouncer authentication client certificates | CloudNativePG-managed client CA in `postgres-cluster-ca` |
 | Flux controller mTLS and workload identity consumers | SPIRE's workload API trust bundle |
 | Prometheus scraping a Ghostunnel metrics sidecar or kube-state-metrics | SPIRE's trust bundle, written to file by Prometheus's spiffe-helper sidecar. Prometheus checks the DNS name `<namespace>.metrics.spiffe` that ClusterSPIFFEID `metrics-targets` puts in the target's SVID, and the sidecar (or kube-state-metrics' own web config) admits only Prometheus's SPIFFE ID |
 | Prometheus scraping the SPIRE server and agent | Prometheus presents its SVID and uses `insecureSkipVerify`. SPIRE validates Prometheus's SPIFFE ID. TLS certificate verification by SPIFFE ID awaits [prometheus/common#840](https://github.com/prometheus/common/pull/840). |
-| Prometheus scraping native-TLS metrics, Grafana's datasources, and the Gateway's backend connection to Grafana | `openbao-root-ca` |
+| Prometheus scraping native-TLS metrics, Grafana's datasources, and the Gateway's backend connection to Grafana | `openbao-int-ca` |
 | Prometheus scraping the kubelet | `kube-root-ca.crt`, the k3s cluster CA |
 | SeaweedFS internal HTTPS/gRPC | SeaweedFS's chart-owned CA |
 
@@ -166,7 +166,7 @@ Keep the listener CA, service PKI, PostgreSQL CA and SeaweedFS CA distinct, and 
 
 ## Workstation Trust
 
-A workstation trusts only CAs whose signing power cannot reach beyond the cluster's own names. The internal PKI root never goes into a desktop trust store: SPIRE holds an intermediate with no name constraints under it, and trusting that root would let a compromised SPIRE impersonate any website.
+A workstation trusts only CAs whose signing power cannot reach beyond the cluster's own names, so `mise workstation-trust` installs the desktop intermediate and `openbao-local-ca` as its anchors. Every certificate the desktop intermediate signs stays within `INTERNAL_DOMAIN`, `localhost` and Prometheus's two Service names, and SPIRE's CA chains to its own root in `pki_spire`. OpenBao generates each CA key internally and keeps it in the sealed storage behind KMIP or the static seal key, and OpenTofu grants each signer its one signing endpoint.
 
 The two CAs a workstation may trust are public certificates. Their keys stay in the cluster:
 
@@ -184,7 +184,7 @@ The two CAs a workstation may trust are public certificates. Their keys stay in 
 | `openbao-desktop-issuer` (namespaced, in `gateway`, `kube-system`, `observability`, `seaweedfs` and `tekton-pipelines`) | OpenBao `pki_desktop/sign/desktop` | Server authentication for `${INTERNAL_DOMAIN}` (wildcards allowed), `localhost` and Prometheus's Service names. Every SAN is a DNS name. | Up to 30 days |
 | `postgres-ca-issuer` | Dedicated PostgreSQL CA | PostgreSQL service/Gateway names and IPs for server authentication, and `streaming_replica` for replication client authentication. | `OPENBAO_PKI_CERT_DURATION` |
 | SeaweedFS's namespaced `seaweedfs-ca-issuer` | Chart-owned SeaweedFS CA | Internal HTTPS/gRPC service and client certificates generated by the chart. | `LOCAL_CA_CERT_DURATION` |
-| SPIRE upstream authority | OpenBao `pki/root/sign-intermediate` | SPIRE intermediates and workload identities in trust domain `SPIFFE_TRUST_DOMAIN`. | `SPIRE_CA_TTL` for intermediates |
+| SPIRE upstream authority | OpenBao `pki_spire/root/sign-intermediate`, a root apart from the distributed PKI | SPIRE intermediates and workload identities in trust domain `SPIFFE_TRUST_DOMAIN`. | `SPIRE_CA_TTL` for intermediates |
 
 OpenBao enforces the shared profile's DNS names, SAN types and lifetime. Wildcard certificates are permitted for the Gateway and Hubble. The CA issuers sign with their configured CA directly, outside OpenBao's leaf-role restrictions.
 
@@ -198,7 +198,7 @@ Change the default of the `pki_generations` variable in `terraform/openbao/pki.t
    default = ["1", "2"]
    ```
 
-   OpenTofu creates the new roots and intermediates and makes them current. Rotation then updates SPIRE, reissues OpenBao-signed certificates, restarts dependent workloads and PostgreSQL, updates Zot's containerd CA, runs `core-test`, and refreshes workstation trust. Both roots remain trusted during this rollout.
+   OpenTofu creates the new roots and intermediates and makes them current. Rotation then updates SPIRE, reissues OpenBao-signed certificates, restarts dependent workloads and PostgreSQL, updates Zot's containerd CA, runs `core-test`, and refreshes workstation trust. Every live root remains trusted during this rollout.
 
 2. Once consumers use the new generation, change the list to only the new generation, such as `default = ["2"]`, and run `mise trust-rotate` again. OpenTofu removes the old roots, intermediates, and keys. Rotation removes the old SPIRE trust and restarts dependent workloads.
 

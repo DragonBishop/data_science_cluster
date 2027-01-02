@@ -19,5 +19,10 @@ runs:
       env:
         LIMA_TEMPLATE: ${{ inputs.template }}
       run: |
+        # The runner's loopback proxy is unreachable from the VM (actions/runner-images#15583).
+        if getent ahostsv4 api.github.com | grep -E '^127\.0\.0\.2[[:space:]]'; then
+          test -s /run/systemd/resolve/stub-resolv.conf
+          sudo ln -sfn /run/systemd/resolve/stub-resolv.conf /etc/resolv.conf
+        fi
         limactl start --plain --name=node \
           --cpus=4 --memory=12 --disk=60 "template:$LIMA_TEMPLATE"

@@ -10,7 +10,7 @@ spec:
     destinationPath: s3://${CNPG_BACKUP_BUCKET}/
     endpointURL: https://seaweedfs-all-in-one.seaweedfs.svc:${SEAWEEDFS_S3_PORT}
     endpointCA:
-      name: openbao-root-ca
+      name: openbao-int-ca
       key: ca.crt
     s3Credentials:
       accessKeyId:

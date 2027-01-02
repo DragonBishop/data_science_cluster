@@ -26,6 +26,6 @@
 
     - name: Run the host firewall setup
       ansible.builtin.command:
-        cmd: src/bash/setup-firewall.sh
+        cmd: uv run --locked --no-default-groups python -m data_science_cluster.host.firewall
         chdir: "{{ repo_root }}"
       changed_when: false

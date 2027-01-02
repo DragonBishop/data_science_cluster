@@ -53,6 +53,22 @@ override_resource {
   }
 }
 
+override_resource {
+  target = vault_pki_secret_backend_root_cert.spire["1"]
+  values = {
+    certificate = "spire-root-g1-certificate"
+    issuer_id   = "spire-root-g1"
+  }
+}
+
+override_resource {
+  target = vault_pki_secret_backend_root_cert.spire["2"]
+  values = {
+    certificate = "spire-root-g2-certificate"
+    issuer_id   = "spire-root-g2"
+  }
+}
+
 variables {
   internal_domain             = "cluster.internal"
   spiffe_trust_domain         = "cluster.internal"
@@ -230,7 +246,7 @@ run "exact_policy_grants" {
       vault_policy.spire_server.name == "spire-server-policy" &&
       trimspace(vault_policy.cert_manager_pki.policy) == "path \"pki_int/sign/internal-server\" { capabilities = [\"update\"] }" &&
       trimspace(vault_policy.desktop_issuer.policy) == "path \"pki_desktop/sign/desktop\" { capabilities = [\"update\"] }" &&
-      trimspace(vault_policy.spire_server.policy) == "path \"pki/root/sign-intermediate\" { capabilities = [\"update\"] }"
+      trimspace(vault_policy.spire_server.policy) == "path \"pki_spire/root/sign-intermediate\" { capabilities = [\"update\"] }"
     )
     error_message = "Each signer should have update access to its own signing endpoint only."
   }
@@ -340,6 +356,18 @@ run "desktop_ca_is_constrained" {
   }
 }
 
+run "spire_root_is_apart" {
+  command = apply
+
+  assert {
+    condition = (
+      vault_mount.pki_spire.path == "pki_spire" &&
+      vault_cert_auth_backend_role.image_build.certificate == kubernetes_secret_v1.openbao_spire_cas.data["ca.crt"]
+    )
+    error_message = "SPIRE's CA must chain to its own root, which image-build's cert auth trusts."
+  }
+}
+
 run "image_build_cert_role_is_scoped" {
   command = plan
 
@@ -363,7 +391,9 @@ run "initial_generation" {
       vault_pki_secret_backend_config_issuers.pki.default == "root-g1" &&
       vault_pki_secret_backend_config_issuers.pki_int.default == "int-g1" &&
       vault_pki_secret_backend_config_issuers.pki_desktop.default == "desktop-g1" &&
-      kubernetes_secret_v1.openbao_root_cas.data["ca.crt"] == "root-g1-certificate"
+      vault_pki_secret_backend_config_issuers.pki_spire.default == "spire-root-g1" &&
+      kubernetes_secret_v1.openbao_root_cas.data["ca.crt"] == "root-g1-certificate" &&
+      kubernetes_secret_v1.openbao_spire_cas.data["ca.crt"] == "spire-root-g1-certificate"
     )
     error_message = "Bootstrap must use the only available generation."
   }
@@ -376,7 +406,8 @@ run "newest_generation_is_default" {
     condition = (
       vault_pki_secret_backend_config_issuers.pki.default == "root-g2" &&
       vault_pki_secret_backend_config_issuers.pki_int.default == "int-g2" &&
-      vault_pki_secret_backend_config_issuers.pki_desktop.default == "desktop-g2"
+      vault_pki_secret_backend_config_issuers.pki_desktop.default == "desktop-g2" &&
+      vault_pki_secret_backend_config_issuers.pki_spire.default == "spire-root-g2"
     )
     error_message = "Each PKI mount must issue from the newest generation, or SPIRE and cert-manager stay on the old root."
   }
@@ -414,10 +445,13 @@ run "retire_old_generation" {
       keys(vault_pki_secret_backend_root_cert.root) == ["2"] &&
       keys(vault_pki_secret_backend_issuer.int) == ["2"] &&
       keys(vault_pki_secret_backend_issuer.desktop) == ["2"] &&
+      keys(vault_pki_secret_backend_root_cert.spire) == ["2"] &&
       vault_pki_secret_backend_config_issuers.pki.default == "root-g2" &&
       vault_pki_secret_backend_config_issuers.pki_int.default == "int-g2" &&
       vault_pki_secret_backend_config_issuers.pki_desktop.default == "desktop-g2" &&
-      kubernetes_secret_v1.openbao_root_cas.data["ca.crt"] == "root-g2-certificate"
+      vault_pki_secret_backend_config_issuers.pki_spire.default == "spire-root-g2" &&
+      kubernetes_secret_v1.openbao_root_cas.data["ca.crt"] == "root-g2-certificate" &&
+      kubernetes_secret_v1.openbao_spire_cas.data["ca.crt"] == "spire-root-g2-certificate"
     )
     error_message = "Retiring generation 1 must remove its issuers and trust anchor without changing the active issuers."
   }
