@@ -4,6 +4,15 @@ description: Gives the VM the cluster's LAN interface and copies the runner's to
 runs:
   using: composite
   steps:
+    - name: Check the VM can resolve the GitHub API for Flux
+      shell: bash
+      run: |
+        addresses="$($ON_NODE getent ahostsv4 api.github.com)"
+        if grep -E '^127\.' <<< "$addresses"; then
+          echo "::error::The VM resolves api.github.com to loopback"
+          exit 1
+        fi
+
     - name: Give the VM the cluster's LAN interface
       shell: bash
       run: |

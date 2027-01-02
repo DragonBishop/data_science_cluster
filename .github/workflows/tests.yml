@@ -147,6 +147,7 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: ${{ inputs.zap && matrix.name == 'ubuntu' && 360 || 120 }}
     strategy:
+      fail-fast: false
       matrix:
         include:
           - { name: ubuntu, on-node: "", repo-dir: . }
