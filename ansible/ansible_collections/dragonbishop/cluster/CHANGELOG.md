@@ -1,8 +1,18 @@
-## [4.1.0](https://github.com/DragonBishop/data_science_cluster/compare/v4.0.0...v4.1.0) - 2026-12-23
+## [5.0.0](https://github.com/DragonBishop/data_science_cluster/compare/v4.0.0...v5.0.0) - 2027-01-02
 
 ### 🚀 Features
 
 - *(prefect)* Provision and rotate the shared administrator password ([67ab5dc](https://github.com/DragonBishop/data_science_cluster/commit/67ab5dcf9b69af4545c8cd14f6e61d8590159b28))
+
+### 🐛 Bug Fixes
+
+- *(pki)* [**breaking**] Refresh both CA bundles during trust rotation ([063fffe](https://github.com/DragonBishop/data_science_cluster/commit/063fffe1a0ce5818af8e5536c58d8a7e2e15c0ac))
+- *(pki)* [**breaking**] Root SPIRE apart from the distributed PKI ([ea96a86](https://github.com/DragonBishop/data_science_cluster/commit/ea96a86ff964dacb02385ea457afaa58a413b51a))
+- *(ansible)* Bound the wait for the Flux Kustomizations ([ad67f20](https://github.com/DragonBishop/data_science_cluster/commit/ad67f204f1ba3cee03cbc1873faf54a21ba460f8))
+
+### ♻️ Refactor
+
+- Rename files to kebab-case ([5ebe85a](https://github.com/DragonBishop/data_science_cluster/commit/5ebe85aea84d41f851b317e2d3a056b7b273c2ac))
 
 ### 🧪 Testing
 
