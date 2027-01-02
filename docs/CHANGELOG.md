@@ -1,3 +1,125 @@
+## [5.0.0](https://github.com/DragonBishop/data_science_cluster/compare/v4.1.0...v5.0.0) - 2027-01-02
+
+### 🚀 Features
+
+- *(cluster)* Share the kubectl, condition and backup helpers ([8543f57](https://github.com/DragonBishop/data_science_cluster/commit/8543f575108c7b059730327af87a7cbc9e743632))
+- *(cluster)* Manage the devcontainer from Python ([078ec9d](https://github.com/DragonBishop/data_science_cluster/commit/078ec9d910576c8bfd6b62676b883a54b3559adf))
+- *(host)* [**breaking**] Check readiness, the firewall and client versions from Python ([e42a1a1](https://github.com/DragonBishop/data_science_cluster/commit/e42a1a196380c00e42b3bbceb9bb34650a8b5229))
+- *(host)* [**breaking**] Manage the cluster session from Python ([f19cc84](https://github.com/DragonBishop/data_science_cluster/commit/f19cc8412b158c9f05853ae6496baaf5d6f21574))
+- *(host)* [**breaking**] Replace teardown and workspace deletion with Python ([b729495](https://github.com/DragonBishop/data_science_cluster/commit/b7294953812103dfceafb4e419622ab82741b5bd))
+
+### 🐛 Bug Fixes
+
+- *(pki)* [**breaking**] Publish the name-constrained intermediates ([b7a4705](https://github.com/DragonBishop/data_science_cluster/commit/b7a470539bbbf1da2c39a9d4ce6f9865a47b406f))
+- *(pki)* [**breaking**] Verify the platform services against the intermediates ([fb94be8](https://github.com/DragonBishop/data_science_cluster/commit/fb94be8f307afffdcbd17a98a139e83959143254))
+- *(pki)* [**breaking**] Verify the apps against the intermediates ([8a20a34](https://github.com/DragonBishop/data_science_cluster/commit/8a20a34a6b425241d62b22f9643ac2a6622aae97))
+- *(pki)* [**breaking**] Refresh both CA bundles during trust rotation ([063fffe](https://github.com/DragonBishop/data_science_cluster/commit/063fffe1a0ce5818af8e5536c58d8a7e2e15c0ac))
+- *(pki)* [**breaking**] Root SPIRE apart from the distributed PKI ([ea96a86](https://github.com/DragonBishop/data_science_cluster/commit/ea96a86ff964dacb02385ea457afaa58a413b51a))
+- *(ansible)* Bound the wait for the Flux Kustomizations ([ad67f20](https://github.com/DragonBishop/data_science_cluster/commit/ad67f204f1ba3cee03cbc1873faf54a21ba460f8))
+
+### 📚 Documentation
+
+- Document the Python package and its entry points ([a80fce1](https://github.com/DragonBishop/data_science_cluster/commit/a80fce1b2d4b157d75e93f1f464bc4fbb0f4efae))
+- Follow the package and test layout ([b88419c](https://github.com/DragonBishop/data_science_cluster/commit/b88419c8af3a7738104975f496365afcfb11a2b7))
+
+### ♻️ Refactor
+
+- Rename files to kebab-case ([5ebe85a](https://github.com/DragonBishop/data_science_cluster/commit/5ebe85aea84d41f851b317e2d3a056b7b273c2ac))
+- *(config)* [**breaking**] Read cluster settings in Kustomize patch order ([8bb68ad](https://github.com/DragonBishop/data_science_cluster/commit/8bb68ad2d155ddd49fc0fa998e44a00ae66f9fa7))
+- *(cluster)* Group the cluster operations under cluster/ ([67ab205](https://github.com/DragonBishop/data_science_cluster/commit/67ab2054ab812252fd5704c15f6b5395a9f19a3b))
+- *(prefect)* Group the flow operations under prefect/ ([f3a4fbc](https://github.com/DragonBishop/data_science_cluster/commit/f3a4fbcba9cdb5142437c0d37fea19f4d82ccd2e))
+- *(bash)* [**breaking**] Retire the shared configuration loader ([4c43653](https://github.com/DragonBishop/data_science_cluster/commit/4c436536c7cfaa9a8db1cbadc23db7de2e85de1e))
+- Give every program a main() to call ([df8e2ba](https://github.com/DragonBishop/data_science_cluster/commit/df8e2ba3cd439cae13c097d48875bc80185ba1c9))
+
+### 🧪 Testing
+
+- *(python)* [**breaking**] Cover the package's own modules with pytest ([73da909](https://github.com/DragonBishop/data_science_cluster/commit/73da909f386b4d7376aefbe8743a16f404111915))
+- *(cluster)* [**breaking**] Cover the rendered manifests with pytest ([f444fc6](https://github.com/DragonBishop/data_science_cluster/commit/f444fc6c2845b34c13a5afc474c2617ca6579eb6))
+- *(cluster)* [**breaking**] Cover the cluster operations with pytest ([97075f7](https://github.com/DragonBishop/data_science_cluster/commit/97075f76e5600278afdc5f6e64d30abb23f9f613))
+- *(host)* [**breaking**] Cover the firewall and the cluster session with pytest ([23361b3](https://github.com/DragonBishop/data_science_cluster/commit/23361b3c01a8a01711c63f4d508a0e4b9d066eba))
+- *(host)* [**breaking**] Cover preflight, kubeconfig and storage with pytest ([1c61809](https://github.com/DragonBishop/data_science_cluster/commit/1c61809af43d692bd9fd5b3d3e89fd30311e4c65))
+- *(prefect)* [**breaking**] Cover the flow helpers with pytest ([f4bef23](https://github.com/DragonBishop/data_science_cluster/commit/f4bef23c711ac74b577f67bac2f534721913a5e9))
+- *(bash)* [**breaking**] Retire the Bats suite pytest replaces ([7df46ed](https://github.com/DragonBishop/data_science_cluster/commit/7df46edb63511ad5ce70c530358cc52c80f82305))
+- *(bash)* [**breaking**] Cover the two remaining scripts with Bats ([da4dd27](https://github.com/DragonBishop/data_science_cluster/commit/da4dd27fe37265e077c51f0b75db1c7afd16e490))
+- *(integration)* Check retained SeaweedFS storage ([e122185](https://github.com/DragonBishop/data_science_cluster/commit/e122185955d2327634147dd7c0f02c242dc20b23))
+
+### 📦 Dependencies
+
+- *(deps)* Update cluster components ([59b1122](https://github.com/DragonBishop/data_science_cluster/commit/59b11226bfe6c28e2d2e13a0b9da1c1e5ff212ff))
+  - `alpine/k8s` 1.37.4 → 1.38.0
+  - `cert-manager` v1.21.3 → v1.22.0
+  - `cilium` 1.20.5 → 1.20.6
+  - `seaweedfs/seaweedfs` 4.58 → 4.59
+  - `kube-prometheus-stack` 96.3.1 → 96.9.5
+  - `openbao` 0.30.8 → 0.30.9
+  - `openbao/openbao` 2.7.3 → 2.7.4
+  - `seaweedfs` 4.58.0 → 4.59.0
+  - `spire` 0.31.1 → 0.31.2
+- *(deps)* Update tooling ([ff9969e](https://github.com/DragonBishop/data_science_cluster/commit/ff9969e135dd304f11871af65787449c1382cfd4))
+  - `actions/create-github-app-token` v3.4.0 → v3.5.0
+  - `opentofu/opentofu` 1.13.11 → 1.13.13
+  - `rvben/rumdl` 0.4.2 → 0.4.4
+  - `astral-sh/ruff-pre-commit` v0.17.7 → v0.17.8
+  - `googleapis/release-please-action` v5.0.3 → v5.0.4
+  - `renovate/renovate` 45.39.1 → 45.49.12
+  - `rvben/rumdl-pre-commit` v0.4.2 → v0.4.4
+  - `semgrep/semgrep` 1.189.0 → 1.190.0
+- *(deps)* Lock file maintenance ([d57ac6a](https://github.com/DragonBishop/data_science_cluster/commit/d57ac6aab1e9327f79d37b44393d13df26130a12))
+  - `boto3` 1.45.1 → 1.45.8
+  - `botocore` 1.45.1 → 1.45.8
+  - `bracex` 3.3 → 3.4
+  - `cachetools` 7.3.6 → 8.0.5
+  - `croniter` 8.0.0 → 8.0.1
+  - `cryptography` 50.0.2 → 51.0.1
+  - `cyclopts` 5.7.6 → 5.10.0
+  - `databricks-sdk` 0.177.0 → 0.180.0
+  - `dbt-protos` 1.0.615 → 1.0.658
+  - `debugpy` 1.8.22 → 1.8.23
+  - `dlt` 1.33.0 → 1.34.0
+  - `filelock` 4.6.1 → 4.7.0
+  - `griffe` 2.4.1 → 2.5.0
+  - `griffecli` 2.4.1 → 2.5.0
+  - `griffelib` 2.4.1 → 2.5.0
+  - `gunicorn` 26.2.0 → 27.0.1
+  - `hyperframe` 6.1.0 → 6.2.1
+  - `jsonpointer` 3.12 → 3.13
+  - `markdown` 3.11.4 → 3.11.5
+  - `mlflow` 3.18.1 → 3.19.0
+  - `mlflow-skinny` 3.18.1 → 3.19.0
+  - `mlflow-tracing` 3.18.1 → 3.19.0
+  - `opentelemetry-api` 1.46.1 → 1.46.2
+  - `opentelemetry-proto` 1.46.1 → 1.46.2
+  - `opentelemetry-sdk` 1.46.1 → 1.46.2
+  - `opentelemetry-semantic-conventions` 0.67b1 → 0.67b2
+  - `parsedatetime` 2.6 → 2.7
+  - `platformdirs` 4.15.1 → 4.16.0
+  - `prefect` 3.9.8 → 3.9.9
+  - `prek` 0.6.1 → 0.6.2
+  - `psycopg` 3.3.10 → 3.3.11
+  - `psycopg-binary` 3.3.10 → 3.3.11
+  - `pydocket` 0.36.1 → 0.36.3
+  - `pygments` 2.21.0 → 2.21.1
+  - `python-multipart` 0.0.34 → 0.0.37
+  - `regex` 2026.12.10 → 2026.12.23
+  - `rpds-py` 2026.9.1 → 2026.12.2
+  - `ruff` 0.17.7 → 0.17.8
+  - `s3transfer` 0.19.4 → 0.19.5
+  - `snowplow-tracker` 1.1.0 → 1.1.1
+  - `sqlglot` 30.40.0 → 30.41.0
+  - `starlette` 1.10.0 → 1.11.2
+  - `typer` 0.29.3 → 0.29.5
+  - `wcmatch` 13.0.1 → 13.0.2
+  - `whenever` 0.11.0 → 0.11.1
+- *(deps)* Keep the mise tools on their chart's releases ([c8d246a](https://github.com/DragonBishop/data_science_cluster/commit/c8d246a5c4385f32143986f943a5a0011beca7f9))
+
+### ⚙️ Miscellaneous Tasks
+
+- Run the Python and Bash suites in the unit job ([fa559ad](https://github.com/DragonBishop/data_science_cluster/commit/fa559ad68684f93a13a7af3469a2a2ca3ef1eddf))
+- Regroup the project dependencies around the new packages ([2201dd5](https://github.com/DragonBishop/data_science_cluster/commit/2201dd56235e87c703b8cfc3e4c7f8247220c516))
+- *(images)* Install the CLIs from mise's tools table ([43e12e8](https://github.com/DragonBishop/data_science_cluster/commit/43e12e83c07602bd86fbc7dd1e254304faac374c))
+- *(devcontainer)* Install the CLIs from mise's tools table ([3995ce7](https://github.com/DragonBishop/data_science_cluster/commit/3995ce75674a916919e5a8930b13f1cf9bb5c006))
+- Keep runner loopback DNS out of the cluster VMs ([2e9e74f](https://github.com/DragonBishop/data_science_cluster/commit/2e9e74f16d351a9c6599991b1bea0a250d62ec33))
+
 ## [4.1.0](https://github.com/DragonBishop/data_science_cluster/compare/v4.0.0...v4.1.0) - 2026-12-23
 
 ### 🚀 Features
